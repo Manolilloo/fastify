@@ -56,7 +56,7 @@
     <Bi i="cine" t={ui.music ? "Cerrar el modo cine (Esc)" : "Modo cine (Ctrl+↑)"} id="bCine" aria-pressed={ui.music} onclick={() => (ui.music = !ui.music)} />
   </div>
   <div class="mas">
-    {#if eq.ready}<Bi i="eq" t={`Ecualizador (Ctrl+E)${eq.on ? ", encendido" : ""}`} id="bEq" data-puesto={eq.on || undefined} aria-pressed={ui.eq} onclick={() => { ui.queue = false; ui.eq = !ui.eq; }} />{/if}
+    {#if eq.ready}<Bi i="eq" t={`Ecualizador (Ctrl+E)${eq.enabled ? ", encendido" : ""}`} id="bEq" data-puesto={eq.enabled || undefined} aria-pressed={ui.eq} onclick={() => { ui.queue = false; ui.eq = !ui.eq; }} />{/if}
     <Bi i="cola" t="Cola (Ctrl+J)" id="bCola" aria-pressed={ui.queue} onclick={() => { ui.eq = false; ui.queue = !ui.queue; }} />
     <Bi i="mini" t="Ventana pequeña (Ctrl+M)" id="bMini" onclick={() => setMini("square")} />
     <button class="bi" aria-label={p?.muted ? "Volver a oír" : "Silenciar"} title={p?.muted ? "Volver a oír" : "Silenciar"} onclick={toggleMute} onwheel={(e) => setVolume((p?.volume ?? 1) - Math.sign(e.deltaY) * 0.05)}><Muda a="vol" b="mudo" on={!loud} /></button>

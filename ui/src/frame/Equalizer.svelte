@@ -2,7 +2,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { flip } from "svelte/animate";
-  import { BANDS, TOP, current, db, eq, hz, setBand, setOn, tidy, usePreset, type Preset } from "../lib/eq.svelte";
+  import { BANDS, TOP, current, db, eq, hz, lowered, presets, setBand, setOn, usePreset, type Preset } from "../lib/eq.svelte";
   import { deletePreset, renamePreset, savePreset } from "../lib/eqPresets";
   import { menu, openMenu, type Ops } from "../lib/menu.svelte";
   import { calm, EASING, Spring } from "../lib/motion";
@@ -38,7 +38,7 @@
   let asked = false;
   const draw = () => { if (asked) return; asked = true; queueMicrotask(paint); };
   const at = [-1, ...BANDS.keys()].map((i) => new Spring(untrack(() => (i < 0 ? eq.preamp : eq.bands[i])), draw, { resp: 0.36, damp: 0.78, eps: 0.004 }));
-  const power = new Spring(untrack(() => (eq.on ? 1 : 0)), draw, { resp: 0.4, eps: 0.002 });
+  const power = new Spring(untrack(() => (eq.enabled ? 1 : 0)), draw, { resp: 0.4, eps: 0.002 });
   function paint() {
     asked = false;
     if (!line || !w || !h) return;
@@ -51,21 +51,24 @@
     stem!.setAttribute("d", `M${x(-1)} ${y(0)}V${y(at[0].v * k).toFixed(1)}`);
   }
   $effect(() => { const all = [eq.preamp, ...eq.bands]; all.forEach((v, i) => { if (held !== i - 1) at[i].to(v); }); });
-  $effect(() => { power.to(eq.on ? 1 : 0); });
+  $effect(() => { power.to(eq.enabled ? 1 : 0); });
   $effect(() => { w; h; if (line) untrack(paint); });
 
-  /* arrastrar: de un punto, solo ese; desde fuera, la curva sigue al ratón y se dibuja de un trazo */
+  /* arrastrar: de un punto, solo ese; desde fuera, o si el punto se lleva hacia el lado, la curva sigue al ratón y se dibuja de un trazo */
   function down(e: PointerEvent) {
     if (e.button) return;
     e.preventDefault();
     const q = field!.getBoundingClientRect(), bead = (e.target as Element).closest<HTMLElement>("[data-banda]"), one = bead ? +bead.dataset.banda! : column(e.clientX - q.left);
-    const single = !!bead || one < 0, off = bead ? y(at[one + 1].v) - (e.clientY - q.top) : 0;
+    let single = !!bead || one < 0;
+    const off = bead ? y(at[one + 1].v) - (e.clientY - q.top) : 0;
     let last = one, lastV = 0, moved = !bead;
+    const from = e.clientY;
     field!.setPointerCapture(e.pointerId);
     beads[one + 1]?.focus({ preventScroll: true });
     const put = (i: number, v: number) => { const c = Math.max(-TOP, Math.min(TOP, v)); setBand(i, c); if (i === held) at[i + 1].to(Math.abs(c) < 0.45 ? 0 : c, { now: single }); };
     const go = (e: PointerEvent) => {
       const v = value(e.clientY - q.top + off);
+      if (single && one >= 0 && Math.abs(e.clientX - q.left - x(one)) > unit * 1.2 && Math.abs(e.clientX - q.left - x(one)) > Math.abs(e.clientY - from)) [single, moved, lastV] = [false, true, get(one)];
       if (!moved && Math.abs(v - at[one + 1].v) < 0.25) return;
       moved = true;
       if (single) return put(one, v);
@@ -106,11 +109,11 @@
     e.stopPropagation();
   }
 
-  const now = $derived(current()), presets = $derived([...eq.presets.filter((p) => p.own), ...eq.presets.filter((p) => !p.own)]);
+  const now = $derived(current()), all = $derived(presets()), mine = $derived(all.filter((p) => p.custom)), low = $derived(lowered());
   const mini = (p: Preset) => curve(p.bands, (i) => 1 + i * 3.8, (v) => 9 - v * 1.15, 1, 35.2);
   const naming = (label: string, value: string, done: (v: string) => void): Ops => [{ field: label, value, icon: "edita", done: (v) => { if (v) done(v); } }];
   /** Guardar lo de ahora: con otro nombre o encima de uno propio. */
-  const save = (e: Event) => openMenu([...naming("Nombre del preajuste", "", savePreset), ...(eq.presets.some((p) => p.own) ? [{ sep: true } as const, { p: "O cambiar uno tuyo" }, ...eq.presets.filter((p) => p.own).map((p) => ({ t: p.name, icon: "ok" as const, f: () => savePreset(p.name, p.id) }))] : [])], e);
+  const save = (e: Event) => openMenu([...naming("Nombre del preajuste", "", savePreset), ...(mine.length ? [{ sep: true } as const, { p: "O cambiar uno tuyo" }, ...mine.map((p) => ({ t: p.name, icon: "ok" as const, f: () => savePreset(p.name, p.id) }))] : [])], e);
   const more = (p: Preset, e: Event) => openMenu([{ t: "Cambiar el nombre", icon: "edita", inside: () => naming("Nombre", p.name, (v) => renamePreset(p.id, v)) }, { t: "Borrarlo", icon: "borra", bad: true, f: () => deletePreset(p) }], e);
   const flat = $derived(!eq.preamp && eq.bands.every((b) => !b));
   const close = () => { ui.eq = false; document.getElementById("bEq")?.focus({ preventScroll: true }); };
@@ -120,9 +123,9 @@
   onpointerdowncapture={(e) => { if (ui.eq && !(e.target as Element).closest("#eq,#barra,#menu,#avisos,.cuadro")) ui.eq = false; }}
   onkeydowncapture={(e) => { if (e.key === "Escape" && ui.eq && !menu.now) { e.stopImmediatePropagation(); close(); } }} />
 
-<aside id="eq" class={["lam", "cajon", { apagado: !eq.on }]} aria-label="Ecualizador" inert={!ui.eq}>
+<aside id="eq" class={["lam", "cajon", { apagado: !eq.enabled }]} aria-label="Ecualizador" inert={!ui.eq}>
   {#if ui.eq || late}
-    <header><h2>Ecualizador</h2><span class="estado">{eq.on ? "Encendido" : "Apagado"}</span><Switch on={eq.on} label="Ecualizador" onset={setOn} /><Bi i="x" t="Cerrar el ecualizador" onclick={close} /></header>
+    <header><h2>Ecualizador</h2><span class="estado">{eq.enabled ? "Encendido" : "Apagado"}</span><Switch on={eq.enabled} label="Ecualizador" onset={setOn} /><Bi i="x" t="Cerrar el ecualizador" onclick={close} /></header>
 
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="onda" data-noarrastra bind:this={field} bind:clientWidth={w} bind:clientHeight={h} {@attach wheel} onpointerdown={down} ondblclick={zero}
@@ -148,14 +151,14 @@
     <div class="zonas" aria-hidden="true" style:padding-left="{unit * (1 + GAP)}px"><span style="flex:3">Graves</span><span style="flex:4">Voces</span><span style="flex:3">Brillo</span></div>
 
     <div class="estilos" role="group" aria-label="Preajustes">
-      {#each presets as p (p.id)}
-        <button class="estilo" animate:flip={{ duration: calm() ? 0 : 260, easing: EASING }} aria-pressed={p === now} onclick={() => usePreset(p)} oncontextmenu={(e) => { if (p.own) { e.preventDefault(); more(p, e); } }}>
+      {#each all as p (p.id)}
+        <button class="estilo" animate:flip={{ duration: calm() ? 0 : 260, easing: EASING }} aria-pressed={p === now} onclick={() => usePreset(p)} oncontextmenu={(e) => { if (p.custom) { e.preventDefault(); more(p, e); } }}>
           <svg width="36" height="18" viewBox="0 0 36 18" aria-hidden="true"><path d={mini(p)} /></svg><span class="corta">{p.name}</span></button>
       {/each}
     </div>
     <footer>
-      <span>{now ? (now.own ? "Un preajuste tuyo" : flat ? "Arrastra un punto, o dibuja la curva de un trazo" : "Preajuste de serie") : "A tu gusto, sin guardar"}</span>
-      {#if now?.own}<Btn i="puntos" kind="sutil" onclick={(e) => more(now!, e)}>Cambiar o borrar</Btn>{:else if !now}<Btn i="suma" onclick={save}>Guardar</Btn>{/if}
+      <span><b>{now ? (now.custom ? "Un preajuste tuyo" : flat ? "Arrastra un punto, o dibuja la curva de un trazo" : "Preajuste de serie") : "A tu gusto, sin guardar"}</b>{#if low}<small>El volumen baja {db(low).slice(1)} dB para que no distorsione</small>{/if}</span>
+      {#if now?.custom}<Btn i="puntos" kind="sutil" onclick={(e) => more(now!, e)}>Cambiar o borrar</Btn>{:else if !now}<Btn i="suma" onclick={save}>Guardar</Btn>{/if}
     </footer>
   {/if}
 </aside>

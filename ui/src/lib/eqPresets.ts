@@ -1,20 +1,18 @@
 // Preajustes propios del ecualizador: guardar, cambiar el nombre y borrar.
 import { api, cut } from "./api.svelte";
-import { eq, loadEq, type Preset } from "./eq.svelte";
+import { eq, sent, take, type Equalizer, type Preset } from "./eq.svelte";
 import { later, toast } from "./toast.svelte";
 
-/** Con `id`, cambia uno que ya existe. */
+/** Guarda lo que hay puesto. Con `id`, encima de uno suyo. */
 export async function savePreset(name: string, id?: string) {
-  if ((await api("save_eq_preset", { id: id ?? null, name, preamp: eq.preamp, bands: [...eq.bands] })) === undefined) return;
-  await loadEq();
-  toast(`«${cut(name)}» guardado`);
+  await sent();
+  const v = await api<Equalizer>("save_equalizer_preset", id ? { name, id } : { name });
+  take(v);
+  if (v) toast(`«${cut(name)}» guardado`);
 }
-export async function renamePreset(id: string, name: string) {
-  await api("rename_eq_preset", { id, name });
-  loadEq();
-}
+export const renamePreset = async (id: string, name: string) => take(await api<Equalizer>("rename_equalizer_preset", { id, name }));
 export function deletePreset(p: Preset) {
-  const all = eq.presets;
-  eq.presets = all.filter((x) => x.id !== p.id);
-  later(`«${cut(p.name)}» borrado`, "borra", async () => { await api("delete_eq_preset", { id: p.id }); loadEq(); }, () => { eq.presets = all; });
+  const back = () => { eq.gone = eq.gone.filter((x) => x !== p.id); };
+  eq.gone = [...eq.gone, p.id];
+  later(`«${cut(p.name)}» borrado`, "borra", async () => { take(await api<Equalizer>("delete_equalizer_preset", { id: p.id })); back(); }, back);
 }

@@ -189,7 +189,7 @@ def album(k):
         raw = folder / f"{i}.wav"
         loop(raw, key + i * 2, bpm + i * 4, k * 3 + i)
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-stream_loop", "-1", "-i", raw, "-i", art, "-map", "0:a", "-map", "1:v", "-t", str(LONG),
-                        "-af", f"aecho=.8:.6:60|140:.25|.18,afade=t=out:st={LONG - 4}:d=4", "-c:a", "libmp3lame", "-q:a", "3", "-c:v", "copy", "-id3v2_version", "3",
+                        "-af", f"aecho=.8:.6:60|140:.25|.18,afade=t=out:st={LONG - 4}:d=4", "-ar", "44100", "-c:a", "libmp3lame", "-q:a", "3", "-c:v", "copy", "-id3v2_version", "3",
                         "-metadata", f"title={title}", "-metadata", f"artist={artist}", "-metadata", f"album={name}", "-metadata", f"track={i + 1}",
                         "-disposition:v", "attached_pic", folder / f"{i + 1:02d} {title}.mp3"], check=True)
         raw.unlink()

@@ -5,15 +5,18 @@
   import { drop, toasts, type Toast } from "../lib/toast.svelte";
   import Ic from "./Ic.svelte";
 
+  /** Una función por aviso: si cambiara al irse otro, este volvería a entrar y a contar desde cero. */
+  const lives = new Map<number, (el: HTMLElement) => () => void>();
+  const live = (t: Toast) => { if (!lives.has(t.id)) lives.set(t.id, stay(t)); return lives.get(t.id)!; };
   /** Se va solo; con el ratón encima, espera. */
-  const live = (t: Toast) => (el: HTMLElement) => {
+  const stay = (t: Toast) => (el: HTMLElement) => {
     untrack(() => enter(el, { opacity: 0, transform: "translateY(18px) scale(.96)" }, 320));
     let timer = 0;
     const count = () => { timer = window.setTimeout(() => drop(t.id), t.ms); }, stop = () => clearTimeout(timer);
     count();
     el.addEventListener("pointerenter", stop);
     el.addEventListener("pointerleave", count);
-    return stop;
+    return () => { stop(); lives.delete(t.id); };
   };
   const leave = (_: Element) => ({ duration: calm() ? 90 : 160, css: (t: number) => `opacity:${t};translate:0 ${calm() ? 0 : (1 - t) * 10}px` });
 </script>
