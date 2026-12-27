@@ -1,0 +1,16 @@
+[package]
+name = "mp-lyrics"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+mp-core.workspace = true
+mp-sources.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml_ng = "0.10"
+lindera = { version = "7", default-features = false, features = ["embed-ipadic"] }
+
+[lints]
+workspace = true
