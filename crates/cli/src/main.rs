@@ -17,8 +17,11 @@ fn main() {
         ["buscar", q @ ..] if !q.is_empty() => search(&q.join(" ")),
         ["abrir", id] => open(id),
         ["emparejar", file, out] => match_file(file, out),
+        ["letras", file, out] => lyrics_file(file, out),
         _ => {
-            eprintln!("Uso:\n  mp buscar <texto>\n  mp abrir <id de vídeo>\n  mp emparejar <lista.csv> <salida.json>");
+            eprintln!(
+                "Uso:\n  mp buscar <texto>\n  mp abrir <id de vídeo>\n  mp emparejar <lista.csv> <salida.json>\n  mp letras <lista.csv> <salida.json>"
+            );
             std::process::exit(2);
         }
     };
@@ -71,5 +74,31 @@ fn match_file(file: &str, out: &str) -> R {
     }
     std::fs::write(out, serde_json::to_vec_pretty(&rows)?)?;
     println!("{} canciones", rows.len());
+    Ok(())
+}
+
+/// Mide qué letras hay para una lista. Guarda cifras, no letras.
+fn lyrics_file(file: &str, out: &str) -> R {
+    let lists = import::parse_file(file, &std::fs::read(file)?)?;
+    let lib = mp_lyrics::lrclib::LrcLib::new(Arc::new(RealHttp::default()));
+    let mut rows = Vec::new();
+    for e in lists.iter().flat_map(|l| &l.entries) {
+        let w = &e.wanted;
+        rows.push(match lib.find(w) {
+            Ok(c) => {
+                let best = c.first().filter(|c| c.trusted);
+                let unread = best.map(|b| {
+                    let l = &b.lyrics;
+                    let read = |t: &str| mp_lyrics::reading::read_line(t, l.language.as_deref(), &[]);
+                    l.lines.iter().filter(|x| read(&x.text).is_some_and(|r| r.latin.chars().any(|c| c as u32 > 0x2FF))).count()
+                });
+                serde_json::json!({"title": w.title, "artist": w.artists.first(), "found": c.len(), "trusted": c.iter().filter(|c| c.trusted).count(),
+                    "sync": best.map(|b| b.lyrics.sync), "lang": best.and_then(|b| b.lyrics.language.clone()), "lines": best.map(|b| b.lyrics.lines.len()),
+                    "delta_ms": best.and_then(|b| Some(b.duration_ms? as i64 - w.duration_ms? as i64)), "match": best.map(|b| format!("{} — {}", b.title, b.artist)), "sin_leer": unread})
+            }
+            Err(x) => serde_json::json!({"title": w.title, "error": x}),
+        });
+    }
+    std::fs::write(out, serde_json::to_vec_pretty(&rows)?)?;
     Ok(())
 }

@@ -1,4 +1,4 @@
-use mp_core::text::{is_han, scripts};
+use mp_core::text::{compose, is_han, scripts};
 use serde::{Deserialize, Serialize};
 
 /// Calidad de los tiempos, medida por nosotros. Lo que declare la fuente no cuenta:
@@ -79,7 +79,8 @@ impl Lyrics {
     /// Ordena, cierra los tiempos y mide la calidad. Se llama siempre tras leer cualquier formato.
     pub fn finish(mut self) -> Self {
         self.lines.iter_mut().for_each(|l| {
-            l.text = l.text.trim().to_string();
+            l.text = compose(l.text.trim());
+            l.words.iter_mut().for_each(|w| w.text = compose(&w.text));
             clean_words(l);
         });
         if self.lines.iter().any(|l| l.start_ms.is_some()) {
@@ -289,6 +290,13 @@ mod tests {
         assert_eq!(l(&["さくら", "東京"]).as_deref(), Some("ja"));
         assert_eq!(l(&["我爱你", "月亮"]).as_deref(), Some("zh"));
         assert_eq!(l(&["hola"]), None);
+    }
+
+    #[test]
+    fn split_marks_are_joined() {
+        // Caso real en LRCLIB: «が» llega como «か» + U+3099.
+        let l = of(vec![line(0, &[("き\u{304b}\u{3099}", 0), ("する", 400)])]);
+        assert_eq!(l.lines[0].text, "きがする");
     }
 
     #[test]

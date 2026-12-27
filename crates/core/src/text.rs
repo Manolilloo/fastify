@@ -36,6 +36,11 @@ pub fn fold(s: &str) -> String {
     joined.nfc().collect()
 }
 
+/// Une las letras con sus signos: algunas fuentes mandan «か» y «゛» por separado.
+pub fn compose(s: &str) -> String {
+    s.nfc().collect()
+}
+
 /// Parecido entre 0 y 1 de dos textos ya normalizados.
 pub fn similarity(a: &str, b: &str) -> f32 {
     if a == b {
