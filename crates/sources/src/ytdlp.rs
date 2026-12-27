@@ -13,7 +13,7 @@ use std::{
     io::{Cursor, Read},
     path::{Path, PathBuf},
     process::{Command, Stdio},
-    sync::{Arc, Mutex},
+    sync::Mutex,
     time::{Duration, Instant},
 };
 
@@ -29,16 +29,13 @@ pub struct YtDlp {
     timeout: Duration,
     /// Una actualización a la vez.
     updating: Mutex<()>,
+    /// Preguntar la versión arranca el programa entero: basta con una vez por ejecutable.
+    version: Mutex<Option<(PathBuf, String)>>,
 }
 
 impl YtDlp {
     pub fn new(managed: impl Into<PathBuf>, fallbacks: Vec<PathBuf>) -> Self {
-        Self { managed: managed.into(), fallbacks, timeout: Duration::from_secs(25), updating: Mutex::new(()) }
-    }
-
-    pub fn with_timeout(mut self, t: Duration) -> Self {
-        self.timeout = t;
-        self
+        Self { managed: managed.into(), fallbacks, timeout: Duration::from_secs(25), updating: Mutex::default(), version: Mutex::default() }
     }
 
     /// Ejecutable que se usaría ahora mismo.
@@ -51,7 +48,14 @@ impl YtDlp {
     }
 
     pub fn version(&self) -> Result<String, SourceError> {
-        run_version(&self.exe()?)
+        let exe = self.exe()?;
+        let mut known = self.version.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((_, v)) = known.as_ref().filter(|k| k.0 == exe) {
+            return Ok(v.clone());
+        }
+        let v = run_version(&exe)?;
+        *known = Some((exe, v.clone()));
+        Ok(v)
     }
 
     fn extract(&self, exe: &Path, id: &str, with_js: bool) -> Result<Playable, SourceError> {
@@ -306,8 +310,6 @@ pub fn find_in_path() -> Vec<PathBuf> {
         .unwrap_or_default()
 }
 
-pub type SharedResolver = Arc<dyn Resolver>;
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -370,6 +372,21 @@ mod tests {
         let bad = d.join("yt-dlp.exe");
         fs::write(&bad, b"no soy un programa").unwrap();
         assert_eq!(YtDlp::new(&d, vec![bad]).resolve("ZRtdQ81jPUQ").unwrap_err().kind, ErrorKind::Missing);
+    }
+
+    #[test]
+    fn version_is_asked_once_per_program() {
+        let d = dir("version");
+        let (a, b, runs) = (d.join("a.cmd"), d.join("b.cmd"), d.join("veces"));
+        for (p, v) in [(&a, "1"), (&b, "2")] {
+            fs::write(p, format!("@echo x>>\"{}\"\r\n@echo {v}\r\n", runs.display())).unwrap();
+        }
+        let y = YtDlp::new(&d, vec![a.clone(), b]);
+        assert_eq!([y.version().unwrap(), y.version().unwrap()], ["1", "1"]);
+        // Al cambiar de programa se vuelve a preguntar.
+        fs::remove_file(a).unwrap();
+        assert_eq!([y.version().unwrap(), y.version().unwrap()], ["2", "2"]);
+        assert_eq!(fs::read_to_string(runs).unwrap().lines().count(), 2);
     }
 
     #[test]
