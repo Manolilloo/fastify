@@ -35,7 +35,13 @@ pub struct YtDlp {
 
 impl YtDlp {
     pub fn new(managed: impl Into<PathBuf>, fallbacks: Vec<PathBuf>) -> Self {
-        Self { managed: managed.into(), fallbacks, timeout: Duration::from_secs(25), updating: Mutex::default(), version: Mutex::default() }
+        Self {
+            managed: managed.into(),
+            fallbacks,
+            timeout: Duration::from_secs(25),
+            updating: Mutex::default(),
+            version: Mutex::default(),
+        }
     }
 
     /// Ejecutable que se usaría ahora mismo.

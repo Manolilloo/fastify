@@ -247,6 +247,10 @@ fn wav(ms: u32) -> Vec<u8> {
 fn local_files() {
     let d = dir("archivos");
     let l = Library::in_memory().unwrap();
+    // Muchas que empiezan igual no tapan a la buena.
+    for i in 0..60 {
+        l.upsert(&track(&format!("y{i}"), &format!("Misma canción de {i}"), "Alguien")).unwrap();
+    }
     let mut online = track("yt", "Misma canción", "Grupo");
     online.duration_ms = Some(2_000);
     let known = l.upsert(&online).unwrap();

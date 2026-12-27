@@ -221,9 +221,12 @@ fn find_same(tx: &rusqlite::Connection, t: &Track) -> Result<Option<i64>> {
         duration_ms: t.duration_ms,
         isrc: t.isrc.clone(),
     };
-    let near = format!("{}%", fold(&t.title).replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"));
-    let mut q = tx.prepare_cached(&format!("{SONG} FROM recording r WHERE r.key LIKE ?1 ESCAPE '\\' LIMIT 40"))?;
-    let songs: Vec<crate::Song> = q.query_map([near], |r| song_at(r, 0))?.collect::<rusqlite::Result<_>>()?;
+    // Las que empiezan por el mismo título y duran lo mismo.
+    let mut q = tx.prepare_cached(&format!(
+        "{SONG} FROM recording r WHERE r.key>=?1 AND r.key<?1 || char(0x10FFFF) AND abs(r.duration_ms-?2)<=3000 LIMIT 40"
+    ))?;
+    let songs: Vec<crate::Song> =
+        q.query_map(params![fold(&t.title), t.duration_ms], |r| song_at(r, 0))?.collect::<rusqlite::Result<_>>()?;
     Ok(songs
         .into_iter()
         .find(|s| {
@@ -237,8 +240,7 @@ fn find_same(tx: &rusqlite::Connection, t: &Track) -> Result<Option<i64>> {
                 source: SourceRef::local(""),
                 video: s.video,
             };
-            let close = matches!((s.duration_ms, want.duration_ms), (Some(a), Some(b)) if a.abs_diff(b) <= 3000);
-            close && compare(&want, &got).verdict == Verdict::Sure
+            compare(&want, &got).verdict == Verdict::Sure
         })
         .map(|s| s.id))
 }
