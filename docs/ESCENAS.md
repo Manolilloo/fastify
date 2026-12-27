@@ -2,7 +2,7 @@
 
 Seis escenas que enseñan la app con música, portadas y letras inventadas. Nada de lo que sale es de nadie más, y no hace falta conexión.
 
-En el README, los clips donde se lee la letra salen de aquí. Los de buscar, Inicio, ecualizador y Ajustes se grabaron con canciones reales, también con `MP_DATA` y sin sonido.
+Los clips del README ya no salen de aquí: se grabaron con canciones populares, también con `MP_DATA` y sin sonido. En los dos del modo cine se cambió la letra por un texto nuestro con `write_lyrics`, para no publicar letras ajenas. Esta biblioteca inventada sirve para enseñar la app sin nada de nadie.
 
 ## Preparar la biblioteca
 
@@ -33,4 +33,4 @@ Para grabar: ventana de 1280 × 800, movimiento normal y fondo «En movimiento»
 | 5 | **Una portada que vuela** | En Inicio, abrir el disco «Fiesta en el tejado», ponerlo a sonar y volver con `Alt+←` | 6 |
 | 6 | **La ventana pequeña** | `Ctrl+M` con «Luces de paso», pasar el ratón por encima, cambiar a la barra fina y volver | 7 |
 
-La mejor para la cabecera del README es la 2: se entiende sin sonido y es lo que más distingue a la app.
+La que más distingue a la app es la 2: se entiende sin sonido.

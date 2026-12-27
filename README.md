@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/media/cabecera.svg" alt="«Buscas una canción, Fastify y suena», escrito como la letra de una canción que se va cantando" width="100%"></p>
+<p align="center"><img src="docs/media/cabecera.svg" alt="El logo de Fastify, un botón de reproducir con el sonido moviéndose alrededor, y el nombre, que se ilumina como la letra de una canción" width="100%"></p>
 
 **Fastify es un reproductor de música para Windows.** Buscas una canción y suena, gratis, sin anuncios y sin crear una cuenta. La música sale de YouTube Music; las letras, de LRCLIB. Está hecho para uso propio y de unos amigos.
 
@@ -6,7 +6,7 @@
 
 ## La letra, palabra por palabra
 
-<p><img src="docs/media/letra.webp" alt="El modo cine: a la izquierda, la portada; a la derecha, la letra se ilumina palabra por palabra mientras suena" width="100%"></p>
+<p><img src="docs/media/letra.webp" alt="El modo cine con PROVENZA, de KAROL G: a la izquierda, la portada; a la derecha, el texto se ilumina palabra por palabra mientras suena" width="100%"></p>
 
 El modo cine llena la ventana con la portada y la letra, que se ilumina al ritmo de la voz. Se abre con `Ctrl+↑`.
 
@@ -14,7 +14,7 @@ El modo cine llena la ventana con la portada y la letra, que se ilumina al ritmo
 - **Pulsa un verso** y la canción salta hasta él.
 - **Si algo está mal, se arregla:** puedes elegir otra letra, corregirla o ajustar el retraso de unos auriculares Bluetooth.
 
-<p><img src="docs/media/japones.webp" alt="Letra en japonés con la lectura encima de cada kanji y la pronunciación en letras latinas debajo" width="100%"></p>
+<p><img src="docs/media/japones.webp" alt="El modo cine con アイドル, de YOASOBI: texto en japonés con la lectura encima de cada kanji y la pronunciación en letras latinas debajo" width="100%"></p>
 
 El japonés sale con la lectura encima de los kanji y la pronunciación debajo; el coreano, con su pronunciación. También puedes dejar solo la versión romanizada.
 
@@ -117,7 +117,7 @@ powershell -ExecutionPolicy Bypass -File scripts\instalador.ps1
 | `ui` | La interfaz |
 | `diseno` | Los tres diseños entre los que se eligió |
 
-El [estado del proyecto](docs/ESTADO.md) recoge lo medido, lo probado y lo que falta. Las letras que se ven en esta página son inventadas: [así se graban los clips](docs/ESCENAS.md).
+El [estado del proyecto](docs/ESTADO.md) recoge lo medido, lo probado y lo que falta. Los clips usan canciones reales, pero el texto que sale en el modo cine es nuestro, no su letra: [así se graban](docs/ESCENAS.md).
 
 </details>
 
