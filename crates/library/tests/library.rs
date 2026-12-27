@@ -446,3 +446,19 @@ fn colors_are_kept() {
     l.add_to_playlist(p, &[id]).unwrap();
     assert_eq!(l.playlists().unwrap()[0].color.as_deref(), Some("#aabbcc"));
 }
+
+/// Llegó a tardar un segundo: por cada escucha se recorrían todos los álbumes abiertos.
+#[test]
+fn home_stays_quick_with_a_long_history() {
+    let l = Library::in_memory().unwrap();
+    let id = l.upsert(&track("a", "Una", "Alguien")).unwrap();
+    for i in 0..1000 {
+        l.keep_album(&format!("MPREb{i}"), "Disco", "Alguien", None).unwrap();
+    }
+    for i in 0..6000 {
+        l.played(id, 60_000, Some(&format!("album:MPREb{}", i % 1000))).unwrap();
+    }
+    let t = std::time::Instant::now();
+    assert_eq!(l.heard(20).unwrap().len(), 21);
+    assert!(t.elapsed().as_millis() < 150, "{:?}", t.elapsed());
+}

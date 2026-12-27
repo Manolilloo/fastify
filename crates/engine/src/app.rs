@@ -428,8 +428,10 @@ impl App {
     }
     pub fn queue(&self) -> QueueView {
         let q = self.engine.queue();
+        let songs = self.lib.songs_by_id(q.items().iter().map(|i| i.song)).unwrap_or_default();
+        // La misma canción puede estar varias veces.
         let items: Vec<QueueSong> =
-            q.items().iter().filter_map(|i| Some(QueueSong { uid: i.uid, song: self.lib.song(i.song).ok()?? })).collect();
+            q.items().iter().filter_map(|i| Some(QueueSong { uid: i.uid, song: songs.get(&i.song)?.clone() })).collect();
         let now = q.current().map(|c| c.uid);
         QueueView { index: items.iter().position(|i| Some(i.uid) == now), items }
     }

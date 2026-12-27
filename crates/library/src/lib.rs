@@ -16,6 +16,7 @@ use mp_core::{AlbumRef, ArtistRef, SourceRef, Track, text::fold};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{
+    collections::HashMap,
     fmt, fs,
     path::{Path, PathBuf},
     sync::{Mutex, MutexGuard},
@@ -251,11 +252,12 @@ impl Library {
             .optional()?)
     }
 
-    pub fn by_source(&self, s: &SourceRef) -> Result<Option<i64>> {
-        Ok(self
-            .db()
-            .query_row("SELECT recording_id FROM source_ref WHERE source=?1 AND ext_id=?2", [&s.source, &s.id], |r| r.get(0))
-            .optional()?)
+    /// Muchas canciones de una vez, por su número.
+    pub fn songs_by_id(&self, ids: impl IntoIterator<Item = i64>) -> Result<HashMap<i64, Song>> {
+        let ids = serde_json::to_string(&ids.into_iter().collect::<Vec<_>>())?;
+        let db = self.db();
+        let mut q = db.prepare_cached(&format!("{SONG} FROM recording r WHERE r.id IN (SELECT value FROM json_each(?1))"))?;
+        Ok(q.query_map([ids], |r| song_at(r, 0).map(|s| (s.id, s)))?.collect::<rusqlite::Result<_>>()?)
     }
 
     /// Canciones de la biblioteca, las últimas primero. `text` busca en título, artista y disco.

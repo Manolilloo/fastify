@@ -253,25 +253,31 @@ pub enum Request {
     Info,
 }
 
-type R = Result<Value, SourceError>;
+/// La respuesta sale ya como texto: pasar por `Value` triplicaba lo que cuesta una lista larga.
+type R = Result<String, SourceError>;
 
 fn json(v: impl Serialize) -> R {
-    serde_json::to_value(v).map_err(|e| SourceError::new(ErrorKind::Fatal, e.to_string()))
+    serde_json::to_string(&v).map_err(|e| SourceError::new(ErrorKind::Fatal, e.to_string()))
 }
 
 impl App {
-    /// Atiende una orden. Puede tardar (red, disco): no se llama desde el hilo de una ventana.
-    pub fn call(&self, request: Value) -> R {
+    /// Atiende una orden y contesta en JSON. Puede tardar (red, disco): no se llama desde el hilo de una ventana.
+    pub fn answer(&self, request: Value) -> R {
         let r =
             serde_json::from_value(request).map_err(|e| SourceError::new(ErrorKind::Fatal, format!("orden no válida: {e}")))?;
         self.handle(r)
+    }
+
+    /// Lo mismo, con la respuesta ya leída.
+    pub fn call(&self, request: Value) -> Result<Value, SourceError> {
+        serde_json::from_str(&self.answer(request)?).map_err(|e| SourceError::new(ErrorKind::Fatal, e.to_string()))
     }
 
     pub fn handle(&self, r: Request) -> R {
         use Request as Q;
         let send = |c: Command| {
             self.send(c);
-            Ok(Value::Null)
+            json(())
         };
         match r {
             Q::Home => json(self.home()?),
@@ -348,15 +354,15 @@ impl App {
             Q::Download { songs, force } => json(self.download(&songs, force)?),
             Q::PauseDownloads { on } => {
                 self.pause_downloads(on)?;
-                Ok(Value::Null)
+                json(())
             }
             Q::CancelDownloads { songs } => {
                 self.cancel_downloads(songs.as_deref())?;
-                Ok(Value::Null)
+                json(())
             }
             Q::DeleteDownloads { songs } => {
                 self.delete_downloads(&songs)?;
-                Ok(Value::Null)
+                json(())
             }
 
             Q::Folders => json(self.folders()),

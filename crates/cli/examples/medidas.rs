@@ -65,7 +65,7 @@ fn main() {
     app.close();
 
     let app = open(data, "no-hay", &events);
-    let call = |r: &Value| serde_json::to_vec(&app.call(r.clone()).unwrap_or_else(|e| panic!("{r}: {e}"))).unwrap().len();
+    let call = |r: &Value| app.answer(r.clone()).unwrap_or_else(|e| panic!("{r}: {e}")).len();
     let all: Vec<i64> = (1..=8000).collect();
     let track = |i: usize| {
         json!({"title": format!("Nueva {i}"), "artists": [{"name": "Alguien", "id": null}], "album": null, "duration_ms": 200000,
