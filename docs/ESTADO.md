@@ -26,7 +26,7 @@ Lista de prueba: [100 canciones](../pruebas/lista-100.csv) sacadas de listas pú
 | Comprobadas comparando el sonido con el fragmento oficial | 64 de 64 son la misma grabación. El resto no tiene fragmento o no se ha comprobado |
 | Desde que se pulsa hasta que suena | 1,8 s de mediana, 2,1 s nueve de cada diez, 3,1 s la peor (38 canciones, 38 suenan) |
 | Hueco entre canciones de la cola | 1 ms |
-| Letras en LRCLIB | 86 de 100 con tiempos (43 por palabra, 5 por frase, 38 por línea), 4 sin tiempos, 10 sin letra segura |
+| Letras en LRCLIB, con los nombres que da YouTube | 91 de 100 seguras (88 con tiempos y 3 sin ellos), 9 sin letra segura |
 | Buscar una canción | 0,35 s de media |
 
 | Consumo, sumando WebView2 | Medido | Objetivo |
@@ -70,6 +70,8 @@ Solo con piezas de mentira, en las pruebas automáticas: vídeo borrado y su rep
 - **Google frenó la conexión de casa** hacia las 03:00 del 27-12-2026, tras unas 300 búsquedas en 8 minutos, y hubo otro aviso suelto después. La app va ahora a menos de la mitad de ese ritmo y se para sola. Durante un rato, YouTube o Google podrían pedir un captcha.
 - Con una conexión muy lenta (60 KB/s) YouTube contesta «demuestra que no eres un robot» y la canción no abre. A 300 KB/s va bien.
 - yt-dlp avisa de que funcionar sin un motor de JavaScript dejará de valer algún día.
+- YouTube da los artistas en inglés («UMEDA CYPHER») y LRCLIB puede tenerlos con el original («梅田サイファー»). Si no hay letra segura, la app pregunta a YouTube el nombre original, lo guarda y busca otra vez. Sin confirmar el artista, una letra solo se ofrece como dudosa.
+- De las 10 canciones que salían sin letra segura en la lista de prueba, ninguna era por ese motivo: buscadas con su nombre original tampoco están en LRCLIB. Al repasarlas aparecieron otras 3 que fallaban por tener el título doble («Tunnel (터널)»), ya arregladas.
 - Algunos kanji raros salen sin lectura, o con una que no es la de la canción; se corrigen a mano.
 - Al cambiar de salida de audio la canción salta entre 0,2 y 0,7 s.
 - El 27-12-2026 a las 13:45 YouTube volvió a pedir calma con la red de prueba limitada a 300 KB/s. A los 6 minutos, a velocidad normal, bajó a la primera. La pausa de 5 minutos no se recuerda si se cierra la app.
