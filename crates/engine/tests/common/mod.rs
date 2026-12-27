@@ -54,6 +54,7 @@ pub struct Net {
     /// Relacionadas de cada canción, y las que se han pedido.
     pub related: Mutex<HashMap<String, Vec<Track>>>,
     pub related_calls: Mutex<Vec<String>>,
+    pub artist: Mutex<Option<ArtistPage>>,
     pub popular: Mutex<Vec<Track>>,
     /// Portada que sirve la red, y las que se han pedido.
     pub image: Mutex<Option<Vec<u8>>>,
@@ -162,7 +163,8 @@ impl Catalog for Net {
         Ok(self.popular.lock().unwrap().clone())
     }
     fn artist(&self, _: &str) -> Result<ArtistPage, SourceError> {
-        Err(SourceError::new(ErrorKind::Unavailable, "no hay"))
+        self.check()?;
+        self.artist.lock().unwrap().clone().ok_or_else(|| SourceError::new(ErrorKind::Unavailable, "no hay"))
     }
     fn playlist(&self, _: &str) -> Result<PlaylistPage, SourceError> {
         unimplemented!()

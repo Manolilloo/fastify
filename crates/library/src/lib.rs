@@ -357,6 +357,10 @@ impl Library {
         Ok(())
     }
 
+    pub fn plays(&self, id: i64) -> Result<u32> {
+        Ok(self.db().query_row("SELECT count(*) FROM history WHERE recording_id=?1", [id], |r| r.get(0))?)
+    }
+
     /// Últimas canciones distintas que han sonado.
     pub fn recent(&self, limit: u32) -> Result<Vec<Song>> {
         let db = self.db();

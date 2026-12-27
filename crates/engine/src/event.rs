@@ -90,6 +90,10 @@ pub enum Event {
     Colors {
         colors: std::collections::HashMap<String, String>,
     },
+    /// Ha llegado algo más de la pantalla de esta canción: se pide con `song_page`.
+    SongPage {
+        song: i64,
+    },
     /// Ya está, o ha cambiado, la letra de esta canción.
     Lyrics {
         song: i64,

@@ -16,6 +16,10 @@ const SEARCHES: usize = 20;
 const HOUR: i64 = 3600;
 const DAY: i64 = 24 * HOUR;
 
+const ALBUM: i64 = 30 * DAY;
+const ARTIST: i64 = DAY;
+const RELATED: i64 = DAY;
+
 type Search = ((String, SearchKind), Instant, SearchResults);
 
 pub struct Recent {
@@ -53,6 +57,24 @@ impl Recent {
     }
 }
 
+/// Lo guardado, sin salir a la red, y si sigue siendo reciente.
+pub struct Kept<'a>(pub &'a Library);
+
+impl Kept<'_> {
+    fn page<T: DeserializeOwned>(&self, key: &str, life: i64) -> Option<(T, bool)> {
+        self.0.page(key).map(|(v, age)| (v, age < life))
+    }
+    pub fn album(&self, id: &str) -> Option<(AlbumPage, bool)> {
+        self.page(&format!("album:{id}"), ALBUM)
+    }
+    pub fn artist(&self, id: &str) -> Option<(ArtistPage, bool)> {
+        self.page(&format!("artist:{id}"), ARTIST)
+    }
+    pub fn related(&self, id: &str) -> Option<(Vec<Track>, bool)> {
+        self.page(&format!("related:{id}"), RELATED)
+    }
+}
+
 impl Catalog for Recent {
     fn search(&self, query: &str, kind: SearchKind) -> Result<SearchResults, SourceError> {
         let lock = || self.searches.lock().unwrap_or_else(|e| e.into_inner());
@@ -70,16 +92,16 @@ impl Catalog for Recent {
         Ok(v)
     }
     fn album(&self, id: &str) -> Result<AlbumPage, SourceError> {
-        self.page(&format!("album:{id}"), 30 * DAY, || self.catalog.album(id))
+        self.page(&format!("album:{id}"), ALBUM, || self.catalog.album(id))
     }
     fn artist(&self, id: &str) -> Result<ArtistPage, SourceError> {
-        self.page(&format!("artist:{id}"), DAY, || self.catalog.artist(id))
+        self.page(&format!("artist:{id}"), ARTIST, || self.catalog.artist(id))
     }
     fn playlist(&self, id: &str) -> Result<PlaylistPage, SourceError> {
         self.page(&format!("list:{id}"), HOUR, || self.catalog.playlist(id))
     }
     fn related(&self, id: &str) -> Result<Vec<Track>, SourceError> {
-        self.page(&format!("related:{id}"), DAY, || self.catalog.related(id))
+        self.page(&format!("related:{id}"), RELATED, || self.catalog.related(id))
     }
     fn names(&self, id: &str, lang: &str) -> Result<Option<Names>, SourceError> {
         self.catalog.names(id, lang)

@@ -62,10 +62,27 @@ Las canciones, álbumes, listas y sugerencias llevan `color`: `"#rrggbb"`, con c
 | `search` | `query`, `kind`: `songs` `videos` `albums` `artists` | `{ tracks, albums, artists }` |
 | `album` | `id` | `{ album, tracks }` |
 | `artist` | `id` | `{ artist, top, all_songs, albums, singles }` |
+| `song_page` | `song`: su número, o `track`: su ficha | Todo lo de la pantalla de una canción (abajo) |
 | `online_playlist` | `link` | `{ id, title, tracks, unavailable }` |
 | `remember` | `tracks` | Números de canción, en el mismo orden |
 
 Repetir una petición contesta al momento, sin ir a YouTube: las búsquedas se recuerdan 10 minutos; las listas, una hora; los artistas, un día; los álbumes, un mes. Lo ya abierto se ve también sin red, tenga el tiempo que tenga.
+
+`song_page` contesta al instante con lo que se sepa y pide el resto por detrás. Con cada parte que llega sale el evento `song_page` con `song`, el número: se vuelve a pedir y ya está. Son 3 peticiones a YouTube como mucho, la primera vez.
+
+| Campo | Qué es |
+|---|---|
+| `song` | La canción, ya con `id`: vale para `like`, `save`, `lyrics`... Mirarla no la guarda en «Biblioteca» |
+| `plays` | Veces que se ha escuchado |
+| `album` | `{ id, title, artist, kind, year, cover }` o `null`. `kind` vacío y `year` nulo mientras no se saben; sin `id` no se puede abrir |
+| `album_tracks` | Las canciones de ese álbum, con ella dentro |
+| `artists` | `[{ id, name, cover }]`, todos. Solo el primero lleva foto |
+| `artist_songs`, `artist_albums` | Lo más escuchado del primer artista, sin ella, y sus discos (`id`, `title`, `artist`, `kind`, `year`, `cover`) |
+| `similar` | Hasta 20 fichas parecidas, sin otras versiones |
+| `loading` | Falta algo y está en camino |
+| `problem` | `{ kind, message }` si no ha podido llegar. A partir del minuto, pedirla otra vez lo reintenta |
+
+Se pone con `play_track`, o con `play` y su número.
 
 Una **ficha** (`Track`) viene de fuera y no tiene número. Una **canción** (`Song`) ya está en la biblioteca, tiene `id` y puede tener varias fuentes. `remember` convierte una en otra; no la guarda en «Biblioteca».
 
@@ -215,5 +232,6 @@ Todos llegan por el canal `mp`, con `type`. Perder uno no rompe nada: se puede v
 | `downloads` | | Cambia la cola de descargas: pedirla con `downloads` |
 | `download` | `song`, `bytes`, `size` | Avanza una descarga |
 | `lyrics` | `song` | Ya está la letra de esa canción |
+| `song_page` | `song` | Ha llegado algo más de esa pantalla: pedirla con `song_page` |
 | `home` | | Hay sugerencias o búsquedas nuevas, o la renovación ha fallado: pedirlo con `home` |
 | `colors` | `colors`: `{ dirección: "#rrggbb" }`, o `song:<id>` si la portada va dentro del archivo | Colores recién calculados, en tandas |

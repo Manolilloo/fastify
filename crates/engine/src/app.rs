@@ -10,6 +10,7 @@ use crate::{
     painter::Painter,
     queue::Repeat,
     recent::Recent,
+    song_page::{SongPage, SongPages},
     words::{LyricsView, Words},
 };
 use mp_audio::{
@@ -150,6 +151,7 @@ pub struct App {
     importer: Importer,
     downloads: Arc<Downloads>,
     home: Home,
+    song_pages: SongPages,
     painter: Arc<Painter>,
     gate: Arc<Gate>,
     emit: Arc<dyn Fn(Event) + Send + Sync>,
@@ -303,6 +305,7 @@ impl App {
             .get_or_init(|| Arc::new(Painter::new(lib.clone(), http, Box::new(disk), emit.clone(), Box::new(done))))
             .clone();
         let home = Home::new(lib.clone(), p.slow_catalog.clone(), emit.clone());
+        let song_pages = SongPages::new(lib.clone(), p.catalog.clone(), emit.clone());
         let importer = Importer::new(lib.clone(), p.slow_catalog, blocked, emit.clone(), retry);
         let app = Self {
             lib,
@@ -313,6 +316,7 @@ impl App {
             importer,
             downloads,
             home,
+            song_pages,
             painter,
             gate: p.gate,
             emit,
@@ -402,6 +406,13 @@ impl App {
     }
     pub fn online_playlist(&self, link: &str) -> Result<PlaylistPage> {
         self.catalog.playlist(&playlist_id(link).unwrap_or_else(|| link.into()))
+    }
+
+    /// Todo lo de la pantalla de una canción, al instante; lo que falte avisa con `song_page`.
+    pub fn song_page(&self, id: i64) -> Result<SongPage> {
+        let song = self.lib.song(id)?.ok_or_else(|| bad("esa canción ya no está"))?;
+        self.painter.song(&song);
+        self.song_pages.view(song)
     }
 
     /// Da de alta fichas encontradas fuera y devuelve sus números.

@@ -12,6 +12,7 @@ pub mod painter;
 pub mod queue;
 pub mod radio;
 mod recent;
+pub mod song_page;
 pub mod words;
 
 pub use app::{App, Paths};

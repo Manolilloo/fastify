@@ -42,6 +42,11 @@ pub enum Request {
     Artist {
         id: String,
     },
+    /// Una de la biblioteca, por su número, o una de fuera, por su ficha.
+    SongPage {
+        song: Option<i64>,
+        track: Option<Track>,
+    },
     OnlinePlaylist {
         link: String,
     },
@@ -293,6 +298,14 @@ impl App {
             Q::Search { query, kind } => json(self.search(&query, kind)?),
             Q::Album { id } => json(self.album(&id)?),
             Q::Artist { id } => json(self.artist(&id)?),
+            Q::SongPage { song, track } => {
+                let id = match (song, track) {
+                    (Some(id), None) => id,
+                    (None, Some(t)) => self.remember(std::slice::from_ref(&t))?[0],
+                    _ => return Err(SourceError::new(ErrorKind::Fatal, "hace falta `song` o `track`")),
+                };
+                json(self.song_page(id)?)
+            }
             Q::OnlinePlaylist { link } => json(self.online_playlist(&link)?),
             Q::Remember { tracks } => json(self.remember(&tracks)?),
 
