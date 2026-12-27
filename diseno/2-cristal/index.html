@@ -1,27 +1,34 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cristal</title>
-<link rel="stylesheet" href="../comun/base.css"><link rel="stylesheet" href="cristal.css"></head>
+<link rel="stylesheet" href="../comun/base.css">
+<link rel="stylesheet" href="css/1-fichas.css"><link rel="stylesheet" href="css/2-piezas.css"><link rel="stylesheet" href="css/3-marco.css"><link rel="stylesheet" href="css/4-musica.css"><link rel="stylesheet" href="css/5-pantallas.css"></head>
 <body>
 <div id="fondo" aria-hidden="true"></div><div id="velo" aria-hidden="true"></div>
 <div id="marco" aria-hidden="true"><i><svg viewBox="0 0 11 11"><path d="M0 5.500h11"/></svg></i><i><svg viewBox="0 0 11 11"><path d="M.5.5h10v10H.5z"/></svg></i><i><svg viewBox="0 0 11 11"><path d="m.5.5 10 10M10.500.5l-10 10"/></svg></i></div>
-<main id="inicio">
-  <label id="busca"><span class="oculto-visual">Buscar</span><input id="buscar" type="text" placeholder="Busca una canción, un artista o una lista" autocomplete="off" spellcheck="false"></label>
-  <div id="casa"></div><div id="hallado" aria-live="polite"></div>
-</main>
+<header id="cabeza"><button id="atras" class="bi" aria-label="Atrás" title="Atrás (Alt+←)" disabled></button>
+  <div id="busca"><input id="buscar" type="text" aria-label="Buscar" placeholder="Busca una canción, un artista o pega un enlace" autocomplete="off" spellcheck="false"><button id="borra" class="bi" aria-label="Borrar la búsqueda"></button></div></header>
+<main id="vista" tabindex="-1"></main>
 <section id="musica" aria-label="Pantalla de música">
   <div class="hueco"></div>
   <div class="titular"><h1></h1><p class="de"></p></div>
   <div class="dicho"></div>
   <div class="letra"><div class="rollo"></div></div>
 </section>
-<nav id="panel" aria-label="Tus listas"></nav>
+<nav id="panel" aria-label="Secciones y listas"></nav>
+<aside id="cola" class="lam" aria-label="Cola"></aside>
 <footer id="barra">
   <div class="canto" aria-label="Posición en la canción"><i class="luz"></i><span class="cursor"></span></div>
   <div class="hueco" id="huecoBarra"></div>
-  <button id="abre" class="quien" data-hace="musica"><b></b><span></span></button>
-  <div class="mandos"><button data-hace="azar" aria-label="Aleatorio"></button><button data-hace="ant" aria-label="Anterior"></button><button data-hace="toggle"></button><button data-hace="sig" aria-label="Siguiente"></button><button data-hace="rep" aria-label="Repetir"></button></div>
-  <div class="mas"><span class="tiempo"></span><button data-hace="gusta" aria-label="Me gusta"></button><div class="modos" role="group" aria-label="Letra"></div><button data-hace="mudo" aria-label="Silenciar"></button><div class="vol" aria-label="Volumen"><i></i></div></div>
+  <button id="abre" class="quien" data-hace="musica" title="Abrir la música (Ctrl+↑)"><b class="corta"></b><span class="corta"></span></button>
+  <div class="mandos"><button class="bi" data-hace="azar" aria-label="Aleatorio" title="Aleatorio"></button><button class="bi" data-hace="ant" aria-label="Anterior" title="Anterior"></button><button class="toca" data-hace="toggle"></button><button class="bi" data-hace="sig" aria-label="Siguiente" title="Siguiente"></button><button class="bi" data-hace="rep" aria-label="Repetir" title="Repetir"></button></div>
+  <div class="mas"><span class="tiempo"></span><button class="bi" data-hace="gusta" aria-label="Me gusta" title="Me gusta"></button><div class="modos" role="group" aria-label="Letra"></div><button class="bi" id="bLetra" data-hacer="opletra" aria-label="Opciones de la letra" title="Opciones de la letra"></button><button class="bi" id="bCola" data-hacer="cola" aria-label="Cola" title="Cola (Ctrl+J)" aria-pressed="false"></button><button class="bi" id="bMini" data-hacer="mini" aria-label="Ventana pequeña" title="Ventana pequeña (Ctrl+M)"></button><button class="bi" data-hace="mudo" aria-label="Silenciar" title="Silenciar"></button><div class="vol" aria-label="Volumen"><i></i></div></div>
 </footer>
 <div id="viajera" aria-hidden="true"></div>
-<script src="../comun/colores.js"></script><script src="../comun/datos.js"></script><script src="../comun/motor.js"></script><script src="cristal.js"></script>
+<div id="avisos" aria-live="polite"></div>
+<div id="menu" class="lam" role="menu" hidden></div>
+<div id="escritorio"><p></p><div id="mini"><div class="foto"></div><div class="raya"><canvas></canvas></div><div class="abajo"><div class="lt"></div><div class="qn"><b class="corta"></b><span class="corta"></span></div></div><div class="tr"></div><div class="ctl"></div><i class="av"></i></div></div>
+<script src="../comun/colores.js"></script><script src="../comun/datos.js"></script><script src="../comun/motor.js"></script><script src="../comun/cajista.js"></script>
+<script src="js/datos-app.js"></script><script src="js/acanalado.js"></script><script src="js/piezas.js"></script><script src="js/lista-virtual.js"></script>
+<script src="js/preferencias.js"></script><script src="js/acciones.js"></script><script src="js/rutas.js"></script><script src="js/marco.js"></script><script src="js/musica.js"></script><script src="js/cola.js"></script><script src="js/mini.js"></script>
+<script src="js/pantallas.js"></script><script src="js/gestion.js"></script><script src="js/situaciones.js"></script><script src="js/app.js"></script>
 </body></html>

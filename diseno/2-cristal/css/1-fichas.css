@@ -1,0 +1,24 @@
+/* FICHAS: todos los valores que se pueden retocar. Un cambio aquí vale en todas las pantallas. */
+@property --luz{syntax:'<color>';inherits:true;initial-value:#fff}@property --base{syntax:'<color>';inherits:true;initial-value:#111}@property --texto{syntax:'<color>';inherits:true;initial-value:#fff}@property --suave{syntax:'<color>';inherits:true;initial-value:#bbb}
+:root{
+  /* color: --h y --c salen del único «color» que da la app por portada; la claridad es fija, así siempre se lee */
+  --base:oklch(.17 calc(.045*var(--c)) var(--h));--texto:oklch(.97 calc(.012*var(--c)) var(--h));--suave:oklch(.83 calc(.035*var(--c)) var(--h));--luz:oklch(.87 calc(.12*var(--c)) var(--h));
+  --aviso:oklch(.84 .13 75);--mal:oklch(.76 .14 25);
+  /* cristal: capas sobre la base, de menos a más presente */
+  --capa1:#ffffff12;--capa2:#ffffff1f;--capa3:#ffffff30;--filo:#ffffff24;--velo:.62;
+  --lamina:color-mix(in oklab,var(--base) 78%,#0000);--difuso:blur(26px) saturate(1.300);--solida:color-mix(in oklab,var(--base) 88%,#fff);
+  /* medidas */
+  --r1:7px;--r2:11px;--r3:15px;--fila:60px;--mini:46px;--sep:40px;--tira:72px;--panel:292px;--alto:88px;--cab:64px;--mar:clamp(20px,3vw,48px);--izq:var(--tira);
+  /* letra */
+  --t1:13.500px;--t2:15.500px;--t3:22px;--t4:clamp(34px,4.400vw,60px);--cantada:1;--fletra:Geist,"Yu Gothic UI","Malgun Gothic",sans-serif;
+  /* movimiento */
+  --sale:cubic-bezier(.16,1,.3,1);--ya:.14s;--rap:.24s;--med:.36s;
+  transition:--base .6s,--luz .6s,--texto .6s,--suave .6s}
+:root[data-densidad=compacta]{--fila:46px;--mini:34px;--sep:30px}
+:root[data-tipo=ancha]{--fletra:"GS Flex","Yu Gothic","Malgun Gothic",sans-serif}:root[data-tipo=serifa]{--fletra:"Sitka Text","Yu Gothic","Malgun Gothic",serif}
+:root[data-panel=fijo]{--izq:var(--panel)}:root[data-panel=oculto]{--izq:0px}
+@media (max-width:820px){:root{--tira:58px;--alto:80px;--mar:18px}}
+body{background:var(--base);color:var(--texto);font:450 15px/1.4 Geist,"Yu Gothic UI","Malgun Gothic",sans-serif}
+::selection{background:var(--luz);color:var(--base)}
+:focus-visible{outline:2px solid var(--luz);outline-offset:2px;border-radius:var(--r1)}
+[lang=ja]{font-family:Geist,"Yu Gothic"}[lang=ko]{font-family:Geist,"Malgun Gothic"}

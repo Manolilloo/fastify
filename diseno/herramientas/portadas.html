@@ -12,7 +12,7 @@ mat2 r(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 vec3 g(float a,float b,float c){return vec3(a,b,c);}
 #define S smoothstep
 `;
-const FIN=`void main(){vec2 u=gl_FragCoord.xy/N;vec3 c=vec3(0);for(int i=0;i<4;i++){vec2 d=(vec2(i%2,i/2)-.5)*.5/N;c+=f(u+d);}c/=4.;c+=(h(u*N*.37+.1)-.5)*GR;o=vec4(clamp(c,0.,1.),1);}`;
+const FIN=`void main(){vec2 u=gl_FragCoord.xy/N;vec3 c=vec3(0);for(int i=0;i<4;i++){vec2 d=(vec2(i%2,i/2)-.5)*.5/N;c+=TONO(f(ENC(u+d)));}c/=4.;c+=(h(u*N*.37+.1)-.5)*GR;o=vec4(clamp(c,0.,1.),1);}`;
 const P={
 acuario:[.05,`vec3 f(vec2 u){vec2 p=u*2.-1.;float d=u.y;vec3 c=mix(g(.0,.03,.12),g(.02,.28,.5),pow(d,1.6));
 float a=atan(p.x+.25,1.7-p.y);float s=pow(n(vec2(a*14.,1.))*n(vec2(a*31.,4.)),1.3);c+=s*g(.15,.55,.65)*S(-.6,1.1,p.y)*1.5;
@@ -66,8 +66,10 @@ const T={acuario:[['夜の水族館',.93,.07,.052,'#dff','700','right',1]],cerez
 moire:[],tinta:[],marea:[['LOW TIDE RADIO',.5,.09,.06,'#fff3d6','900 w','center']],clavel:[],eclipse:[['CAL',.5,.94,.05,'#ddd','300 w','center']],azulejo:[],marmol:[],prisma:[['별자리',.07,.12,.08,'#f1e6ff','700','left']],cobre:[['nadia ferrán',.5,.955,.036,'#f6c7a8','500 w','center']]};
 const N=640;const gl=(()=>{const c=document.createElement('canvas');c.width=c.height=N;const g=c.getContext('webgl2',{preserveDrawingBuffer:true});return g})();
 window.salida={};
-function pinta(id){const [gr,src]=P[id];const g=gl;const sh=(t,s)=>{const x=g.createShader(t);g.shaderSource(x,s);g.compileShader(x);if(!g.getShaderParameter(x,g.COMPILE_STATUS))throw id+': '+g.getShaderInfoLog(x);return x};
-const pr=g.createProgram();g.attachShader(pr,sh(g.VERTEX_SHADER,`#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.;gl_Position=vec4(p,0,1);}`));g.attachShader(pr,sh(g.FRAGMENT_SHADER,COMUN+src+'\n#define GR '+gr+'\n'+FIN));g.linkProgram(pr);g.useProgram(pr);g.uniform1f(g.getUniformLocation(pr,'N'),N);g.drawArrays(g.TRIANGLES,0,3);
+// Variantes: mismo dibujo con otro encuadre y otros tonos, para que las listas largas no se repitan
+const V={coral:['acuario','c.brg*vec3(1.1,.9,1.)','u*.62+vec2(.3,.3)'],lila:['cerezo','c.bgr*vec3(.86,.9,1.)','vec2(1.-u.x,u.y)*.7+.2'],azotea:['persiana','c.brg','vec2(1.-u.x,u.y)*.8+.1'],aurora:['bokeh','c.gbr*1.1','u*.6+vec2(.2,.1)'],iman:['moire','c.bgr*vec3(1.,.45,1.)+vec3(.02,0.,.03)','u*.5+.25'],musgo:['marmol','c.grb*vec3(.75,.95,.6)','u*.55+.2'],vidrio:['prisma','c.bgr*vec3(1.05,1.5,.62)','u*.7+1.3'],oleaje:['estanque','c.brg*vec3(1.6,.8,1.5)','u*.6+vec2(.05,.35)'],norte:['marea','c.bgr*vec3(.8,1.,1.)','u*vec2(1.,.9)+vec2(0.,.06)'],mercurio:['cobre','vec3(dot(c,vec3(.45,.4,.3)))*vec3(1.,1.05,1.15)','vec2(1.-u.x,u.y)*.72+.14']};
+function pinta(id){const va=V[id];const [gr,src]=P[va?va[0]:id];const g=gl;const sh=(t,s)=>{const x=g.createShader(t);g.shaderSource(x,s);g.compileShader(x);if(!g.getShaderParameter(x,g.COMPILE_STATUS))throw id+': '+g.getShaderInfoLog(x);return x};
+const pr=g.createProgram();g.attachShader(pr,sh(g.VERTEX_SHADER,`#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.;gl_Position=vec4(p,0,1);}`));g.attachShader(pr,sh(g.FRAGMENT_SHADER,COMUN+src+'\nvec3 TONO(vec3 c){return '+(va?va[1]:'c')+';}\nvec2 ENC(vec2 u){return '+(va?va[2]:'u')+';}\n#define GR '+gr+'\n'+FIN));g.linkProgram(pr);g.useProgram(pr);g.uniform1f(g.getUniformLocation(pr,'N'),N);g.drawArrays(g.TRIANGLES,0,3);
 const c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(g.canvas,0,0);const px=x.getImageData(0,0,N,N).data;
 for(const [t,tx,ty,s,col,w,al,ver] of T[id]||[]){const [we,wd]=w.split(' ');x.fillStyle=col;x.textAlign=al;x.fontStretch=wd=='w'?'extra-expanded':wd=='e'?'extra-condensed':'normal';x.font=`${we} ${s*N}px GSF,"Yu Gothic","Malgun Gothic"`;if(ver){x.textAlign='center';x.textBaseline='top';[...t].forEach((k,i)=>x.fillText(k,tx*N-s*N/2,ty*N+i*s*N*1.12))}else x.fillText(t,tx*N,ty*N)}
 document.body.append(c);const m=document.createElement('canvas');m.width=m.height=112;const mx=m.getContext('2d');mx.imageSmoothingQuality='high';mx.drawImage(c,0,0,112,112);
@@ -77,5 +79,5 @@ function lch(r,g,b){const f=v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4;r=
 function paleta(d){const H=Array.from({length:36},()=>({w:0,c:0,l:0,n:0}));let L=0,n=0,C=0;for(let i=0;i<d.length;i+=4*13){const[l,c,h]=lch(d[i],d[i+1],d[i+2]);L+=l;C+=c;n++;if(c>.03){const b=H[Math.floor(h/10)%36];const w=c*(1-Math.abs(l-.6)*.9);b.w+=w;b.c+=c*w;b.l+=l*w;b.n++}}
 const sm=H.map((_,i)=>H[(i+35)%36].w*.6+H[i].w+H[(i+1)%36].w*.6);const top=e=>sm.map((v,i)=>[v,i]).filter(e).sort((a,b)=>b[0]-a[0])[0]||[0,0];const a=top(()=>1);const b=top(([v,i])=>{const q=Math.abs(i-a[1]);return Math.min(q,36-q)>=4});
 const inf=k=>{const x=H[k[1]];return x.w?{h:k[1]*10+5,c:+(x.c/x.w).toFixed(3),l:+(x.l/x.w).toFixed(2)}:{h:0,c:0,l:.6}};const A=inf(a),B=inf(b);const gris=C/n<.012;return{h:A.h,c:gris?.004:A.c,h2:b[0]>a[0]*.04?B.h:A.h,c2:gris?.004:(b[0]>a[0]*.04?B.c:A.c),luz:+(L/n).toFixed(2)}}
-document.fonts.load('800 20px GSF').then(async()=>{for(const id in P)salida[id]=pinta(id);window.listo=1}).catch(e=>{window.error=String(e);window.listo=1});
+document.fonts.load('800 20px GSF').then(async()=>{for(const id of [...Object.keys(P),...Object.keys(V)])salida[id]=pinta(id);window.listo=1}).catch(e=>{window.error=String(e);window.listo=1});
 </script>

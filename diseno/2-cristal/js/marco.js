@@ -1,0 +1,29 @@
+// MARCO: lo que no cambia de pantalla en pantalla: fondo, color, panel y barra.
+(()=>{
+C.caraLista=l=>Api.deLista(l.id)[0]?.s||{id:'',t:l.n,h:255,cc:.05}; // la portada de una lista es la de su primera canción
+const {$,$$,on,est,cancion,pos,ic,esc,cara,raiz}=App,{S,mmss,horas}=DATOS,{P}=C;
+/* fondo: la portada tras el cristal acanalado, pintada una vez por canción */
+const nada=()=>raiz.dataset.estado=='nada';
+let turno=0;const fondo=C.fondo=async()=>{const m=++turno,s=nada()?null:cancion(),f=$('#fondo'),c=document.createElement('canvas');c.style.opacity=0;f.append(c);await acanala(c,s,{estria:Math.max(28,innerWidth/44),relieve:Math.min(1.1,C.relieve()*2.4),borroso:8,escala:C.aj.ahorro?.35:.6,tapa:1});if(m!==turno)return c.remove();c.style.opacity='';c.animate([{opacity:0},{opacity:1}],{duration:est.mov=='sutil'?120:620,easing:'ease'}).onfinish=()=>{while(f.firstChild&&f.firstChild!==c)f.firstChild.remove()}};
+C.color=()=>{if(C.aj.color=='fijo'){raiz.style.setProperty('--h',C.aj.tono);raiz.style.setProperty('--c',.9)}else C.tinte(raiz,nada()?'#b7c0cc':Api.color(cancion()))};
+/* panel */
+const sec=(r,i,t,x='')=>`<button class="it" data-ir="${r}"><span class="cu">${ic(i)}${x}</span><span class="tx corta"><b>${t}</b></span></button>`;
+C.panel=()=>{const y=$('#panel .lista')?.scrollTop||0;$('#panel').innerHTML=`<div class="sec">${sec('inicio','casa','Inicio')}${sec('buscar','lupa','Buscar')}${sec('biblioteca','biblio','Biblioteca')}</div><div class="lista">${Api.listas().map(l=>`<button class="it" data-ir="lista:${l.id}"><span class="cu">${cara(C.caraLista(l),1)}</span><span class="tx"><b class="corta"${P.idi(l.n)}>${esc(l.n)}</b><small>${l.num?`${l.num} canciones, ${horas(l.min||l.num*3.5)}`:'Vacía'}</small></span></button>`).join('')}<button class="it" data-hacer="nueva"><span class="cu">${ic('suma')}</span><span class="tx"><b>Lista nueva</b></span></button></div><div class="sec">${sec('descargas','baja','Descargas','<i class="cuenta" style="font-style:normal"></i>')}${sec('ajustes','ajus','Ajustes')}</div><div class="pie"><button class="b sutil" data-fija>${ic('fija')}Fijar</button><button class="b sutil" data-oculta>${ic('oculta')}Esconder</button></div>`;$('#panel .lista').scrollTop=y;C.marca()};
+C.HACER.nueva=()=>C.nuevaLista();
+const cuenta=()=>{const n=Api.vacia?0:Api.bajadas.items.filter(d=>d.e=='baja'||d.e=='cola').length,c=$('#panel .cuenta');if(c)c.textContent=n||''};
+C.marca=()=>{for(const b of $$('#panel [data-ir]')){const a=b.dataset.ir==C.ruta;a?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')}cuenta()};
+C.panel();App.panelCtl=App.panel($('#panel'));on('panel',()=>{let n=0;const v=setInterval(()=>{if(++n>2)clearInterval(v);if(n==2)C.placas($('#vista'))},200)});on('listas',C.panel);on('bajadas',cuenta);
+/* barra */
+$('#atras').innerHTML=ic('atras');$('#borra').innerHTML=ic('x');for(const k of ['ant','sig','azar','rep'])$(`#barra [data-hace=${k}]`).innerHTML=ic(k);$('#bCola').innerHTML=ic('cola');$('#bMini').innerHTML=ic('mini');$('#bLetra').innerHTML=ic('texto');
+$('.modos').innerHTML=[['nada','l0','Sin letra'],['una','l1','Una línea'],['toda','l2','Toda la letra']].map(([v,i,t])=>`<button class="bi" data-hace="letra" data-v="${v}" aria-label="${t}" title="${t}">${ic(i)}</button>`).join('');
+const canto=$('.canto'),cur=$('.cursor');App.desliza(canto,{lee:()=>pos()/cancion().dur,pon:v=>App.saltar(v*cancion().dur),texto:()=>mmss(pos())+' de '+mmss(cancion().dur),previa:v=>{cur.style.left=Math.max(3,Math.min(97,v*100))+'%';cur.textContent=mmss(v*cancion().dur)}});
+const pv=()=>$('.vol').style.setProperty('--v',est.mudo?0:est.vol),dv=App.desliza($('.vol'),{lee:()=>est.mudo?0:est.vol,pon:v=>{est.vol=v;est.mudo=false;pv();App.refleja()},paso:.05});on('estado',()=>{pv();dv()});$('.vol').addEventListener('wheel',e=>{est.vol=Math.max(0,Math.min(1,est.vol-Math.sign(e.deltaY)*.05));est.mudo=false;App.di('estado')},{passive:true});
+let seg=-1,av=-1;const avs=[canto,$('#mini .av')];App.cuadro.push(p=>{const a=(p/cancion().dur).toFixed(4);if(a!==av){av=a;for(const x of avs)x.style.setProperty('--av',a)}const k=Math.floor(p);if(k!==seg){seg=k;$('.tiempo').textContent=`${mmss(p)} / ${mmss(cancion().dur)}`}});
+C.quien=()=>{const s=cancion(),b=$('.quien b'),q=$('.quien span'),e=raiz.dataset.estado;if(e=='nada'){b.textContent='Nada sonando';q.textContent='Elige algo y empieza';return}b.textContent=s.t;const av={cargando:'Cargando…',noesta:'YouTube ya no la tiene. Paso a la siguiente',espera:'Sin conexión. Sigue en cuanto vuelva'}[e];q.className='corta'+(av&&e!='cargando'?' av':'');q.textContent=av||s.a+(s.al&&s.al!=s.t?', '+s.al:'')};
+/* al cambiar de canción: color, portada, fondo y la fila marcada en cualquier lista a la vista */
+C.marcaSuena=()=>{const id=nada()?'':cancion().id;for(const f of $$('.fila[data-cancion]')){const v=f.dataset.cancion==id&&!f.closest('#cola .virt');if(v==f.classList.contains('suena'))continue;f.classList.toggle('suena',v);const n=$('.num',f);if(n)n.innerHTML=v?P.ECU:f.classList.contains('connum')?(f._i??0)+1:ic('play')}};
+let ulti=null;on('cancion',()=>{const s=cancion();C.color();C.quien();C.marcaSuena();seg=-1;const v=$('#viajera'),n=document.createElement('div');if(ulti===s.id&&v.firstChild&&!C.fuerza)return;ulti=s.id;n.innerHTML=cara(s);n.firstChild.style.cssText='position:absolute;inset:0';v.append(n);n.animate([{opacity:0},{opacity:1}],{duration:300,easing:'ease-out'}).onfinish=()=>{while(v.firstChild!==n)v.firstChild.remove()};fondo()});
+on('gusta',id=>{for(const f of $$(`.fila[data-cancion="${id}"] .est`))f.innerHTML=P.estIco(S[id])});on('bajadas',()=>{for(const f of $$('#vista .fila[data-cancion]'))$('.est',f).innerHTML=P.estIco(S[f.dataset.cancion])});
+let tr;addEventListener('resize',()=>{clearTimeout(tr);tr=setTimeout(()=>{fondo();C.placas(document);App.di('medida')},140)});
+C.titulo=(h,s)=>{h.textContent=s.t;h.classList.toggle('largo',s.t.length>54)};
+})();
