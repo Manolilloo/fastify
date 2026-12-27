@@ -9,10 +9,10 @@ Para abrirla: `.\abrir.cmd` desde la carpeta del proyecto. Los datos se guardan 
 | Fase | Hecha | Qué falta para darla por terminada |
 |---|---|---|
 | 0. Prueba | sí, con una lista pública de 100 canciones | Repetirla con la lista del usuario |
-| 1. Suena | sí | **Repetir la prueba de 2 horas**: se cortó al apagar el PC tras unos 40 minutos y 9 canciones, sin cortes hasta ahí. No está superada. Y cambiar de auriculares con música puesta |
-| 2. Tu música | casi | Probar con canciones reales las descargas sin conexión (solo probadas con piezas de mentira, ver [RETOMAR.md](RETOMAR.md)), meter las listas del usuario y usarla a diario |
+| 1. Suena | sí | Prueba de 2 horas en marcha desde las 13:39 (la anterior la cortó el apagado a los 42 minutos, sin cortes). Y cambiar de auriculares con música puesta |
+| 2. Tu música | sí, con descargas sin conexión | Meter las listas del usuario y usarla a diario |
 | 3. Letras | sí | Que el usuario revise 20 canciones suyas |
-| 4. Resistencia | sí | Actualizar yt-dlp de verdad desde GitHub (probado solo con un servidor de mentira) |
+| 4. Resistencia | sí | Ver un cambio real de versión de yt-dlp: la descarga desde GitHub ya funciona, pero era la misma versión |
 
 La interfaz es fea a propósito: se tira entera en la fase 5.
 
@@ -36,6 +36,21 @@ Lista de prueba: [100 canciones](../pruebas/lista-100.csv) sacadas de listas pú
 | CPU en pausa | 0,00 % de un núcleo en la bandeja, 0,2–0,8 % con ventana | menos de 1 % |
 | CPU sonando | 0,3–1,4 % en la bandeja, 1,6 % con ventana | |
 
+## Descargas sin conexión
+
+Probadas en la app real con un sencillo de tres canciones, descargado entero desde la ventana:
+
+| Prueba | Resultado |
+|---|---|
+| Cortar la red a mitad de la primera | Espera y sigue desde el mega que ya tenía |
+| Matar la app a mitad de la segunda | Al abrir, sigue por donde iba |
+| Archivos retomados | Enteros, sin huecos ni trozos repetidos |
+| Tiempo de una canción a velocidad normal | 6 s |
+| Las tres sin red, tras reabrir la app | Suenan, con portada y letra |
+| Pausar, borrar, volver a pedir y cancelar | Funciona, y borra los archivos aunque estén sonando |
+
+Con piezas de mentira, 12 pruebas más: disco lleno, archivo dañado o borrado, petición repetida, vídeo borrado y su repuesto, y que un fallo de la salida de audio no tire una descarga buena.
+
 ## Fallos provocados en la app real
 
 | Fallo | Qué hace |
@@ -44,7 +59,7 @@ Lista de prueba: [100 canciones](../pruebas/lista-100.csv) sacadas de listas pú
 | Red cortada a mitad de descarga, y saltar a un trozo que falta | Espera y sigue en el mismo segundo, a los 4 s de volver la red |
 | YouTube pide ir más despacio (ocurrió de verdad) | Se para 5 minutos sin insistir y sigue sola |
 | Matar el proceso mientras suena | Al abrir está la misma canción, en su sitio y con su cola |
-| Cambiar de salida de audio con la música puesta (6 salidas) | Sigue sonando; se pierde como mucho 0,3 s |
+| Cambiar de salida de audio con la música puesta (6 salidas) | Sigue sonando; se pierde o se adelanta entre 0,2 y 0,7 s |
 | Falta yt-dlp o libmpv | Lo dice; la biblioteca y las letras siguen funcionando |
 | Cerrar la ventana | Sigue sonando en la bandeja y con las teclas multimedia |
 
@@ -56,7 +71,10 @@ Solo con piezas de mentira, en las pruebas automáticas: vídeo borrado y su rep
 - Con una conexión muy lenta (60 KB/s) YouTube contesta «demuestra que no eres un robot» y la canción no abre. A 300 KB/s va bien.
 - yt-dlp avisa de que funcionar sin un motor de JavaScript dejará de valer algún día.
 - Algunos kanji raros salen sin lectura, o con una que no es la de la canción; se corrigen a mano.
-- Al cambiar de salida de audio la canción salta unas tres décimas.
+- Al cambiar de salida de audio la canción salta entre 0,2 y 0,7 s.
+- El 27-12-2026 a las 13:45 YouTube volvió a pedir calma con la red de prueba limitada a 300 KB/s. A los 6 minutos, a velocidad normal, bajó a la primera. La pausa de 5 minutos no se recuerda si se cierra la app.
+- Las canciones añadidas a una lista después de descargarla no se descargan solas: hay que volver a pulsar «Descargar todas».
+- Si yt-dlp caduca, las descargas esperan; lo actualiza la app al poner una canción o una vez al día.
 - En «sonando ahora» de Windows la app aún no sale con su nombre: hace falta el instalador (fase 6).
 
 ## Qué falta del usuario
