@@ -1,4 +1,4 @@
-// Proxy local para cortar la red solo a la app. El modo se lee de un archivo: ok | lento (unos 60 KB/s) | sin (no hay red).
+// Proxy local para cortar la red solo a la app. El modo se lee de un archivo: ok | un número (KB/s) | sin (no hay red).
 // Uso: node proxy.mjs <archivo de modo>, y abrir la app con HTTPS_PROXY=http://127.0.0.1:9444
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -11,7 +11,8 @@ server.on("connect", (req, a) => {
   const b = connect(+port, host, () => (a.write("HTTP/1.1 200 OK\r\n\r\n"), a.pipe(b)));
   b.on("data", (d) => {
     a.write(d);
-    if (mode() === "lento") { b.pause(); setTimeout(() => b.resume(), d.length / 60); }
+    const speed = +mode();
+    if (speed) { b.pause(); setTimeout(() => b.resume(), d.length / speed); }
   });
   b.on("end", () => a.end());
   for (const s of [a, b]) { open.add(s); s.on("error", () => { a.destroy(); b.destroy(); }); s.on("close", () => open.delete(s)); }

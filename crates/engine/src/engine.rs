@@ -952,7 +952,8 @@ impl Actor {
         let status = match &self.now {
             _ if song.is_none() => Status::Stopped,
             _ if !self.want => Status::Paused,
-            Some(p) if p.started && !p.buffering => Status::Playing,
+            // Al saltar a un trozo sin bajar, mpv no dice que espera: se nota en que el reloj no anda.
+            Some(p) if p.started && !p.buffering && !(p.clock.rate == 0.0 && self.stalled.is_some()) => Status::Playing,
             _ if waiting => Status::Waiting,
             _ => Status::Loading,
         };
