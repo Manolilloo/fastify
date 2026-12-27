@@ -9,7 +9,7 @@ Para abrirla: `.\abrir.cmd` desde la carpeta del proyecto. Los datos se guardan 
 | Fase | Hecha | Qué falta para darla por terminada |
 |---|---|---|
 | 0. Prueba | sí, con una lista pública de 100 canciones | Repetirla con la lista del usuario |
-| 1. Suena | sí | Prueba de 2 horas en marcha desde las 13:39 (la anterior la cortó el apagado a los 42 minutos, sin cortes). Y cambiar de auriculares con música puesta |
+| 1. Suena | sí | Cambiar de auriculares con música puesta |
 | 2. Tu música | sí, con descargas sin conexión | Meter las listas del usuario y usarla a diario |
 | 3. Letras | sí | Que el usuario revise 20 canciones suyas |
 | 4. Resistencia | sí | Ver un cambio real de versión de yt-dlp: la descarga desde GitHub ya funciona, pero era la misma versión |
@@ -26,6 +26,7 @@ Lista de prueba: [100 canciones](../pruebas/lista-100.csv) sacadas de listas pú
 | Comprobadas comparando el sonido con el fragmento oficial | 64 de 64 son la misma grabación. El resto no tiene fragmento o no se ha comprobado |
 | Desde que se pulsa hasta que suena | 1,8 s de mediana, 2,1 s nueve de cada diez, 3,1 s la peor (38 canciones, 38 suenan) |
 | Hueco entre canciones de la cola | 1 ms |
+| Dos horas seguidas con sonido (121 minutos, 30 canciones) | 0 cortes y 1 ms entre canciones. Los 0,86 s de la primera son el arranque: abrir el motor y la salida de audio, no un corte |
 | Letras en LRCLIB, con los nombres que da YouTube | 91 de 100 seguras (88 con tiempos y 3 sin ellos), 9 sin letra segura |
 | Buscar una canción | 0,35 s de media |
 
