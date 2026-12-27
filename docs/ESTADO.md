@@ -9,7 +9,7 @@ Para abrirla: `.\abrir.cmd` desde la carpeta del proyecto. Los datos se guardan 
 | Fase | Hecha | Qué falta para darla por terminada |
 |---|---|---|
 | 0. Prueba | sí, con una lista pública de 100 canciones | Repetirla con la lista del usuario |
-| 1. Suena | sí | Acabar la prueba de 2 horas (en marcha desde las 03:45) y cambiar de auriculares con música puesta |
+| 1. Suena | sí | Acabar la prueba de 2 horas (empezó a las 03:45; si el PC se apaga antes, lo que llevara está en `datos-prueba/larga-1.log` y hay que repetirla con `mp larga datos-prueba/emparejado-1.json 122`) y cambiar de auriculares con música puesta |
 | 2. Tu música | sí | Meter las listas del usuario y usarla a diario |
 | 3. Letras | sí | Que el usuario revise 20 canciones suyas |
 | 4. Resistencia | sí | Actualizar yt-dlp de verdad desde GitHub (probado solo con un servidor de mentira) |
