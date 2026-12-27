@@ -1,0 +1,48 @@
+<!-- Cabecera: volver, buscar y los botones de la ventana. -->
+<script lang="ts">
+  import { tick } from "svelte";
+  import { back, getView, go, here, nav, ui } from "../lib/nav.svelte";
+  import { finder } from "../lib/finder.svelte";
+  import { win } from "../lib/window";
+  import Bi from "../parts/Bi.svelte";
+  let box = $state<HTMLInputElement>()!;
+  $effect(() => { finder.box = box; });
+  // Con la música abierta el campo no se ve: que no se quede con el teclado.
+  $effect(() => { if (ui.music) box.blur(); });
+  // En la pantalla de buscar, el campo es suyo; al salir se vacía.
+  // Al salir de la búsqueda, el campo se vacía; al volver atrás, se recupera.
+  let was = "";
+  $effect(() => { const n = here().name; if (n !== "search" && (was === "search" || document.activeElement !== box)) finder.q = ""; was = n; });
+
+  async function type() {
+    ui.music = false;
+    if (here().name !== "search") { if (!finder.q) return; const q = finder.q; go("search"); await tick(); finder.q = q; }
+    finder.typed++;
+  }
+  function key(e: KeyboardEvent) {
+    if (e.key === "Escape") {
+      e.stopPropagation();
+      const had = finder.q;
+      finder.q = "";
+      if (here().name === "search" && !had) back();
+      box.blur();
+    }
+    if (e.key === "Enter") finder.enter++;
+    if (e.key === "ArrowDown") { const f = getView().querySelector<HTMLElement>(".fila[tabindex='0'],.fila,.hoja .ent,.rec .p"); if (f) { e.preventDefault(); f.focus(); } }
+  }
+  const grab = (e: PointerEvent) => { if (!e.button && e.detail < 2) win("drag"); };
+</script>
+
+<div id="tirar" role="presentation" onpointerdown={grab} ondblclick={() => win("maximize")}></div>
+<header id="cabeza">
+  <Bi i="atras" t="Atrás (Alt+←)" id="atras" disabled={!nav.canBack} onclick={back} />
+  <div id="busca">
+    <input id="buscar" type="text" aria-label="Buscar" placeholder="Busca una canción, un artista o pega un enlace" autocomplete="off" spellcheck="false" bind:this={box} bind:value={finder.q} oninput={type} onkeydown={key} />
+    <Bi i="x" t="Borrar la búsqueda" id="borra" onclick={() => { finder.q = ""; finder.typed++; box.focus(); }} />
+  </div>
+</header>
+<div id="marco">
+  <button aria-label="Minimizar" onclick={() => win("minimize")}><svg viewBox="0 0 11 11"><path d="M0 5.5h11" /></svg></button>
+  <button aria-label="Maximizar" onclick={() => win("maximize")}><svg viewBox="0 0 11 11"><path d="M.5.5h10v10H.5z" /></svg></button>
+  <button aria-label="Cerrar" onclick={() => win("close")}><svg viewBox="0 0 11 11"><path d="m.5.5 10 10M10.5.5l-10 10" /></svg></button>
+</div>

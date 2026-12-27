@@ -1,57 +1,82 @@
 <script lang="ts">
-  import { api, app, artists, position, start, time } from "./lib.svelte";
-  import Downloads from "./Downloads.svelte";
-  import Home from "./Home.svelte";
-  import Import from "./Import.svelte";
-  import Library from "./Library.svelte";
-  import Lyrics from "./Lyrics.svelte";
-  import Playlists from "./Playlists.svelte";
-  import Queue from "./Queue.svelte";
-  import Search from "./Search.svelte";
-  import Settings from "./Settings.svelte";
+  import { tick, untrack } from "svelte";
+  import { app, offline, now, playing, start } from "./lib/api.svelte";
+  import { keys } from "./lib/keys";
+  import { followLyrics } from "./lib/lyrics.svelte";
+  import { enter, wake } from "./lib/motion";
+  import { back, forward, here, settle, ui, type Name } from "./lib/nav.svelte";
+  import { panel } from "./lib/panel.svelte";
+  import { applyPrefs } from "./lib/prefs.svelte";
+  import { followMusic } from "./lib/stage.svelte";
+  import Backdrop from "./frame/Backdrop.svelte";
+  import Bar from "./frame/Bar.svelte";
+  import LyricsSheet from "./frame/LyricsSheet.svelte";
+  import Mini from "./frame/Mini.svelte";
+  import Music from "./frame/Music.svelte";
+  import Panel from "./frame/Panel.svelte";
+  import Queue from "./frame/Queue.svelte";
+  import TopBar from "./frame/TopBar.svelte";
+  import Menu from "./parts/Menu.svelte";
+  import Toasts from "./parts/Toasts.svelte";
+  import Album from "./screens/Album.svelte";
+  import Artist from "./screens/Artist.svelte";
+  import Downloads from "./screens/Downloads.svelte";
+  import Home from "./screens/Home.svelte";
+  import Import from "./screens/Import.svelte";
+  import Library from "./screens/Library.svelte";
+  import List from "./screens/List.svelte";
+  import Search from "./screens/Search.svelte";
+  import Settings from "./screens/Settings.svelte";
+  import type { Component } from "svelte";
+  import type { Place } from "./lib/nav.svelte";
 
-  const tabs = { Inicio: Home, Buscar: Search, Biblioteca: Library, Listas: Playlists, Importar: Import, Descargas: Downloads, Cola: Queue, Letra: Lyrics, Ajustes: Settings };
-  let tab = $state<keyof typeof tabs>("Buscar");
-  const Tab = $derived(tabs[tab]);
-  const p = $derived(app.player);
-  const pos = $derived((app.now, position()));
-  const repeats = { off: "all", all: "one", one: "off" } as const;
+  const SCREENS: Record<Name, Component<{ place: Place }>> = { home: Home, search: Search, library: Library, list: List, album: Album, artist: Artist, downloads: Downloads, import: Import, settings: Settings };
+  const PANT: Record<Name, string> = { home: "inicio", search: "buscar", library: "biblioteca", list: "lista", album: "album", artist: "artista", downloads: "descargas", import: "importar", settings: "ajustes" };
+  const place = $derived(here()), Screen = $derived(SCREENS[place.name]);
+  let slot = $state<HTMLElement>(), view = $state<HTMLElement>()!;
+
+  applyPrefs();
+  followLyrics();
+  followMusic();
   start();
+  // El estilo lee de aquí cómo está todo.
+  $effect(() => {
+    const d = document.documentElement.dataset, p = app.player;
+    d.son = playing() && p?.status !== "waiting" ? "1" : "0";
+    d.estado = !now() ? "nada" : p?.status === "loading" ? "cargando" : "";
+    d.red = offline() ? "0" : "1";
+    d.musica = ui.music ? "1" : "0";
+    d.cola = ui.queue ? "1" : "0";
+    d.mini = ui.mini;
+    d.panel = panel.state;
+    p?.clock;
+    wake();
+  });
+  let first = true;
+  $effect(() => {
+    place.n;
+    untrack(() => { settle(true); tick().then(() => settle()); });
+    if (!first) for (const c of view.children) enter(c);
+    first = false;
+  });
 </script>
 
-<nav>
-  {#each Object.keys(tabs) as t}
-    <button class={{ on: t === tab }} onclick={() => (tab = t as keyof typeof tabs)}>{t}</button>
-  {/each}
-  {#if app.error}<div class="err">{app.error} <button onclick={() => (app.error = "")}>×</button></div>{/if}
-  {#each app.notes as n}<div class="note">{n}</div>{/each}
-</nav>
+<svelte:window onkeydown={keys} onmouseup={(e) => { if (e.button === 3) back(); if (e.button === 4) forward(); }}
+  oncontextmenu={(e) => { if (!(e.target as Element).closest("input,textarea,[contenteditable]")) e.preventDefault(); }}
+  ondragover={(e) => e.preventDefault()} ondrop={(e) => e.preventDefault()} />
 
-<main><Tab /></main>
-
-<footer>
-  {#if p}
-    <div>
-      <b>{p.song?.title ?? "Nada puesto"}</b>
-      {p.song ? artists(p.song) : ""} · {p.status}
-      {#if p.problem}<span class="err">{p.problem.kind}: {p.problem.message}</span>{/if}
-    </div>
-    <button onclick={() => api("previous")}>⏮</button>
-    <button onclick={() => api("toggle")}>{p.status === "paused" || p.status === "stopped" ? "▶" : "⏸"}</button>
-    <button onclick={() => api("next")} disabled={!p.has_next}>⏭</button>
-    {time(pos)}
-    <input type="range" min="0" max={p.duration_ms ?? 1} value={pos} style="width: 40%" aria-label="Posición"
-      onchange={(e) => api("seek", { ms: Math.round(+e.currentTarget.value) })} />
-    {time(p.duration_ms)}
-    <button onclick={() => api("shuffle", { on: !p.shuffle })}>Aleatorio: {p.shuffle ? "sí" : "no"}</button>
-    <button onclick={() => api("repeat", { mode: repeats[p.repeat] })}>Repetir: {p.repeat}</button>
-    <button onclick={() => api("mute", { on: !p.muted })}>{p.muted ? "🔇" : "🔊"}</button>
-    <input type="range" min="0" max="1" step="0.01" value={p.volume} aria-label="Volumen"
-      oninput={(e) => api("volume", { value: +e.currentTarget.value })} />
-    <select value={p.device ?? ""} onchange={(e) => api("set_device", { id: e.currentTarget.value || null })} aria-label="Dispositivo">
-      <option value="">Predeterminado</option>
-      {#each app.devices as d}<option value={d.id}>{d.name}</option>{/each}
-      {#if p.device_missing}<option value={p.device}>(desconectado)</option>{/if}
-    </select>
-  {/if}
-</footer>
+{#if ui.mini}<Mini />{/if}
+<div id="entera" hidden={!!ui.mini}>
+  <Backdrop />
+  <main id="vista" tabindex="-1" data-pant={PANT[place.name]} bind:this={view} inert={ui.music}>
+    {#key place.n}<Screen {place} />{/key}
+  </main>
+  <TopBar />
+  {#if slot}<Music {slot} />{/if}
+  <Panel />
+  <Queue />
+  <Bar bind:slot />
+  <LyricsSheet />
+</div>
+<Toasts />
+<Menu />

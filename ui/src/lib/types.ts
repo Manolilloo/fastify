@@ -1,0 +1,53 @@
+// Lo que viaja entre la interfaz y la lógica. Está descrito en docs/API.md.
+export type Source = { source: string; id: string };
+export type Ref = { name: string; id?: string | null };
+/** Una ficha viene de fuera y no tiene número. */
+export type Track = {
+  title: string; artists: Ref[]; album: Ref | null; duration_ms: number | null; isrc: string | null;
+  cover: string | null; source: Source; video: boolean;
+};
+/** Una canción ya está en la biblioteca. */
+export type Song = Omit<Track, "source"> & {
+  id: number; liked: boolean; saved: boolean; sources: Source[]; unavailable: boolean; offline: boolean; color: string | null;
+};
+export type Item = Song | Track;
+export type Origin = { type: "album"; id: string } | { type: "playlist"; id: number };
+/** Una fila: `key` la distingue aunque la misma canción salga dos veces. */
+export type Row = { key: string | number; t: Item };
+
+export type Kind = "offline" | "transient" | "rate_limited" | "unavailable" | "outdated" | "missing" | "fatal";
+export type Problem = { kind: Kind; message: string };
+export type Clock = { position_ms: number; at_ms: number; rate: number };
+export type Player = {
+  status: "stopped" | "loading" | "playing" | "paused" | "waiting";
+  uid: number | null; song: Song | null; clock: Clock; duration_ms: number | null; volume: number; muted: boolean;
+  shuffle: boolean; repeat: "off" | "all" | "one"; has_next: boolean; device: string | null; device_missing: boolean;
+  problem: Problem | null;
+};
+export type Device = { id: string; name: string };
+export type Queue = { index: number | null; items: { uid: number; song: Song }[] };
+export type Playlist = { id: number; name: string; count: number; duration_ms: number; cover: string | null; color: string | null; origin: string | null; to_review: number };
+export type Entry = { item: number; song: Song };
+export type AlbumHit = { id: string; title: string; artist: string; kind: string; year: string | null; cover: string | null };
+export type ArtistHit = { id: string; name: string; cover: string | null };
+export type Results = { tracks: Track[]; albums: AlbumHit[]; artists: ArtistHit[] };
+export type ArtistPage = { artist: ArtistHit; top: Track[]; all_songs: string | null; albums: AlbumHit[]; singles: AlbumHit[] };
+export type AlbumCard = { id: string; name: string; artist: string; cover: string | null };
+export type Heard = { at: number } & ({ type: "song"; song: Song } | { type: "album"; album: AlbumCard } | { type: "playlist"; playlist: Playlist });
+export type Search = { id: number; query: string; song: Song | null; at: number };
+export type Suggestion = { track: Track; because: { id: number; title: string; artist: string } | null; color: string | null };
+export type Home = { searches: Search[]; heard: Heard[]; most_heard: Song[]; suggestions: Suggestion[]; suggested_at: number | null; refreshing: boolean };
+export type DownloadItem = { song: Song; state: "queued" | "done" | "failed"; bytes: number; size: number | null; error: string | null };
+export type Downloads = { paused: boolean; problem: Problem | null; used_bytes: number; free_bytes: number | null; items: DownloadItem[] };
+export type Settings = { cache_mb: number; close_to_tray: boolean; prefetch_lyrics: boolean };
+export type Info = { version: string; ytdlp: { Ok?: string; Err?: string }; audio: { Ok?: string; Err?: string }; cache_bytes: number; blocked_s: number | null; library: string };
+
+export type Word = { text: string; start_ms: number; end_ms: number };
+export type Piece = { text: string; latin: string; ruby: { base: string; reading: string | null }[]; corrected: boolean };
+export type Line = { start_ms: number | null; end_ms: number | null; text: string; words: Word[]; extra: string | null; reading: { pieces: Piece[]; latin: string } | null };
+export type Lyrics = { song: number; source: string | null; sync: "none" | "line" | "phrase" | "word" | "syllable"; language: string | null; instrumental: boolean; lines: Line[]; offset_ms: number; chosen: boolean };
+export type LyricsOption = { id: string; title: string; artist: string; album: string | null; duration_ms: number | null; trusted: boolean; lyrics: { sync: Lyrics["sync"]; lines: Line[] } };
+
+export type Progress = { playlist: number; name: string; total: number; pending: number; added: number; review: number; missing: number };
+export type Imported = { playlist: number; name: string; total: number; skipped: number };
+export type Review = { id: number; playlist: number; playlist_name: string; entry: { wanted: { title: string; artists: string[]; duration_ms: number | null } }; candidates: { track: Track; score: number; reasons: string[] }[] };

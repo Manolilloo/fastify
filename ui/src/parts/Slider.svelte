@@ -1,0 +1,29 @@
+<!-- Deslizador: progreso, volumen y ajustes. `value` va de `min` a `max`; `onset` lo recibe mientras se arrastra y `ondone` al soltar. -->
+<script lang="ts">
+  import type { Snippet } from "svelte";
+  let { value, min = 0, max = 1, step = 0.05, label, text, class: c = "desl", onset, ondone, onhover, children }: {
+    value: number; min?: number; max?: number; step?: number; label: string; text?: string; class?: string;
+    onset: (v: number) => void; ondone?: (v: number) => void; onhover?: (v: number) => void; children?: Snippet;
+  } = $props();
+  let held = $state(false);
+  const part = $derived(max > min ? Math.max(0, Math.min(1, (value - min) / (max - min))) : 0);
+  const at = (e: PointerEvent) => { const q = (e.currentTarget as Element).getBoundingClientRect(); return min + Math.max(0, Math.min(1, (e.clientX - q.left) / q.width)) * (max - min); };
+  let last = 0;
+  const set = (v: number) => onset((last = v));
+  function key(e: KeyboardEvent) {
+    const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+    if (!d || e.ctrlKey || e.altKey) return;
+    e.preventDefault();
+    e.stopPropagation();
+    set(Math.max(min, Math.min(max, value + d * step * (max - min))));
+    ondone?.(last);
+  }
+</script>
+
+<div class={c} role="slider" tabindex="0" aria-label={label} aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(part * 100)} aria-valuetext={text}
+  data-noarrastra data-agarra={held || undefined} style:--v={part}
+  onpointerdown={(e) => { if (e.button) return; e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); held = true; set(at(e)); }}
+  onpointermove={(e) => { const v = at(e); if (held) set(v); onhover?.(v); }}
+  onlostpointercapture={() => { if (held) ondone?.(last); held = false; }} onkeydown={key}>
+  {#if children}{@render children()}{:else}<i></i>{/if}
+</div>

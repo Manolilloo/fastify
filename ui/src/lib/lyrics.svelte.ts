@@ -1,0 +1,99 @@
+// La letra de lo que suena: la pide, la corta en trozos y dice por dónde va.
+import { api, app, position } from "./api.svelte";
+import { toast } from "./toast.svelte";
+import type { Line, Lyrics } from "./types";
+
+/** Un trozo que no se parte al saltar de línea: una palabra, o en japonés una pieza con su lectura. `a` y `b` son su sitio en la línea. */
+export type Seg = { text: string; ruby: { base: string; reading: string | null }[]; latin: string; a: number; b: number; gap: boolean; fix: boolean };
+export type Verse = { line: Line; lang?: string; segs: Seg[]; latin: string; start: number | null };
+
+export const words = $state({ view: null as Lyrics | null, busy: false, delay: 0, line: -1 });
+let verses = $state.raw<Verse[]>([]);
+export const lyric = { get verses() { return verses; }, get timed() { return !!words.view && words.view.sync !== "none" && verses.length > 0; } };
+
+/** Si dos textos dicen lo mismo, sin mirar espacios ni diferencias sueltas («wo» y «o»). */
+function alike(a: string, b: string) {
+  const pairs = (t: string) => { const s = t.toLowerCase().normalize("NFD").replace(/[^\p{L}]/gu, ""); return Array.from({ length: Math.max(0, s.length - 1) }, (_, i) => s.slice(i, i + 2)); };
+  const x = pairs(a), y = pairs(b), left = [...y];
+  let same = 0;
+  for (const p of x) { const i = left.indexOf(p); if (i >= 0) { same++; left.splice(i, 1); } }
+  return x.length > 0 && (2 * same) / (x.length + y.length) > 0.7;
+}
+
+function cutLine(l: Line, language: string | null): Verse {
+  const r = l.reading, ja = !!r && !/[가-힣]/.test(l.text), segs: Seg[] = [];
+  let at = 0;
+  const add = (text: string, o: Partial<Seg> = {}) => {
+    const lead = text.length - text.trimStart().length, body = text.trim();
+    if (segs.length && lead) segs[segs.length - 1].gap = true;
+    if (body) segs.push({ text: body, ruby: [], latin: "", fix: false, ...o, a: at + lead, b: at + lead + body.length, gap: text.length > lead + body.length });
+    at += text.length;
+  };
+  if (ja) for (const p of r!.pieces) add(p.text, { ruby: p.ruby.some((x) => x.reading) ? p.ruby : [], latin: p.latin, fix: true });
+  else for (const w of l.text.match(/\s*\S+\s*/g) ?? []) add(w);
+  // Algunas fuentes traen como «traducción» la misma romanización que ya se pone debajo.
+  if (r && l.extra && alike(ja ? r.pieces.map((p) => p.latin).join("") : r.latin, l.extra)) l = { ...l, extra: null };
+  return { line: l, lang: r ? (ja ? "ja" : "ko") : language && !["ja", "ko"].includes(language) ? language : undefined, segs, latin: r && !ja ? r.latin : "", start: l.start_ms };
+}
+function show(v: Lyrics | undefined) {
+  words.view = v ?? null;
+  verses = v ? v.lines.filter((l) => l.text || v.sync !== "none").map((l) => cutLine(l, v.language)) : [];
+  words.line = -1;
+}
+
+/** Se llama una vez, desde App. */
+export function followLyrics() {
+  const song = $derived(app.player?.song?.id);
+  let last: number | undefined;
+  $effect(() => {
+    app.lyrics;
+    const id = song;
+    if (id !== last) show(undefined);
+    last = id;
+    if (!id) return;
+    words.busy = true;
+    api<Lyrics>("lyrics", { song: id }).then((v) => { if (id === song) { show(v); words.busy = false; } });
+  });
+  const device = $derived(app.player?.device ?? null);
+  $effect(() => { api<number>("device_delay", { device }).then((d) => (words.delay = d ?? 0)); });
+}
+/** El momento de la letra que toca ahora. */
+export const lyricTime = (p = position()) => p - (words.view?.offset_ms ?? 0) - words.delay;
+export function follow(p: number) {
+  if (!lyric.timed) return;
+  const t = lyricTime(p) + 120;
+  let i = words.line;
+  if (i >= 0 && (verses[i].start ?? 0) > t) i = -1;
+  while (i + 1 < verses.length && (verses[i + 1].start ?? 0) <= t) i++;
+  if (i !== words.line) words.line = i;
+}
+/** Hasta qué letra de la línea se ha cantado ya. */
+export function sung(v: Verse, t: number) {
+  let at = 0;
+  for (const w of v.line.words) {
+    if (t < w.start_ms) return at;
+    if (t < w.end_ms) return at + (w.text.length * (t - w.start_ms)) / (w.end_ms - w.start_ms);
+    at += w.text.length;
+  }
+  return at;
+}
+export const seekVerse = (v: Verse) => v.start != null && api("seek", { ms: Math.max(0, Math.round(v.start + (words.view?.offset_ms ?? 0) + words.delay)) });
+
+/* ---- cambiarla ---- */
+export async function change(cmd: "choose_lyrics" | "write_lyrics" | "reset_lyrics" | "fix_reading", args: Record<string, unknown>, said: string) {
+  const song = app.player?.song?.id, v = await api<Lyrics>(cmd, { song, ...args });
+  if (!v) return false;
+  if (song === app.player?.song?.id) show(v);
+  toast(said);
+  return true;
+}
+export async function shift(by: number) {
+  const v = words.view;
+  if (!v) return;
+  v.offset_ms = Math.max(-20000, Math.min(20000, v.offset_ms + by));
+  await api("lyrics_offset", { song: v.song, ms: v.offset_ms });
+}
+export async function setDelay(ms: number) {
+  words.delay = ms;
+  await api("set_device_delay", { device: app.player?.device ?? null, ms });
+}

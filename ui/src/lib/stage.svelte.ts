@@ -1,0 +1,82 @@
+// La pantalla de música: un número de 0 a 1 mueve la portada, el fondo y las pantallas. Se abre pulsando o arrastrando la barra.
+import { lyric, words } from "./lyrics.svelte";
+import { pace, Spring } from "./motion";
+import { ui } from "./nav.svelte";
+import { prefs } from "./prefs.svelte";
+
+type Box = { x: number; y: number; w: number; r: number };
+const root = document.documentElement;
+let el: HTMLElement | undefined, small: Element, big: Element;
+const from: Box = { x: 0, y: 0, w: 0, r: 0 };
+let shown = false;
+const draw = () => {
+  if (!el) return;
+  const p = open.v, x = from.x + (gx.v - from.x) * p, y = from.y + (gy.v - from.y) * p, w = from.w + (gw.v - from.w) * p, r = from.r + (gr.v - from.r) * p, k = w / 640;
+  el.style.transform = `translate3d(${x}px,${y}px,0) scale(${k})`;
+  el.style.borderRadius = `${r / k}px`;
+};
+const [gx, gy, gw, gr] = [0.05, 0.05, 0.05, 0.05].map((eps) => new Spring(0, draw, { resp: 0.5, eps }));
+export const stage = $state({ seen: false });
+export const open = new Spring(0, (v) => {
+  draw();
+  root.style.setProperty("--p", v.toFixed(4));
+  // Tapadas del todo, las pantallas de detrás no se pintan ni guardan sus portadas.
+  root.toggleAttribute("data-tapada", v > 0.98);
+  if (v > 0.004 !== shown) { shown = v > 0.004; stage.seen = shown; }
+}, { resp: 0.46 });
+const read = (e: Element): Box => { const q = e.getBoundingClientRect(); return { x: q.left, y: q.top, w: q.width, r: parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0 }; };
+/** Vuelve a medir los dos huecos. `now`: sin moverse, al cambiar el tamaño de la ventana. */
+export function measure(now = false) {
+  if (!el) return;
+  Object.assign(from, read(small));
+  const g = read(big);
+  gx.to(g.x, { now }); gy.to(g.y, { now }); gw.to(g.w, { now }); gr.to(g.r, { now });
+  draw();
+}
+export function setStage(traveller: HTMLElement, slot: Element, place: Element) {
+  [el, small, big] = [traveller, slot, place];
+  const o = new ResizeObserver(() => measure(true));
+  o.observe(document.body);
+  // Al volver de la ventana pequeña el hueco reaparece sin que la ventana cambie de tamaño.
+  o.observe(slot);
+  measure(true);
+  return () => { el = undefined; o.disconnect(); };
+}
+let speed: number | undefined;
+export function followMusic() {
+  $effect(() => { open.to(ui.music ? 1 : 0, { vel: speed }); speed = undefined; });
+  // Palabra a palabra hacen falta 60 por segundo; verso a verso, 20; para la barra sola, 5.
+  $effect(() => {
+    const read = lyric.timed && (ui.mini || (ui.music && prefs.lyrics !== "nada"));
+    pace(!read ? 200 : ui.mini || prefs.saver || words.view?.sync === "line" ? 50 : 10);
+  });
+}
+/** La barra es el asa: un toque abre o cierra; al arrastrar va pegada al ratón y al soltar conserva la velocidad. */
+export function dragBar(bar: HTMLElement) {
+  bar.addEventListener("pointerdown", (e) => {
+    if (e.button || (e.target as Element).closest("button,input,[data-noarrastra]")) return;
+    const y0 = e.clientY, h = innerHeight * 0.72, v0 = open.v;
+    let moved = false, past = [[e.timeStamp, y0]];
+    bar.setPointerCapture(e.pointerId);
+    const go = (e: PointerEvent) => {
+      const d = y0 - e.clientY;
+      if (!moved && Math.abs(d) < 7) return;
+      moved = true;
+      root.dataset.arrastra = "1";
+      past = [...past.slice(-4), [e.timeStamp, e.clientY]];
+      const v = v0 + d / h;
+      open.to(v < 0 ? v * 0.25 : v > 1 ? 1 + (v - 1) * 0.25 : v, { now: true });
+    };
+    const end = (e: PointerEvent) => {
+      bar.removeEventListener("pointermove", go);
+      delete root.dataset.arrastra;
+      if (!moved) { if (e.type === "pointerup") ui.music = !ui.music; return; }
+      const [a, b] = [past[0], past[past.length - 1]], vel = ((a[1] - b[1]) / Math.max(1, b[0] - a[0])) * 1000 / h, up = open.v + vel * 0.18 > 0.5;
+      if (up === ui.music) open.to(up ? 1 : 0, { vel });
+      else { speed = vel; ui.music = up; }
+    };
+    bar.addEventListener("pointermove", go);
+    bar.addEventListener("pointerup", end, { once: true });
+    bar.addEventListener("pointercancel", end, { once: true });
+  });
+}

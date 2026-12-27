@@ -1,6 +1,8 @@
 //! La ventana, la bandeja y las teclas multimedia. Nada de lógica: todo se pide a `mp-engine`.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod folder;
+
 use mp_core::{ErrorKind, SourceError};
 use mp_engine::{App, Command, Event, Paths, PlayerState, Status};
 use mp_keys::{Card, Cover, Key, MediaKeys};
@@ -9,10 +11,12 @@ use std::{
     sync::{Arc, Mutex, OnceLock},
 };
 use tauri::{
-    AppHandle, Emitter, Manager, RunEvent, State, WebviewUrl, WebviewWindowBuilder, WindowEvent,
+    AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, PhysicalSize, RunEvent, State, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder, WindowEvent,
     http::Response,
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    window::Color,
 };
 
 type Shared = Arc<OnceLock<App>>;
@@ -46,6 +50,93 @@ fn paths() -> Paths {
     }
 }
 
+/// Lo que hacen los botones de la ventana, que no lleva el marco de Windows.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum WindowAction {
+    Minimize,
+    Maximize,
+    Close,
+    /// Sigue al ratón hasta que se suelta.
+    Drag,
+}
+
+#[tauri::command]
+fn window(w: WebviewWindow, action: WindowAction) -> tauri::Result<()> {
+    match action {
+        WindowAction::Minimize => w.minimize(),
+        WindowAction::Maximize if w.is_maximized()? => w.unmaximize(),
+        WindowAction::Maximize => w.maximize(),
+        WindowAction::Close => w.close(),
+        WindowAction::Drag => w.start_dragging(),
+    }
+}
+
+#[derive(Clone, Copy, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Mini {
+    Square,
+    Thin,
+}
+
+/// Cómo estaba la ventana antes de encogerla.
+#[derive(Default)]
+struct Big(Mutex<Option<(PhysicalPosition<i32>, PhysicalSize<u32>, bool)>>);
+
+/// La ventana pequeña es la misma, encogida y siempre encima. Sin forma, vuelve a como estaba.
+#[tauri::command]
+fn mini(w: WebviewWindow, big: State<'_, Big>, shape: Option<Mini>) -> tauri::Result<()> {
+    let mut big = big.0.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(shape) = shape else {
+        let Some((at, size, max)) = big.take() else { return Ok(()) };
+        w.set_always_on_top(false)?;
+        w.set_resizable(true)?;
+        w.set_min_size(Some(MIN))?;
+        w.set_size(size)?;
+        w.set_position(at)?;
+        return if max { w.maximize() } else { Ok(()) };
+    };
+    let first = big.is_none();
+    if first {
+        let max = w.is_maximized()?;
+        if max {
+            w.unmaximize()?;
+        }
+        *big = Some((w.outer_position()?, w.inner_size()?, max));
+    }
+    let k = w.scale_factor()?;
+    let size = match shape {
+        Mini::Square => LogicalSize::new(330.0, 330.0),
+        Mini::Thin => LogicalSize::new(380.0, 88.0),
+    }
+    .to_physical::<i32>(k);
+    // La primera vez, abajo a la derecha; al cambiar de forma, no se mueve su esquina de abajo.
+    let (outer, inner) = (w.outer_size()?, w.inner_size()?);
+    let frame = ((outer.width - inner.width) as i32, (outer.height - inner.height) as i32);
+    let (right, bottom) = if first {
+        let Some(m) = w.current_monitor()? else { return Ok(()) };
+        let (a, gap) = (m.work_area(), (8.0 * k) as i32);
+        (a.position.x + a.size.width as i32 - gap, a.position.y + a.size.height as i32 - gap)
+    } else {
+        let p = w.outer_position()?;
+        (p.x + outer.width as i32, p.y + outer.height as i32)
+    };
+    w.set_min_size(None::<LogicalSize<f64>>)?;
+    w.set_resizable(false)?;
+    w.set_size(PhysicalSize::new(size.width as u32, size.height as u32))?;
+    w.set_position(PhysicalPosition::new(right - size.width - frame.0, bottom - size.height - frame.1))?;
+    w.set_always_on_top(true)
+}
+
+/// El selector de carpetas de Windows. Vacío si se cancela.
+#[tauri::command]
+async fn pick_folder(w: WebviewWindow) -> Option<String> {
+    let owner = w.hwnd().ok()?.0 as isize;
+    tauri::async_runtime::spawn_blocking(move || folder::pick(owner)).await.ok()?
+}
+
+const MIN: LogicalSize<f64> = LogicalSize::new(560.0, 440.0);
+
 fn open_window(h: &AppHandle) {
     if let Some(w) = h.get_webview_window("main") {
         let _ = w.unminimize();
@@ -54,9 +145,13 @@ fn open_window(h: &AppHandle) {
         return;
     }
     let made = WebviewWindowBuilder::new(h, "main", WebviewUrl::default())
-        .title("musicplayer-propio (interfaz de trabajo)")
-        .inner_size(1100.0, 760.0)
-        .min_inner_size(480.0, 360.0)
+        .title("musicplayer-propio")
+        .inner_size(1280.0, 800.0)
+        .min_inner_size(MIN.width, MIN.height)
+        .decorations(false)
+        .background_color(Color(17, 17, 17, 255))
+        // Sin esto la página no recibe los archivos que se sueltan en ella.
+        .disable_drag_drop_handler()
         .data_directory(paths().data.join("webview"))
         .build();
     if let Err(e) = made {
@@ -172,7 +267,8 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|h, _, _| open_window(h)))
         .manage(shared.clone())
-        .invoke_handler(tauri::generate_handler![api])
+        .manage(Big::default())
+        .invoke_handler(tauri::generate_handler![api, window, mini, pick_folder])
         // Portadas incrustadas en archivos propios: http://cover.localhost/<número de canción>
         .register_asynchronous_uri_scheme_protocol("cover", move |_, r, done| {
             let (c, id) = (c.clone(), r.uri().path().trim_matches('/').parse::<i64>());
@@ -190,6 +286,9 @@ fn main() {
             let s = shared.clone();
             move |w, e| {
                 // Cerrar destruye la página entera: en la bandeja no se paga por ella.
+                if let WindowEvent::Destroyed = e {
+                    *w.state::<Big>().0.lock().unwrap_or_else(|e| e.into_inner()) = None;
+                }
                 if let WindowEvent::Destroyed = e
                     && !s.get().is_some_and(|a| a.settings().close_to_tray)
                 {

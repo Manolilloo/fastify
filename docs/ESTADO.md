@@ -13,8 +13,11 @@ Para abrirla: `.\abrir.cmd` desde la carpeta del proyecto. Los datos se guardan 
 | 2. Tu música | sí, con descargas sin conexión | Meter las listas del usuario y usarla a diario |
 | 3. Letras | sí | Que el usuario revise 20 canciones suyas |
 | 4. Resistencia | sí | Ver un cambio real de versión de yt-dlp: la descarga desde GitHub ya funciona, pero era la misma versión |
+| 5. Interfaz | puesta: el diseño Cristal de `diseno/2-cristal`, con datos reales | Los retoques del usuario tras usarla, y probarla en un PC modesto |
 
-La interfaz es fea a propósito: se tira entera en la fase 5.
+La interfaz está en `ui/src`: `screens/` (una por pantalla), `frame/` (barra, panel, cola, música y ventana pequeña), `parts/` (piezas que usan todas), `lib/` (datos, acciones y movimiento) y `styles/` (los colores, tamaños y tiempos, en `1-tokens.css`). La ventana va sin el marco de Windows: sus botones, la ventana pequeña y el selector de carpetas son órdenes de `src-tauri`, fuera de la API.
+
+Medida en este PC con una biblioteca pequeña: se estabiliza en unos 200 MB, también con la letra puesta. Recién abierta o al cambiar de pantalla puede pasar de 300 MB unos segundos. En pausa no pinta ningún fotograma. Con 12.000 canciones simuladas, la lista rueda a 6 ms por fotograma.
 
 ## Cifras medidas
 

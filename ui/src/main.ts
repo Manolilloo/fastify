@@ -1,5 +1,11 @@
 import { mount } from "svelte";
 import App from "./App.svelte";
-import "./style.css";
+import "./styles/0-base.css";
+import "./styles/1-tokens.css";
+import "./styles/2-parts.css";
+import "./styles/3-frame.css";
+import "./styles/4-music.css";
+import "./styles/5-screens.css";
+import "./styles/6-app.css";
 
 mount(App, { target: document.getElementById("app")! });
