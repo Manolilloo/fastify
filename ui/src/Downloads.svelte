@@ -11,6 +11,17 @@
   const mb = (n: number) => `${(n / 1048576).toFixed(1)} MB`;
   const waiting = $derived(v?.items.filter((i) => i.state !== "done") ?? []);
   const done = $derived(v?.items.filter((i) => i.state === "done") ?? []);
+  // Sin red no se puede abrir la página de un álbum: se junta aquí lo que hay descargado de él.
+  const albums = $derived.by(() => {
+    const m = new Map<string, { name: string; songs: Song[] }>();
+    for (const { song: s } of done) {
+      if (!s.album) continue;
+      const k = s.album.id ?? s.album.name;
+      if (!m.has(k)) m.set(k, { name: s.album.name, songs: [] });
+      m.get(k)!.songs.push(s);
+    }
+    return [...m.values()].filter((a) => a.songs.length > 1);
+  });
   const bytes = (i: Item) => Math.max(i.bytes, app.progress[i.song.id] ?? 0);
   function remove(songs: Song[]) {
     if (confirm(`¿Borrar del disco ${songs.length === 1 ? `«${songs[0].title}»` : `${songs.length} descargas`}? Siguen en la biblioteca.`))
@@ -28,6 +39,12 @@
   <button disabled={!waiting.length} onclick={() => api("cancel_downloads", { songs: null })}>Cancelar pendientes</button>
   <button disabled={!done.length} onclick={() => api("play", { songs: done.map((i) => i.song.id), start: 0 })}>Escuchar descargadas</button>
   <button disabled={!done.length} onclick={() => remove(done.map((i) => i.song))}>Borrar descargadas</button>
+  {#each albums as a}
+    <div>
+      <button onclick={() => api("play", { songs: a.songs.map((s) => s.id), start: 0 })}>▶ {a.name}</button> {a.songs.length} canciones
+      <button onclick={() => remove(a.songs)}>Borrar álbum</button>
+    </div>
+  {/each}
   <table>
     <tbody>
       {#each [...waiting, ...done] as i (i.song.id)}

@@ -1,4 +1,4 @@
-use crate::{Library, Result, SONG, Song, song_at};
+use crate::{Library, Result, SONG, Song, now, song_at};
 use rusqlite::{OptionalExtension, Row, params};
 use serde::Serialize;
 
@@ -56,6 +56,7 @@ fn row(r: &Row) -> rusqlite::Result<Download> {
 
 impl Library {
     /// Apunta canciones para descargar. Las que ya estaban no se repiten; las que fallaron se reintentan.
+    /// Lo que se descarga entra en la biblioteca.
     pub fn queue_downloads(&self, songs: &[i64]) -> Result<u32> {
         let mut db = self.db();
         let tx = db.transaction()?;
@@ -66,6 +67,7 @@ impl Library {
                  WHERE state='failed'",
                 [s],
             )?;
+            tx.execute("UPDATE recording SET saved_at=coalesce(saved_at, ?2) WHERE id=?1", params![s, now()])?;
         }
         tx.commit()?;
         Ok(n as u32)

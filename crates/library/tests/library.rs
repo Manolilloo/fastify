@@ -312,6 +312,7 @@ fn downloads_queue() {
     let l = Library::in_memory().unwrap();
     let ids: Vec<i64> = ["a", "b"].iter().map(|i| l.upsert(&track(i, i, "x")).unwrap()).collect();
     assert_eq!(l.queue_downloads(&ids).unwrap(), 2);
+    assert_eq!(l.songs("", false, 10, 0).unwrap().len(), 2, "entran en la biblioteca");
     assert_eq!(l.queue_downloads(&ids).unwrap(), 0, "no se repiten");
     let mut d = l.next_download().unwrap().unwrap();
     assert_eq!((d.song, d.state, d.bytes), (ids[0], Queued, 0));

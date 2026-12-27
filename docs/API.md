@@ -120,6 +120,7 @@ Para escuchar sin conexión. Van aparte de la caché: nada de aquí se borra sin
 | `cancel_downloads` | `songs` (`null`, todas) | |
 | `delete_downloads` | `songs` | |
 
+- Lo que se descarga entra en la biblioteca. Las canciones de un álbum se juntan por `song.album`, en el orden en que se pidieron.
 - `fits` falso: no cabe y no se ha apuntado ninguna. Con `force` se apuntan igual, pero siempre queda 1 GB libre: al llegar ahí, la cola espera.
 - `state` es `queued`, `done` o `failed`. Una fallida se reintenta con `download` y se quita con `cancel_downloads`, que nunca toca las terminadas.
 - `problem` dice por qué espera la cola: sin red, YouTube nos frena, sin sitio... Sigue sola.

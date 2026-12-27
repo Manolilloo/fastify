@@ -5,6 +5,7 @@ use common::*;
 use mp_core::ErrorKind;
 use mp_engine::{Event, Status, downloads::DownloadItem};
 use mp_library::DownloadState::{self, Done, Failed, Queued};
+use mp_sources::http::Fake;
 use std::{fs, path::Path, sync::Arc, thread::sleep, time::Duration};
 
 const CHUNK: usize = 512 << 10;
@@ -76,6 +77,26 @@ fn downloaded_music_plays_without_network() {
     assert!(files(&d).is_empty(), "{:?}", files(&d));
     assert!(!t.app.song(ids[0]).unwrap().unwrap().offline);
     assert_eq!(t.app.downloads().unwrap().used_bytes, 0);
+}
+
+#[test]
+fn lyrics_come_with_the_download() {
+    let t = open(&dir("d-letra"), Arc::default());
+    // Texto inventado para la prueba.
+    let one = serde_json::json!({
+        "id": 7, "trackName": "Canción a", "artistName": "Artista de prueba", "albumName": "", "duration": 200.0,
+        "instrumental": false, "plainLyrics": "x", "syncedLyrics": "[00:01.00]primera línea\n[00:05.00]segunda línea"
+    });
+    t.web.set("/api/get", Fake::Reply(200, one.to_string().into_bytes()));
+    t.web.set("/api/search", Fake::Reply(200, format!("[{one}]").into_bytes()));
+    let ids = t.add(&["a"]);
+    t.app.download(&ids, false).unwrap();
+    t.until("pedir la letra", |_| t.web.calls.load(std::sync::atomic::Ordering::SeqCst) > 0);
+    sleep(Duration::from_millis(200));
+    for u in ["/api/get", "/api/search"] {
+        t.web.set(u, Fake::Fail(ErrorKind::Offline));
+    }
+    assert_eq!(t.app.lyrics(ids[0]).unwrap().lines.len(), 2, "se bajó sin haberla puesto nunca");
 }
 
 #[test]

@@ -101,17 +101,21 @@ impl Shown {
 
 fn setup(h: &AppHandle, shared: &Shared) -> Result<(), Box<dyn std::error::Error>> {
     let k = shared.clone();
-    let keys = MediaKeys::new(move |key| {
-        let Some(app) = k.get() else { return };
-        app.send(match key {
-            Key::Play => Command::Resume,
-            Key::Pause | Key::Stop => Command::Pause,
-            Key::Next => Command::Next,
-            Key::Previous => Command::Previous,
-            Key::Seek(ms) => Command::Seek(ms),
-        });
+    // En una copia de prueba las teclas siguen siendo de la app de verdad.
+    let wanted = std::env::var_os("MP_NO_KEYS").is_none();
+    let keys = wanted.then(|| {
+        MediaKeys::new(move |key| {
+            let Some(app) = k.get() else { return };
+            app.send(match key {
+                Key::Play => Command::Resume,
+                Key::Pause | Key::Stop => Command::Pause,
+                Key::Next => Command::Next,
+                Key::Previous => Command::Previous,
+                Key::Seek(ms) => Command::Seek(ms),
+            });
+        })
     });
-    let shown = keys.ok().map(|keys| Mutex::new(Shown { keys, card: None }));
+    let shown = keys.and_then(Result::ok).map(|keys| Mutex::new(Shown { keys, card: None }));
     let (out, s) = (h.clone(), shared.clone());
     let app = App::open(&paths(), move |e| {
         if let (Event::Player { state }, Some(shown)) = (&e, &shown) {
@@ -160,6 +164,11 @@ fn send(s: &Shared, c: Command) {
 fn main() {
     let shared: Shared = Arc::default();
     let (s, c) = (shared.clone(), shared.clone());
+    let mut context = tauri::generate_context!();
+    // Con otros datos es otra app: puede estar abierta a la vez que la normal.
+    if std::env::var_os("MP_DATA").is_some() {
+        context.config_mut().identifier += ".prueba";
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|h, _, _| open_window(h)))
         .manage(shared.clone())
@@ -189,7 +198,7 @@ fn main() {
             }
         })
         .setup(move |a| setup(a.handle(), &s))
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("no se puede arrancar")
         .run(move |_, e| match e {
             // Sin ventanas la app sigue en la bandeja; solo se sale al pedirlo.
