@@ -8,7 +8,7 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import { api, app, artists, call, coverOf, cut, keyOf, lang, many, offline, same, sized, time } from "../lib/api.svelte";
+  import { commas, api, app, artists, call, coverOf, cut, keyOf, lang, many, offline, same, sized, time } from "../lib/api.svelte";
   import { play, playOne, shownLists, songMenu, songPlace, toSong, toTrack } from "../lib/actions.svelte";
   import { albumCard, artistCard, listCard, publicCard, type CardProps } from "../lib/cards";
   import { find, finder } from "../lib/finder.svelte";
@@ -146,7 +146,7 @@
   {:else if seen}
     {const t = $derived(seen.tracks[0])}
     <div class="dos">
-      <div class="mejor"><div class="grande"><Card over sharp kind={seen.list ? "list" : "song"} cover={t ? coverOf(t, true) : null} title={seen.title} sub={seen.list ? `Lista de YouTube, ${many(seen.tracks.length)}` : `${artists(t)}, ${time(t.duration_ms)}`} onopen={(el) => { if (!seen!.list) toSong(t, el); }} onplay={hear} /></div></div>
+      <div class="mejor"><div class="grande"><Card over sharp kind={seen.list ? "list" : "song"} cover={t ? coverOf(t, true) : null} title={seen.title} sub={seen.list ? `Lista de YouTube, ${many(seen.tracks.length)}` : commas(artists(t), time(t.duration_ms))} onopen={(el) => { if (!seen!.list) toSong(t, el); }} onplay={hear} /></div></div>
       <div>
         <h2>{seen.list ? "Es una lista de YouTube" : "Es una canción de YouTube"}</h2>
         <p style="color:var(--suave);margin:6px 0 18px;max-width:46ch">{seen.list ? "Puedes escucharla ahora o guardarla como lista tuya. Lo que cambie en YouTube no tocará tu copia." : "Puedes ponerla ya o guardarla en una lista."}</p>

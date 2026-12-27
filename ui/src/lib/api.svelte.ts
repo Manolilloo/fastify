@@ -153,14 +153,17 @@ const byKey = $derived.by(() => {
 });
 export const downloadOf = (t: Item) => byKey.get(keyOf(t)) ?? (isSong(t) ? undefined : byKey.get(`${t.source.source}:${t.source.id}`));
 export const artists = (t: { artists: { name: string }[] }) => t.artists.map((a) => a.name).join(", ");
+/** Con comas, y sin lo que falte. */
+export const commas = (...parts: string[]) => parts.filter(Boolean).join(", ");
 export const colorOf = (t: Song) => t.color ?? app.colors[t.cover ?? `song:${t.id}`] ?? null;
 
 /** Dirección de una portada, al tamaño justo. */
+/** `archivo:`: mezclas guardadas antes de que la lógica diera la dirección. */
 export const sized = (url: string | null, big: boolean) => (url?.startsWith("archivo:") ? null : url)?.replace(/=w\d+-h\d+[^/]*$/, big ? "=w544-h544-l90-rj" : "=w120-h120-l90-rj") ?? null;
 /** Para una ficha: con la grande, una pantalla llena de portadas gasta el triple de memoria. */
 export const middle = (url: string | null) => url?.replace("=w544-h544", devicePixelRatio > 1.25 ? "=w360-h360" : "=w240-h240") ?? null;
 export const coverOf = (t: Item, big = false) =>
-  isSong(t) && (t.offline || t.cover?.startsWith("archivo:") || (!t.cover && t.sources.some((s) => s.source === "local"))) ? `http://cover.localhost/${t.id}` : sized(t.cover, big);
+  isSong(t) && t.offline ? `http://cover.localhost/${t.id}` : sized(t.cover, big);
 
 /* ---- textos ---- */
 export const cut = (t: string, n = 46) => (t.length > n ? `${t.slice(0, n - 2).trim()}…` : t);

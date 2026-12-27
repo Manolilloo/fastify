@@ -8,7 +8,7 @@ import type { AlbumHit, ArtistHit, GroupCard, Heard, Item, Mix, OnlineList, Outs
 export type CardProps = { key: string; kind: Kind; at: string; cover: string | null; covers?: string[]; title: string; sub: string; onopen: (el: Element) => void; onplay?: () => void; onmenu?: (e: Event) => void };
 
 export const songCard = (t: Item, when = ""): CardProps => ({
-  key: `s${t.title}${artists(t)}`, kind: "song", at: songPlace(t), cover: coverOf(t, true), title: t.title, sub: `${artists(t)}${when}`,
+  key: `s${t.title}${artists(t)}`, kind: "song", at: songPlace(t), cover: coverOf(t, true), title: t.title, sub: artists(t) ? `${artists(t)}${when}` : when.replace(/^, (.)/, (_, c) => c.toUpperCase()),
   onopen: (el) => toSong(t, el), onplay: () => playOne(t), onmenu: (e) => songMenu(t, e),
 });
 export function albumCard(a: Pick<AlbumHit, "id" | "title" | "artist" | "cover">, sub = a.artist): CardProps {

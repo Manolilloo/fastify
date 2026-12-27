@@ -1,7 +1,7 @@
 <!-- Traer listas de un archivo o de YouTube, y elegir las canciones dudosas. -->
 <script lang="ts">
   import { tick } from "svelte";
-  import { api, app, artists, call, coverOf, cut, lang, many, sentence, time } from "../lib/api.svelte";
+  import { commas, api, app, artists, call, coverOf, cut, lang, many, sentence, time } from "../lib/api.svelte";
   import { listOf, play } from "../lib/actions.svelte";
   import { smooth } from "../lib/motion";
   import { go, type Place } from "../lib/nav.svelte";
@@ -71,7 +71,7 @@
 {#snippet option(r: Review, t: Track, why: string)}
   <div class="cand" role="group">
     <button class="port" aria-label="Escuchar {t.title}" title="Escuchar" onclick={() => play([t], 0, { name: "Revisar" })}><Cover src={coverOf(t)} name={t.title} /></button>
-    <button class="elige" onclick={() => accept(r, t)}><b class="corta" lang={lang(t.title)}>{t.title}</b><small class="corta">{artists(t)}, {time(t.duration_ms)}</small><small class="corta">{why || (t.album?.name ?? "")}</small></button>
+    <button class="elige" onclick={() => accept(r, t)}><b class="corta" lang={lang(t.title)}>{t.title}</b><small class="corta">{commas(artists(t), time(t.duration_ms))}</small><small class="corta">{why || (t.album?.name ?? "")}</small></button>
     <Bi i="ok" t="Es esta" onclick={() => accept(r, t)} />
   </div>
 {/snippet}
