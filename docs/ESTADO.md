@@ -79,6 +79,8 @@ Medido con tonos generados que pasan por la libmpv de la app ([eq_measure.rs](..
 | Procesador, sonando (sin contar la interfaz) | 0,5–0,9 % de un núcleo apagado, 1,4–1,6 % encendido |
 | Memoria | unos 3 MB más encendido |
 
+Probado de 8.000 a 192.000 Hz, en mono y estéreo. Los archivos de menos de 44.100 Hz pasan a esa frecuencia mientras está encendido: al encenderlo o apagarlo con uno sonando puede haber un corte breve. Con el procesador al doble de su capacidad no se pierden muestras, aunque un control arrastrado puede dejar escalones algo mayores.
+
 El filtro empieza de cero en cada canción: tarda unas centésimas en asentarse. Solo podría notarse con graves muy subidos en discos sin pausas.
 No hay un ajuste distinto por salida de audio.
 

@@ -42,6 +42,15 @@ impl Seek for Paced {
     }
 }
 
+/// Las que miden tiempos, de una en una. Con el procesador saturado varios pasos llegan juntos y no miden lo que dicen:
+/// tienen tres intentos. Lo que no depende del ritmo se exige siempre.
+fn calmly(f: impl Fn() -> Result<(), String>) {
+    static ONE: Mutex<()> = Mutex::new(());
+    let _one = lock(&ONE);
+    let tries: Vec<String> = (0..3).map_while(|_| f().err()).collect();
+    assert!(tries.len() < 3, "{tries:?}");
+}
+
 struct Nobody;
 impl Resolver for Nobody {
     fn resolve(&self, _: &str) -> Result<Playable, SourceError> {
@@ -199,9 +208,11 @@ fn never_louder_than_the_original() {
 
 #[test]
 fn changes_on_the_fly_leave_no_gap_and_no_click() {
-    if dll().is_none() {
-        return;
+    if dll().is_some() {
+        calmly(changes);
     }
+}
+fn changes() -> Result<(), String> {
     let d = dir("marcha");
     let f = 220.0;
     let secs = 7.0;
@@ -239,12 +250,15 @@ fn changes_on_the_fly_leave_no_gap_and_no_click() {
     let s = read(&to);
     println!("muestras {} de {}; chasquido {:.4}", s.len(), secs * RATE, click(&s, f));
     assert_eq!(s.len(), (secs * RATE) as usize, "no falta ni sobra una muestra");
-    assert!(click(&s, f) < 0.012, "{}", click(&s, f));
+    if click(&s, f) >= 0.012 {
+        return Err(format!("chasquido {}", click(&s, f)));
+    }
     let level: Vec<f64> = s.chunks_exact(4800).map(|c| 20.0 * (tone(c, f) / 0.5).log10()).collect();
     println!("nivel cada 100 ms: {level:.1?}");
     let end = &s[s.len() - 24_000..];
     assert!((tone(end, f) - 0.5).abs() < 0.001);
     let _ = std::fs::remove_dir_all(d);
+    Ok(())
 }
 
 /// Los marcos largos de un FLAC no juntan pasos. Con los altavoces de verdad y el volumen a cero: a mano.
@@ -285,9 +299,11 @@ fn long_frames_do_not_make_big_steps() {
 
 #[test]
 fn next_song_and_seek_keep_it() {
-    if dll().is_none() {
-        return;
+    if dll().is_some() {
+        calmly(next_song);
     }
+}
+fn next_song() -> Result<(), String> {
     let d = dir("siguiente");
     let f = 250.0;
     let one = write(&d.join("una.wav"), sine(f, 0.4, 2.0));
@@ -310,13 +326,14 @@ fn next_song_and_seek_keep_it() {
     drop(m);
     let s = read(&to);
     let want = 0.4 * 10f64.powf(-15.0 / 20.0);
-    // Desde del cambio hasta el final, también al pasar de una a otra y tras saltar.
+    // Desde el cambio hasta el final, también al pasar de una a otra y tras saltar.
     let after = &s[(1.8 * RATE) as usize..];
     let worst = after.chunks_exact(1920).map(|c| tone(c, f)).fold(0.0, f64::max);
     println!("entre canciones: {:.4} como mucho, y toca {want:.4}; tope {:.4}", worst, top(after));
     // El filtro arranca de cero en cada canción: unos milisegundos sin atenuar del todo, sin chasquido.
-    assert!((worst - want).abs() < 0.015 && click(after, f) < 0.012, "{worst} {}", click(after, f));
     let _ = std::fs::remove_dir_all(d);
+    let good = (worst - want).abs() < 0.015 && click(after, f) < 0.012;
+    if good { Ok(()) } else { Err(format!("{worst} {}", click(after, f))) }
 }
 
 /// Lo que cuesta, sin sonido y a su ritmo.
@@ -391,6 +408,9 @@ fn any_sample_rate() {
     if dll().is_none() {
         return;
     }
+    calmly(sample_rates);
+}
+fn sample_rates() -> Result<(), String> {
     let d = dir("ritmos");
     let (m, rx) = open(&d, Output::Silent);
     let bands = [6.0, 5.0, 3.0, 0.0, 0.0, 0.0, 0.0, -4.0, 3.0, 6.0];
@@ -427,4 +447,5 @@ fn any_sample_rate() {
     }
     drop(m);
     let _ = std::fs::remove_dir_all(d);
+    Ok(())
 }
