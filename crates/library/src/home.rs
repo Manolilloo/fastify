@@ -1,4 +1,4 @@
-use crate::{DAY, Library, Playlist, Result, SONG, Song, now, song_at};
+use crate::{DAY, LAST_HEARD, Library, Playlist, Result, SONG, Song, now, song_at};
 use mp_core::{Track, matching::parse_title, text::fold};
 use rusqlite::{OptionalExtension, params};
 use serde::Serialize;
@@ -104,9 +104,8 @@ impl Library {
         let db = self.db();
         {
             let mut q = db.prepare_cached(&format!(
-                "{SONG}, h.m AS last, h.at AS at FROM recording r JOIN \
-                 (SELECT recording_id, max(id) m, at FROM history GROUP BY recording_id) h ON h.recording_id=r.id \
-                 ORDER BY h.m DESC LIMIT ?1"
+                "{SONG}, h.id AS last, h.at AS at FROM {LAST_HEARD} l JOIN history h ON h.id=l.m \
+                 JOIN recording r ON r.id=h.recording_id ORDER BY h.id DESC"
             ))?;
             let rows = q.query_map([limit], |r| {
                 let song = Box::new(song_at(r, 0)?);
@@ -117,10 +116,11 @@ impl Library {
             }
         }
         let mut q = db.prepare_cached(
-            "SELECT h.source, max(h.id), h.at, coalesce(a.name, r.album), coalesce(a.artist, json_extract(r.artists, '$[0].name'), ''), \
+            "SELECT h.source, h.id, h.at, coalesce(a.name, r.album), coalesce(a.artist, json_extract(r.artists, '$[0].name'), ''), \
              coalesce(a.cover, r.cover), (SELECT color FROM cover_color c WHERE c.cover=coalesce(a.cover, r.cover)) \
-             FROM history h JOIN recording r ON r.id=h.recording_id LEFT JOIN album_card a ON h.source='album:' || a.id \
-             WHERE h.source IS NOT NULL GROUP BY h.source ORDER BY 2 DESC",
+             FROM (SELECT max(id) m FROM history WHERE source IS NOT NULL GROUP BY source) l JOIN history h ON h.id=l.m \
+             JOIN recording r ON r.id=h.recording_id \
+             LEFT JOIN album_card a ON h.source LIKE 'album:%' AND a.id=substr(h.source, 7) ORDER BY h.id DESC",
         )?;
         let mut rows = q.query([])?;
         let (mut albums, mut played) = (0, 0);

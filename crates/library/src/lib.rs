@@ -110,6 +110,9 @@ const SONG: &str = "SELECT r.id, \
     EXISTS (SELECT 1 FROM download x WHERE x.recording_id=r.id AND x.state='done'), \
     (SELECT color FROM cover_color c WHERE c.cover=coalesce(r.cover, 'song:' || r.id))";
 
+/// Última escucha de cada canción, las `?1` más recientes. Sale entera del índice, sin leer el historial.
+const LAST_HEARD: &str = "(SELECT max(id) m FROM history GROUP BY recording_id ORDER BY m DESC LIMIT ?1)";
+
 pub(crate) fn song_at(r: &Row, o: usize) -> rusqlite::Result<Song> {
     let artists: String = r.get(o + 2)?;
     let album: Option<String> = r.get(o + 3)?;
@@ -344,7 +347,7 @@ impl Library {
     pub fn recent(&self, limit: u32) -> Result<Vec<Song>> {
         let db = self.db();
         let sql = format!(
-            "{SONG} FROM recording r JOIN (SELECT recording_id, max(id) m FROM history GROUP BY recording_id) h ON h.recording_id=r.id ORDER BY h.m DESC LIMIT ?1"
+            "{SONG} FROM {LAST_HEARD} l JOIN history h ON h.id=l.m JOIN recording r ON r.id=h.recording_id ORDER BY h.id DESC"
         );
         let mut q = db.prepare_cached(&sql)?;
         Ok(q.query_map([limit], |r| song_at(r, 0))?.collect::<rusqlite::Result<_>>()?)

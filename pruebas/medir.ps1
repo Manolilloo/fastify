@@ -1,8 +1,9 @@
-# Memoria privada y CPU de la app sumando sus procesos de WebView2. Uso: medir.ps1 [segundos]
-param([int]$Segundos = 20)
+# Memoria privada y CPU de la app sumando sus procesos de WebView2. Uso: medir.ps1 [segundos] [-Id proceso]
+# Sin -Id cuenta todas las copias abiertas.
+param([int]$Segundos = 20, [int]$Id = 0)
 function Get-Family {
   $all = Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, Name
-  $ids = @($all | Where-Object Name -eq 'reproductor.exe' | ForEach-Object ProcessId)
+  $ids = @($all | Where-Object { if ($Id) { $_.ProcessId -eq $Id } else { $_.Name -eq 'reproductor.exe' } } | ForEach-Object ProcessId)
   do { $n = $ids.Count; $ids += @($all | Where-Object { $_.ParentProcessId -in $ids -and $_.ProcessId -notin $ids } | ForEach-Object ProcessId) } while ($ids.Count -gt $n)
   $ids
 }
