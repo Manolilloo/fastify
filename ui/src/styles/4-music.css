@@ -1,8 +1,8 @@
 /* MODO CINE: la portada, la letra en tres tamaños y sus opciones. --lado es el lado de la portada. */
 #viajera{position:fixed;z-index:45;left:0;top:0;transform-origin:0 0;pointer-events:none;will-change:transform}#viajera .foto{position:absolute;inset:0;border-radius:inherit;overflow:hidden;box-shadow:0 2.5rem 8.125rem rgb(0 0 0/calc(var(--p,0)*.55))}#viajera .foto>*{position:absolute;inset:0}
 [data-mov]:not([data-mov=sutil]) #viajera .foto{transition:scale .7s var(--sale)}[data-respira][data-musica="1"][data-son="0"] #viajera .foto{scale:.94}
-#musica{position:fixed;z-index:20;inset:0 0 var(--pie) 0;opacity:0;--lado:min(36vw,64vh,53.75rem)}#musica.ve{opacity:1}[data-musica="0"] #musica{pointer-events:none}
-#musica .hueco{position:absolute;border-radius:var(--r3);aspect-ratio:1}#musica>:not(.hueco){opacity:clamp(0,calc(var(--p,0)*2.2 - 1.2),1);translate:0 calc((1 - var(--p,0))*1.875rem)}
+#musica{position:fixed;z-index:20;inset:0 0 var(--pie) 0;opacity:0;--lado:min(36vw,64vh,53.75rem)}#musica:not(.ve) .letra{content-visibility:hidden}#musica.ve{opacity:clamp(0,calc(var(--p,0)*2.2 - 1.2),1)}[data-musica="0"] #musica{pointer-events:none}
+#musica .hueco{position:absolute;border-radius:var(--r3);aspect-ratio:1}#musica .letra,#musica .dicho{translate:0 calc((1 - var(--p,0))*2.5rem)}
 #cerrarcine{position:absolute;left:1.125rem;top:0.75rem;width:2.75rem;height:2.75rem;background:#0003}#cerrarcine:hover{background:var(--capa2)}
 [data-letra=nada] #musica .hueco{height:min(calc(100% - 14.5rem),62vw);left:50%;top:3.5rem;transform:translateX(-50%)}
 [data-letra=una] #musica .hueco{height:min(calc(100% - 13rem - 20vh),50vw);left:50%;top:3.25rem;transform:translateX(-50%)}

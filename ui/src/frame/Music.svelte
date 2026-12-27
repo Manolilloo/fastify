@@ -102,7 +102,7 @@
     {/if}
   </div>
   <div class={["letra", { libre: !lyric.timed }]} bind:this={all} onwheel={wheel}>
-    <div class={["rollo", { suelto: free, quieta: still }]} style:--y={y.toFixed(1)} bind:this={roll}>
+    <div class={["rollo", { suelto: free, quieta: still || !stage.seen }]} style:--y={y.toFixed(1)} bind:this={roll}>
       {#if mode === "toda" && t}
         {#each lyric.verses as v, i}{const d = $derived(i - words.line)}
           <button class={["verso", { act: d === 0, ido: d < 0, lejos: Math.abs(d) > 14 }]} style="--k:{Math.max(0, Math.min(9, d + 1))};--b:{Math.min(4, Math.max(0, Math.abs(d) - 1))}" data-sync={flat ? "line" : "word"} lang={langOf(v)} onclick={() => { release(); seekVerse(v); }}>

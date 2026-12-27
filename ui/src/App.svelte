@@ -7,7 +7,7 @@
   import { arriveBack } from "./lib/flight";
   import { back, forward, getView, here, nav, settle, ui, type Name } from "./lib/nav.svelte";
   import { applyPrefs } from "./lib/prefs.svelte";
-  import { followMusic } from "./lib/stage.svelte";
+  import { followMusic, spread } from "./lib/stage.svelte";
   import Backdrop from "./frame/Backdrop.svelte";
   import Bar from "./frame/Bar.svelte";
   import LyricsSheet from "./frame/LyricsSheet.svelte";
@@ -61,6 +61,7 @@
     place.n;
     untrack(() => { settle(true); tick().then(() => { settle(); arriveBack(getView()); }); });
     // Al entrar, el contenido sube; al volver, baja: se nota hacia dónde vas.
+    spread();
     const view = getView(), kids = view.children.length === 1 ? view.children[0].children : view.children;
     if (!first) [...kids].slice(0, 7).forEach((c, k) => enter(c, { opacity: 0, transform: `translateY(${nav.turned * 14}px)` }, 380, k * 32));
     first = false;

@@ -18,9 +18,11 @@ const draw = () => {
 const [gx, gy, gw, gr] = [0.05, 0.05, 0.05, 0.05].map((eps) => new Spring(0, draw, { resp: 0.5, eps }));
 /** `mode`: qué se ve de la letra. Es lo que eligió el usuario, salvo que la canción no tenga letra o no tenga tiempos. */
 export const stage = $state({ seen: false, mode: "nada" as "nada" | "una" | "toda" });
-export const open = new Spring(0, (v) => {
+/** Reparte `--p` solo a quien lo usa. Puesto en la raíz, cada fotograma recalcularía el estilo de la app entera. */
+export const spread = () => { const p = open.v.toFixed(4); for (const e of document.querySelectorAll<HTMLElement>("#velo,#cabeza,#vista,#panel,#musica,#musica .letra,#musica .dicho,#viajera .foto,#abre")) e.style.setProperty("--p", p); };
+export const open: Spring = new Spring(0, (v) => {
   draw();
-  root.style.setProperty("--p", v.toFixed(4));
+  spread();
   // Tapadas del todo, las pantallas de detrás no se pintan ni guardan sus portadas.
   root.toggleAttribute("data-tapada", v > 0.98);
   if (v > 0.004 !== shown) { shown = v > 0.004; stage.seen = shown; }
