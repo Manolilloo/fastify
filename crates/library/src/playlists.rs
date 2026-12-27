@@ -79,10 +79,10 @@ impl Library {
         let db = self.db();
         // `item` va detrás de las 12 columnas de la canción.
         let sql = format!(
-            "{SONG}, i.id FROM playlist_item i JOIN recording r ON r.id=i.recording_id WHERE i.playlist_id=?1 ORDER BY i.position, i.id"
+            "{SONG}, i.id AS item FROM playlist_item i JOIN recording r ON r.id=i.recording_id WHERE i.playlist_id=?1 ORDER BY i.position, i.id"
         );
         let mut q = db.prepare_cached(&sql)?;
-        Ok(q.query_map([id], |r| Ok(PlaylistEntry { song: song_at(r, 0)?, item: r.get(12)? }))?
+        Ok(q.query_map([id], |r| Ok(PlaylistEntry { song: song_at(r, 0)?, item: r.get("item")? }))?
             .collect::<rusqlite::Result<_>>()?)
     }
 

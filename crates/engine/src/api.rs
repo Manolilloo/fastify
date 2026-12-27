@@ -162,6 +162,22 @@ pub enum Request {
     DismissReview {
         item: i64,
     },
+    // Descargas
+    Downloads,
+    Download {
+        songs: Vec<i64>,
+        force: bool,
+    },
+    PauseDownloads {
+        on: bool,
+    },
+    /// `null`: todas las pendientes.
+    CancelDownloads {
+        songs: Option<Vec<i64>>,
+    },
+    DeleteDownloads {
+        songs: Vec<i64>,
+    },
     // Archivos propios
     Folders,
     AddFolder {
@@ -302,6 +318,21 @@ impl App {
             Q::Review => json(self.review()?),
             Q::AcceptReview { item, track } => json(self.accept_review(item, &track)?),
             Q::DismissReview { item } => json(self.dismiss_review(item)?),
+
+            Q::Downloads => json(self.downloads()?),
+            Q::Download { songs, force } => json(self.download(&songs, force)?),
+            Q::PauseDownloads { on } => {
+                self.pause_downloads(on)?;
+                Ok(Value::Null)
+            }
+            Q::CancelDownloads { songs } => {
+                self.cancel_downloads(songs.as_deref())?;
+                Ok(Value::Null)
+            }
+            Q::DeleteDownloads { songs } => {
+                self.delete_downloads(&songs)?;
+                Ok(Value::Null)
+            }
 
             Q::Folders => json(self.folders()),
             Q::AddFolder { path } => json(self.add_folder(&path)?),

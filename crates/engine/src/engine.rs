@@ -102,10 +102,22 @@ impl Default for Timing {
 
 type Update = Arc<dyn Fn() -> Result<Option<String>, SourceError> + Send + Sync>;
 
+/// Canciones descargadas para escuchar sin conexión.
+pub trait Offline: Send + Sync {
+    /// Su archivo, si está y está entero.
+    fn file(&self, song: i64) -> Option<String>;
+    /// No se deja reproducir.
+    fn broken(&self, song: i64);
+}
+
+/// Fuente inventada para el archivo de una descarga; nunca llega a la biblioteca.
+const DOWNLOAD: &str = "download";
+
 pub struct Deps {
     pub library: Arc<Library>,
     pub cache: Arc<AudioCache>,
     pub catalog: Arc<dyn Catalog>,
+    pub offline: Arc<dyn Offline>,
     /// Pone al día yt-dlp.
     pub update: Update,
     /// Cuánto falta para que la fuente deje de rechazarnos.
@@ -498,7 +510,7 @@ impl Actor {
         if !self.want {
             return;
         }
-        let ready = self.current_song.as_ref().and_then(|s| s.sources.first()).is_some_and(|s| self.ready(s));
+        let ready = self.current_song.as_ref().and_then(|s| self.pick(s, &[])).is_some_and(|s| self.ready(&s));
         if hurry && !ready {
             self.load_at = Some(Instant::now() + self.d.timing.skipping);
         } else {
@@ -506,9 +518,18 @@ impl Actor {
         }
     }
 
+    /// De dónde sacarla: archivo propio, descarga y, si no, internet.
+    fn pick(&self, song: &Song, tried: &[SourceRef]) -> Option<SourceRef> {
+        let (own, web): (Vec<_>, Vec<_>) = song.sources.iter().cloned().partition(|s| s.source == "local");
+        let saved = song.offline.then(|| self.d.offline.file(song.id)).flatten();
+        let saved = saved.map(|id| SourceRef { source: DOWNLOAD.into(), id });
+        // Si ninguna fuente responde, `sources` las trae todas: entonces la descarga va por delante.
+        own.into_iter().chain(saved).chain(web).find(|s| !tried.contains(s))
+    }
+
     /// Suena sin pedir nada a internet.
     fn ready(&self, s: &SourceRef) -> bool {
-        s.source == "local" || self.d.cache.is_cached(&s.id)
+        on_disk(s) || self.d.cache.is_cached(&s.id)
     }
 
     fn unload(&mut self) {
@@ -533,7 +554,7 @@ impl Actor {
             }
         };
         self.current_song = Some(song.clone());
-        let Some(source) = song.sources.iter().find(|s| !self.tried.contains(s)).cloned() else {
+        let Some(source) = self.pick(&song, &self.tried) else {
             return self.find_replacement(song);
         };
         self.token += 1;
@@ -607,10 +628,10 @@ impl Actor {
             return;
         }
         let Ok(Some(song)) = self.d.library.song(it.song) else { return };
-        let Some(source) = song.sources.first().cloned().filter(|_| !song.unavailable) else { return };
+        let Some(source) = self.pick(&song, &[]).filter(|_| !song.unavailable) else { return };
         self.token += 1;
         self.errors.remove(&source.id);
-        self.d.cache.prepare((source.source != "local").then_some(source.id.as_str()));
+        self.d.cache.prepare((!on_disk(&source)).then_some(source.id.as_str()));
         self.player.prepare(Some(&Media { token: self.token, kind: kind_of(&source) }));
         self.next = Some((self.token, it, source));
     }
@@ -761,6 +782,12 @@ impl Actor {
         let Some(p) = self.now.take() else { return };
         self.next = None;
         self.player.stop();
+        if p.source.source == DOWNLOAD {
+            // Si está dañada se bajará otra vez; mientras tanto suena por internet.
+            self.d.offline.broken(p.song.id);
+            self.tried.push(p.source);
+            return self.load();
+        }
         match e.kind {
             ErrorKind::Unavailable => {
                 let _ = self.d.library.set_available(&p.source, false);
@@ -833,12 +860,7 @@ impl Actor {
         let (cat, ids, tx) = (self.d.catalog.clone(), self.ids.clone(), self.tx.clone());
         let id = song.id;
         let run = move || {
-            let result = find(&*cat, &wanted(&song), &ids).map(|f| {
-                f.candidates
-                    .into_iter()
-                    .find(|c| c.verdict == Verdict::Sure && !known.contains(&c.track.source))
-                    .map(|c| c.track.source)
-            });
+            let result = replacement(&*cat, &ids, &song, &known);
             let _ = tx.send(Msg::Replacement { song: id, result });
         };
         if let Err(e) = std::thread::Builder::new().name("repuesto".into()).spawn(run) {
@@ -1003,8 +1025,23 @@ impl Playing {
     }
 }
 
+fn on_disk(s: &SourceRef) -> bool {
+    s.source == "local" || s.source == DOWNLOAD
+}
+
 fn kind_of(s: &SourceRef) -> MediaKind {
-    if s.source == "local" { MediaKind::File(s.id.clone()) } else { MediaKind::Cached(s.id.clone()) }
+    if on_disk(s) { MediaKind::File(s.id.clone()) } else { MediaKind::Cached(s.id.clone()) }
+}
+
+/// Otra subida de la misma grabación, solo si no hay ninguna duda.
+pub fn replacement(
+    cat: &dyn Catalog,
+    ids: &ArtistIds,
+    song: &Song,
+    known: &[SourceRef],
+) -> Result<Option<SourceRef>, SourceError> {
+    let found = find(cat, &wanted(song), ids)?.candidates;
+    Ok(found.into_iter().find(|c| c.verdict == Verdict::Sure && !known.contains(&c.track.source)).map(|c| c.track.source))
 }
 
 pub fn wanted(s: &Song) -> Wanted {

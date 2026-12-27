@@ -7,15 +7,21 @@ use mp_audio::{
 };
 use mp_core::{ArtistRef, ErrorKind, SourceError, SourceRef, Track};
 use mp_engine::{Command, Deps, Engine, Event, PlayerState, Status, Timing};
-use mp_library::Library;
+use mp_engine::{
+    app::{App, Parts},
+    engine::Offline,
+};
+use mp_library::{Library, Opened};
+use mp_lyrics::lrclib::LrcLib;
 use mp_sources::{
     AlbumPage, ArtistPage, Catalog, Playable, PlaylistPage, Resolver, SearchKind, SearchResults,
     http::{Http, Request, Response},
 };
+use mp_sources::{gate::Gate, http::FakeHttp};
 use std::{
     collections::HashMap,
     io::{Cursor, Read},
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
@@ -33,6 +39,28 @@ pub struct Net {
     pub searches: Mutex<u32>,
     pub updates: Mutex<Vec<Result<Option<String>, SourceError>>>,
     pub update_calls: Mutex<u32>,
+    /// Trozos de audio pedidos: vídeo y por dónde empieza.
+    pub ranges: Mutex<Vec<(String, usize)>>,
+    /// Trozos que se sirven antes de quedarse sin red.
+    pub left: Mutex<Option<u32>>,
+    /// Bytes tras los que se corta cada trozo.
+    pub cut: Mutex<Option<usize>>,
+    /// Cuánto tarda cada trozo.
+    pub drip: Mutex<Duration>,
+    pub free: Mutex<Option<u64>>,
+}
+
+/// Lo que trae el audio de mentira en cada posición.
+pub fn audio(from: usize, to: usize) -> Vec<u8> {
+    (from..to).map(|i| (i % 251) as u8).collect()
+}
+
+pub struct NoDownloads;
+impl Offline for NoDownloads {
+    fn file(&self, _: i64) -> Option<String> {
+        None
+    }
+    fn broken(&self, _: i64) {}
 }
 
 impl Resolver for Net {
@@ -70,13 +98,26 @@ impl Net {
 impl Http for Net {
     fn open(&self, r: &Request) -> Result<Response, SourceError> {
         self.check()?;
-        let range = &r.headers.iter().find(|h| h.0 == "Range").unwrap().1;
+        let Some((_, range)) = r.headers.iter().find(|h| h.0 == "Range") else {
+            let body = b"\x89PNG portada".to_vec();
+            return Ok(Response { status: 200, headers: vec![], body: Box::new(Cursor::new(body)) });
+        };
         let (a, b) = range.trim_start_matches("bytes=").split_once('-').unwrap();
         let (a, b): (usize, usize) = (a.parse().unwrap(), b.parse::<usize>().unwrap().min(SIZE - 1));
+        self.ranges.lock().unwrap().push((r.url.trim_start_matches("http://x/").into(), a));
+        std::thread::sleep(*self.drip.lock().unwrap());
+        if let Some(n) = self.left.lock().unwrap().as_mut() {
+            if *n == 0 {
+                *self.offline.lock().unwrap() = true;
+                return Err(SourceError::new(ErrorKind::Offline, "sin red"));
+            }
+            *n -= 1;
+        }
+        let end = self.cut.lock().unwrap().map_or(b + 1, |c| (a + c).min(b + 1));
         Ok(Response {
             status: 206,
             headers: vec![("Content-Range".into(), format!("bytes {a}-{b}/{SIZE}"))],
-            body: Box::new(Cursor::new(vec![7u8; b + 1 - a])),
+            body: Box::new(Cursor::new(audio(a, end))),
         })
     }
 }
@@ -248,6 +289,11 @@ impl FakePlayer {
         self.inner.st.lock().unwrap().devices = d.clone();
         (self.inner.events)(PlayerEvent::Devices(d));
     }
+    /// Lo que suena falla a mitad.
+    pub fn fail(&self, message: &str) {
+        let token = self.inner.st.lock().unwrap().now.as_ref().expect("no suena nada").token;
+        (self.inner.events)(PlayerEvent::Failed { token, message: message.into() });
+    }
     pub fn event(&self, e: PlayerEvent) {
         (self.inner.events)(e);
     }
@@ -306,6 +352,7 @@ impl Rig {
             library: lib.clone(),
             cache: cache.clone(),
             catalog: net.clone(),
+            offline: Arc::new(NoDownloads),
             update: Arc::new(move || {
                 *n.update_calls.lock().unwrap() += 1;
                 n.updates.lock().unwrap().pop().unwrap_or(Ok(None)).inspect(|v| {
@@ -363,5 +410,76 @@ impl Rig {
             .iter()
             .filter_map(|e| if let Event::Notice { code, .. } = e { Some(*code) } else { None })
             .collect()
+    }
+}
+
+// ---- la app entera ----
+
+pub struct T {
+    pub app: App,
+    pub net: Arc<Net>,
+    pub web: Arc<FakeHttp>,
+    pub events: Arc<Mutex<Vec<Event>>>,
+    pub player: Arc<FakePlayer>,
+}
+
+pub fn dir(name: &str) -> std::path::PathBuf {
+    let d = std::env::temp_dir().join(format!("mp-app-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+pub fn open(d: &Path, net: Arc<Net>) -> T {
+    let web = Arc::new(FakeHttp::default());
+    let events: Arc<Mutex<Vec<Event>>> = Arc::default();
+    let e = events.clone();
+    let (library, opened) = Library::open(d.join("b.db")).unwrap();
+    assert!(matches!(opened, Opened::Normal));
+    let parts = Parts {
+        library,
+        opened,
+        http: net.clone(),
+        resolver: net.clone(),
+        catalog: net.clone(),
+        slow_catalog: net.clone(),
+        lrclib: LrcLib::new(web.clone()).without_waiting(),
+        gate: Arc::new(Gate::open()),
+        update: Arc::new(|| Ok(None)),
+        tool_version: Box::new(|| Ok("prueba".into())),
+        slow_resolver: net.clone(),
+        free: {
+            let n = net.clone();
+            Arc::new(move |_| *n.free.lock().unwrap())
+        },
+        download_gap: Duration::from_millis(2),
+        audio_dir: d.join("audio"),
+        downloads_dir: d.join("descargas"),
+        timing: fast(),
+    };
+    let mut player = None;
+    let app = App::with(
+        parts,
+        move |x| e.lock().unwrap().push(x),
+        |events, cache| {
+            let f = Arc::new(FakePlayer::new(events, cache.clone()));
+            player = Some(f.clone());
+            f
+        },
+    )
+    .unwrap();
+    T { app, net, web, events, player: player.unwrap() }
+}
+
+impl T {
+    pub fn new(name: &str) -> Self {
+        open(&dir(name), Arc::default())
+    }
+    pub fn until(&self, what: &str, f: impl Fn(&App) -> bool) {
+        let t = Instant::now();
+        while !f(&self.app) {
+            assert!(t.elapsed() < Duration::from_secs(5), "no llega: {what}");
+            std::thread::sleep(Duration::from_millis(5));
+        }
     }
 }

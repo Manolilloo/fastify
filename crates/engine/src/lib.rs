@@ -2,6 +2,7 @@
 
 pub mod api;
 pub mod app;
+pub mod downloads;
 pub mod engine;
 pub mod event;
 pub mod importer;

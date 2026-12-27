@@ -30,9 +30,11 @@ pub struct Download {
     pub bytes: u64,
     pub size: Option<u64>,
     pub error: Option<String>,
+    /// SHA-256 del archivo entero.
+    pub hash: Option<String>,
 }
 
-const ROW: &str = "SELECT d.id, d.recording_id, d.ext_id, d.state, d.bytes, d.size, d.error";
+const ROW: &str = "SELECT d.id, d.recording_id, d.ext_id, d.state, d.bytes, d.size, d.error, d.hash";
 
 fn row(r: &Row) -> rusqlite::Result<Download> {
     let state: String = r.get(3)?;
@@ -48,6 +50,7 @@ fn row(r: &Row) -> rusqlite::Result<Download> {
         bytes: r.get::<_, i64>(4)? as u64,
         size: r.get::<_, Option<i64>>(5)?.map(|n| n as u64),
         error: r.get(6)?,
+        hash: r.get(7)?,
     })
 }
 
@@ -83,14 +86,14 @@ impl Library {
         let song = SONG.trim_start_matches("SELECT ");
         let mut q =
             db.prepare_cached(&format!("{ROW}, {song} FROM download d JOIN recording r ON r.id=d.recording_id ORDER BY d.id"))?;
-        Ok(q.query_map([], |r| Ok((row(r)?, song_at(r, 7)?)))?.collect::<rusqlite::Result<_>>()?)
+        Ok(q.query_map([], |r| Ok((row(r)?, song_at(r, 8)?)))?.collect::<rusqlite::Result<_>>()?)
     }
 
     /// Anota cómo va. Falso si entretanto la han quitado.
     pub fn update_download(&self, d: &Download) -> Result<bool> {
         let n = self.db().execute(
-            "UPDATE download SET ext_id=?2, state=?3, bytes=?4, size=?5, error=?6 WHERE id=?1",
-            params![d.id, d.ext_id, d.state.text(), d.bytes as i64, d.size.map(|n| n as i64), d.error],
+            "UPDATE download SET ext_id=?2, state=?3, bytes=?4, size=?5, error=?6, hash=?7 WHERE id=?1",
+            params![d.id, d.ext_id, d.state.text(), d.bytes as i64, d.size.map(|n| n as i64), d.error, d.hash],
         )?;
         Ok(n > 0)
     }

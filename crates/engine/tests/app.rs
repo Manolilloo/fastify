@@ -5,74 +5,15 @@ use common::*;
 use mp_core::ErrorKind;
 use mp_engine::{
     Command, Event, Status,
-    app::{App, Parts, Settings},
+    app::{App, Settings},
 };
-use mp_library::{Library, Opened};
-use mp_lyrics::{Sync as Quality, lrclib::LrcLib};
-use mp_sources::{
-    SearchKind,
-    gate::Gate,
-    http::{Fake, FakeHttp},
-};
+use mp_lyrics::Sync as Quality;
+use mp_sources::{SearchKind, http::Fake};
 use std::{
-    path::Path,
-    sync::{Arc, Mutex},
+    sync::Arc,
     thread::sleep,
     time::{Duration, Instant},
 };
-
-struct T {
-    app: App,
-    net: Arc<Net>,
-    web: Arc<FakeHttp>,
-    events: Arc<Mutex<Vec<Event>>>,
-}
-
-fn dir(name: &str) -> std::path::PathBuf {
-    let d = std::env::temp_dir().join(format!("mp-app-{}-{name}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
-    d
-}
-
-fn open(d: &Path, net: Arc<Net>) -> T {
-    let web = Arc::new(FakeHttp::default());
-    let events: Arc<Mutex<Vec<Event>>> = Arc::default();
-    let e = events.clone();
-    let (library, opened) = Library::open(d.join("b.db")).unwrap();
-    assert!(matches!(opened, Opened::Normal));
-    let parts = Parts {
-        library,
-        opened,
-        http: net.clone(),
-        resolver: net.clone(),
-        catalog: net.clone(),
-        slow_catalog: net.clone(),
-        lrclib: LrcLib::new(web.clone()).without_waiting(),
-        gate: Arc::new(Gate::open()),
-        update: Arc::new(|| Ok(None)),
-        tool_version: Box::new(|| Ok("prueba".into())),
-        audio_dir: d.join("audio"),
-        timing: fast(),
-    };
-    let app =
-        App::with(parts, move |x| e.lock().unwrap().push(x), |events, cache| Arc::new(FakePlayer::new(events, cache.clone())))
-            .unwrap();
-    T { app, net, web, events }
-}
-
-impl T {
-    fn new(name: &str) -> Self {
-        open(&dir(name), Arc::default())
-    }
-    fn until(&self, what: &str, f: impl Fn(&App) -> bool) {
-        let t = Instant::now();
-        while !f(&self.app) {
-            assert!(t.elapsed() < Duration::from_secs(5), "no llega: {what}");
-            sleep(Duration::from_millis(5));
-        }
-    }
-}
 
 #[test]
 fn search_play_like_and_history() {

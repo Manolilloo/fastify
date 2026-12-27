@@ -77,6 +77,12 @@ impl Shown {
             artist: x.artist_line(),
             album: x.album.as_ref().map(|a| a.name.clone()).unwrap_or_default(),
             cover: match &x.cover {
+                Some(_)
+                    if x.offline
+                        && let Some(b) = cover(x.id) =>
+                {
+                    Cover::Image(b)
+                }
                 Some(u) => Cover::Url(u.clone()),
                 None => cover(x.id).map_or(Cover::None, Cover::Image),
             },

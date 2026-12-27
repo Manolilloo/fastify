@@ -72,6 +72,14 @@ pub enum Event {
     },
     /// Han cambiado canciones, listas o historial.
     Library,
+    /// Ha cambiado la cola de descargas: se pide con `downloads`.
+    Downloads,
+    /// Avanza una descarga.
+    Download {
+        song: i64,
+        bytes: u64,
+        size: u64,
+    },
     /// Avanza la importación de una lista.
     Import {
         playlist: i64,

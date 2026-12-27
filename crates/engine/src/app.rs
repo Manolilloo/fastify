@@ -2,6 +2,7 @@
 //! usan solo esto; está descrita en `docs/API.md`.
 
 use crate::{
+    downloads::{self, Asked, Downloads, DownloadsView, Free},
     engine::{Command, Deps, Engine, Timing},
     event::{Event, PlayerState, Status},
     importer::Importer,
@@ -120,7 +121,13 @@ pub struct Parts {
     pub gate: Arc<Gate>,
     pub update: Arc<dyn Fn() -> Result<Option<String>> + Send + Sync>,
     pub tool_version: Box<dyn Fn() -> Result<String> + Send + Sync>,
+    /// Para las descargas: a ritmo lento.
+    pub slow_resolver: Arc<dyn Resolver>,
+    pub free: Free,
+    /// Mínimo entre dos descargas.
+    pub download_gap: Duration,
     pub audio_dir: PathBuf,
+    pub downloads_dir: PathBuf,
     pub timing: Timing,
 }
 
@@ -131,6 +138,7 @@ pub struct App {
     catalog: Arc<dyn Catalog>,
     words: Arc<Words>,
     importer: Importer,
+    downloads: Downloads,
     gate: Arc<Gate>,
     emit: Arc<dyn Fn(Event) + Send + Sync>,
     tool_version: Box<dyn Fn() -> Result<String> + Send + Sync>,
@@ -143,10 +151,11 @@ pub struct App {
 struct Gated {
     inner: Arc<dyn Resolver>,
     gate: Arc<Gate>,
+    pace: Pace,
 }
 impl Resolver for Gated {
     fn resolve(&self, id: &str) -> Result<Playable> {
-        self.gate.enter(Pace::Interactive)?;
+        self.gate.enter(self.pace)?;
         let r = self.inner.resolve(id);
         self.gate.report(&r);
         r
@@ -168,13 +177,18 @@ impl App {
             opened,
             lrclib: LrcLib::new(http.clone()),
             http,
-            resolver: Arc::new(Gated { inner: tool.clone(), gate: gate.clone() }),
+            resolver: Arc::new(Gated { inner: tool.clone(), gate: gate.clone(), pace: Pace::Interactive }),
+            slow_resolver: Arc::new(Gated { inner: tool.clone(), gate: gate.clone(), pace: Pace::Background }),
+            free: Arc::new(downloads::free_space),
+            // Unas 4 canciones por minuto: una lista de 100, en menos de media hora.
+            download_gap: Duration::from_secs(15),
             slow_catalog: Arc::new(yt.background()),
             catalog: Arc::new(yt),
             gate,
             update: if p.no_update { Arc::new(|| Ok(None)) } else { Arc::new(move || t.update(&*h)) },
             tool_version: Box::new(move || tool.version()),
             audio_dir: p.data.join("audio"),
+            downloads_dir: p.data.join("descargas"),
             timing: Timing { check: if p.no_update { Duration::ZERO } else { Timing::default().check }, ..Timing::default() },
         };
         let mut audio = Err(String::new());
@@ -208,7 +222,7 @@ impl App {
     ) -> Result<Self> {
         let lib = Arc::new(p.library);
         let settings: Settings = lib.setting("settings").unwrap_or_default();
-        let cache = AudioCache::new(p.audio_dir, u64::from(settings.cache_mb) << 20, p.http, p.resolver)
+        let cache = AudioCache::new(p.audio_dir, u64::from(settings.cache_mb) << 20, p.http.clone(), p.resolver)
             .map_err(|e| bad(format!("no se puede preparar la caché: {e}")))?;
         let cache = Arc::new(cache);
         let words = Arc::new(Words::new(lib.clone(), p.lrclib));
@@ -233,7 +247,25 @@ impl App {
         let g = p.gate.clone();
         let blocked: Arc<dyn Fn() -> Option<Duration> + Send + Sync> = Arc::new(move || g.blocked_for());
         let retry = p.timing.retry;
+        let downloads = Downloads::new(
+            p.downloads_dir,
+            downloads::Deps {
+                library: lib.clone(),
+                cache: cache.clone(),
+                catalog: p.slow_catalog.clone(),
+                resolver: p.slow_resolver,
+                http: p.http,
+                words: words.clone(),
+                blocked: blocked.clone(),
+                emit: emit.clone(),
+                free: p.free,
+                gap: p.download_gap,
+                retry,
+            },
+        )
+        .map_err(|e| bad(format!("no se puede preparar la carpeta de descargas: {e}")))?;
         let deps = Deps {
+            offline: downloads.offline(),
             library: lib.clone(),
             cache: cache.clone(),
             catalog: p.catalog.clone(),
@@ -251,6 +283,7 @@ impl App {
             catalog: p.catalog,
             words,
             importer,
+            downloads,
             gate: p.gate,
             emit,
             tool_version: p.tool_version,
@@ -268,6 +301,7 @@ impl App {
 
     /// Guarda la sesión y para el sonido.
     pub fn close(&self) {
+        self.downloads.close();
         self.engine.close();
     }
 
@@ -363,8 +397,11 @@ impl App {
         self.changed();
         Ok(())
     }
-    /// Portada incrustada en el archivo de una canción propia.
+    /// Portada que está en el disco: la de una descarga o la incrustada en un archivo propio.
     pub fn file_cover(&self, song: i64) -> Option<(Vec<u8>, String)> {
+        if let Some(c) = self.downloads.cover(song) {
+            return Some(c);
+        }
         let s = self.lib.song(song).ok()??;
         s.sources.iter().filter(|s| s.source == "local").find_map(|s| files::cover(Path::new(&s.id)))
     }
@@ -460,6 +497,30 @@ impl App {
     }
     pub fn dismiss_review(&self, item: i64) -> Result<()> {
         self.lib.dismiss_import(item).map_err(db)?;
+        self.changed();
+        Ok(())
+    }
+
+    // ---- descargas ----
+
+    pub fn downloads(&self) -> Result<DownloadsView> {
+        self.downloads.view()
+    }
+    /// Apunta canciones para escuchar sin conexión. Si no caben, no apunta ninguna salvo con `force`.
+    pub fn download(&self, songs: &[i64], force: bool) -> Result<Asked> {
+        self.downloads.ask(songs, force)
+    }
+    pub fn pause_downloads(&self, on: bool) -> Result<()> {
+        self.downloads.pause(on)
+    }
+    pub fn cancel_downloads(&self, songs: Option<&[i64]>) -> Result<()> {
+        self.downloads.cancel(songs)
+    }
+    pub fn delete_downloads(&self, songs: &[i64]) -> Result<()> {
+        self.downloads.delete(songs)?;
+        for s in songs {
+            self.send(Command::Refresh(*s));
+        }
         self.changed();
         Ok(())
     }
