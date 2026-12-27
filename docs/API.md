@@ -217,7 +217,7 @@ Para escuchar sin conexión. Van aparte de la caché: nada de aquí se borra sin
 
 `folders`, `add_folder { path }` (devuelve `{ added, updated, removed, unreadable, total }`) y `remove_folder { path }`.
 Los `.mka`, `.webm`, `.ac3`, `.eac3`, `.ec3` y `.thd` entran con el nombre del archivo y sin duración: no se saben leer sus etiquetas.
-La portada incrustada de una canción propia está en `http://cover.localhost/<id>`.
+La portada incrustada de una canción propia está en `http://cover.localhost/<id>`. `cover` ya trae esa dirección en canciones, listas, álbumes y mezclas: no aparecen rutas del disco. `colors` también la acepta.
 
 ## Letras
 

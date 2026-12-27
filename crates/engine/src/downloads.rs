@@ -8,7 +8,7 @@ use crate::{
 };
 use mp_audio::AudioCache;
 use mp_core::{ErrorKind, SourceError, SourceRef};
-use mp_library::{DbError, Download, DownloadState, Library, Song};
+use mp_library::{DbError, Download, DownloadState, Library, OWN_COVER, Song};
 use mp_sources::{
     Catalog, Playable, Resolver,
     http::{Http, Request, check_status, fetch},
@@ -615,7 +615,7 @@ impl Inner {
     fn extras(&self) -> bool {
         while let Ok(Some(d)) = self.d.library.download_without_extras() {
             let Ok(Some(song)) = self.d.library.song(d.song) else { return true };
-            if let (Some(url), Some(id)) = (&song.cover, &d.ext_id) {
+            if let (Some(url), Some(id)) = (song.cover.as_ref().filter(|u| !u.starts_with(OWN_COVER)), &d.ext_id) {
                 match fetch(&*self.d.http, &Request::get(url).timeout(Duration::from_secs(20))) {
                     Ok(b) => {
                         let tmp = self.path(id, "img.part");

@@ -423,6 +423,12 @@ fn heard_songs_albums_and_lists() {
             .collect()
     };
     assert_eq!(see(&l), ["Uno", "lista Mía", "Dos", "Disco de Alguien"]);
+    // Con la portada dentro del archivo, se da dónde se sirve y no la ruta del disco.
+    t.cover = Some("archivo:C:/música/uno.flac".into());
+    l.upsert(&t).unwrap();
+    let covers = serde_json::to_string(&l.heard(10).unwrap()).unwrap();
+    assert!(!covers.contains("archivo:"));
+    assert_eq!(covers.matches(&format!("http://cover.localhost/{a}\"")).count(), 2, "canción y álbum: {covers}");
     l.keep_album("MPRE1", "Disco", "Varios", None).unwrap();
     assert_eq!(see(&l)[3], "Disco de Varios", "manda la ficha del álbum");
     assert_eq!(l.heard(1).unwrap().len(), 3, "una de cada clase");

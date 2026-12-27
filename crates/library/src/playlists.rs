@@ -1,4 +1,4 @@
-use crate::{Library, Result, SONG, Song, now, song_at};
+use crate::{Library, Result, SONG, Song, cover, now, song_at};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
@@ -36,11 +36,11 @@ impl Library {
     pub fn playlists(&self) -> Result<Vec<Playlist>> {
         let db = self.db();
         let mut q = db.prepare_cached(
-            "SELECT p.id, p.name, p.origin, count(i.id), coalesce(sum(r.duration_ms), 0), \
-             (SELECT r2.cover FROM playlist_item i2 JOIN recording r2 ON r2.id=i2.recording_id WHERE i2.playlist_id=p.id AND r2.cover IS NOT NULL ORDER BY i2.position LIMIT 1), \
+            concat!("SELECT p.id, p.name, p.origin, count(i.id), coalesce(sum(r.duration_ms), 0), \
+             (SELECT ", cover!("r2"), " FROM playlist_item i2 JOIN recording r2 ON r2.id=i2.recording_id WHERE i2.playlist_id=p.id AND r2.cover IS NOT NULL ORDER BY i2.position LIMIT 1), \
              (SELECT count(*) FROM import_item m WHERE m.playlist_id=p.id AND m.state IN ('review','missing')) \
              FROM playlist p LEFT JOIN playlist_item i ON i.playlist_id=p.id LEFT JOIN recording r ON r.id=i.recording_id \
-             GROUP BY p.id ORDER BY p.name COLLATE NOCASE",
+             GROUP BY p.id ORDER BY p.name COLLATE NOCASE"),
         )?;
         let rows = q.query_map([], |r| {
             Ok(Playlist {

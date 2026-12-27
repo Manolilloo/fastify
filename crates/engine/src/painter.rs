@@ -2,7 +2,7 @@
 
 use crate::{color, event::Event};
 use mp_core::ErrorKind;
-use mp_library::{Library, Song};
+use mp_library::{Library, OWN_COVER, Song};
 use mp_sources::http::{Http, Request, fetch};
 use std::{
     collections::HashMap,
@@ -18,7 +18,7 @@ const RETRY: Duration = Duration::from_secs(10 * 60);
 
 type Disk = Box<dyn Fn(i64) -> Option<Vec<u8>> + Send>;
 
-/// Portada que falta por mirar: su dirección o, si solo está en el archivo, `song:<id>`; y la canción, si se sabe.
+/// Portada que falta por mirar: su dirección o, si no tiene, `song:<id>`; y la canción, si se sabe.
 struct Job {
     key: String,
     song: Option<i64>,
@@ -87,6 +87,10 @@ impl Painter {
             match self.lib.color(c) {
                 Ok(Some(color)) => {
                     known.insert(c.to_string(), color);
+                }
+                Ok(None) if c.starts_with(OWN_COVER) => {
+                    let song = c[OWN_COVER.len()..].parse().ok();
+                    let _ = self.tx.send(Job { key: c.into(), song });
                 }
                 Ok(None) if c.starts_with("https://") => {
                     let _ = self.tx.send(Job { key: c.into(), song: None });

@@ -173,13 +173,15 @@ impl Shown {
             artist: x.artist_line(),
             album: x.album.as_ref().map(|a| a.name.clone()).unwrap_or_default(),
             cover: match &x.cover {
-                Some(_)
-                    if x.offline
+                // Los archivos propios llevan la suya dentro.
+                Some(u)
+                    if (x.offline || !u.starts_with("https://"))
                         && let Some(b) = cover(x.id) =>
                 {
                     Cover::Image(b)
                 }
-                Some(u) => Cover::Url(u.clone()),
+                Some(u) if u.starts_with("https://") => Cover::Url(u.clone()),
+                Some(_) => Cover::None,
                 None => cover(x.id).map_or(Cover::None, Cover::Image),
             },
             has_next: s.has_next,

@@ -236,3 +236,61 @@ fn searches_albums_and_colors() {
     call(json!({"cmd": "forget_search", "args": {"id": null}}));
     assert_eq!(call(json!({"cmd": "home"}))["searches"], json!([]));
 }
+
+/// FLAC mínimo, sin sonido pero con etiquetas y portada.
+fn flac(picture: &[u8]) -> Vec<u8> {
+    let text = |s: &str, b: &mut Vec<u8>| {
+        b.extend((s.len() as u32).to_le_bytes());
+        b.extend(s.as_bytes());
+    };
+    let mut tags = Vec::new();
+    text("prueba", &mut tags);
+    tags.extend(3u32.to_le_bytes());
+    ["TITLE=Propia", "ARTIST=Grupo", "ALBUM=Disco propio"].iter().for_each(|t| text(t, &mut tags));
+    let mut pic =
+        [&3u32.to_be_bytes()[..], &9u32.to_be_bytes(), b"image/png", &[0; 4], &8u32.to_be_bytes(), &8u32.to_be_bytes()].concat();
+    pic.extend([&24u32.to_be_bytes()[..], &[0; 4], &(picture.len() as u32).to_be_bytes(), picture].concat());
+    // 44.100 Hz, dos canales, 16 bits, dos segundos.
+    let info = [&[16, 0, 16, 0, 0, 0, 0, 0, 0, 0, 0x0a, 0xc4, 0x42, 0xf0][..], &88_200u32.to_be_bytes(), &[0; 16]].concat();
+    let mut b = b"fLaC".to_vec();
+    for (kind, body) in [(0u8, &info), (4, &tags), (0x86, &pic)] {
+        b.push(kind);
+        b.extend(&(body.len() as u32).to_be_bytes()[1..]);
+        b.extend(body);
+    }
+    b
+}
+
+/// Las listas y los álbumes enseñaban una ruta del disco, que la ventana no puede abrir.
+#[test]
+fn own_covers_can_be_shown_everywhere() {
+    let (t, music) = (T::new("propias"), dir("propias-musica"));
+    std::fs::write(music.join("a.flac"), flac(&red())).unwrap();
+    let call = |cmd: &str, args: Value| t.app.call(json!({"cmd": cmd, "args": args})).unwrap();
+    assert_eq!(call("add_folder", json!({"path": music.to_str().unwrap()}))["added"], 1);
+    let song = t.app.songs("", false, 10, 0).unwrap().remove(0);
+    let own = format!("http://cover.localhost/{}", song.id);
+    assert_eq!(song.cover.as_deref(), Some(own.as_str()));
+    assert_eq!(t.app.file_cover(song.id).unwrap().0, red());
+
+    let list = t.app.create_playlist("Mía").unwrap();
+    t.app.add_to_playlist(list, &[song.id]).unwrap();
+    call("play", json!({"songs": [song.id], "start": 0, "from": {"type": "playlist", "id": list}}));
+    t.until("que suene", |a| a.player().song.is_some());
+    // La ventana devuelve la ficha tal cual la recibió: la portada de verdad no se pierde.
+    let mut track: Track = mp_engine::groups::as_track(&song).unwrap();
+    track.album = None;
+    assert_eq!(t.app.remember(&[track]).unwrap(), [song.id]);
+    assert_eq!(t.app.file_cover(song.id).unwrap().0, red());
+
+    // El color sale de leer el archivo, y llega también para la lista.
+    call("colors", json!({"covers": [own]}));
+    t.until("el color", |a| a.playlists().unwrap()[0].color.is_some());
+    let p = &t.app.playlists().unwrap()[0];
+    assert_eq!(p.cover.as_deref(), Some(own.as_str()));
+    assert_eq!(p.color, t.app.songs("", false, 10, 0).unwrap()[0].color);
+    for cmd in ["home", "playlists", "player", "queue"] {
+        let all = t.app.call(json!({"cmd": cmd})).unwrap().to_string();
+        assert!(!all.contains("archivo:"), "{cmd}: {all}");
+    }
+}

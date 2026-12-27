@@ -1,4 +1,4 @@
-use crate::{DAY, LAST_HEARD, Library, Playlist, Result, SONG, Song, now, song_at};
+use crate::{DAY, LAST_HEARD, Library, Playlist, Result, SONG, Song, cover, now, song_at};
 use mp_core::{ArtistRef, Track, matching::parse_title, text::fold};
 use rusqlite::{OptionalExtension, params};
 use serde::Serialize;
@@ -116,11 +116,11 @@ impl Library {
             }
         }
         let mut q = db.prepare_cached(
-            "SELECT h.source, h.id, h.at, coalesce(a.name, r.album), coalesce(a.artist, json_extract(r.artists, '$[0].name'), ''), \
-             coalesce(a.cover, r.cover), (SELECT color FROM cover_color c WHERE c.cover=coalesce(a.cover, r.cover)) \
+            concat!("SELECT h.source, h.id, h.at, coalesce(a.name, r.album), coalesce(a.artist, json_extract(r.artists, '$[0].name'), ''), \
+             coalesce(a.cover, ", cover!("r"), "), (SELECT color FROM cover_color c WHERE c.cover=coalesce(a.cover, ", cover!("r"), ")) \
              FROM (SELECT max(id) m FROM history WHERE source IS NOT NULL GROUP BY source) l JOIN history h ON h.id=l.m \
              JOIN recording r ON r.id=h.recording_id \
-             LEFT JOIN album_card a ON h.source LIKE 'album:%' AND a.id=substr(h.source, 7) ORDER BY h.id DESC",
+             LEFT JOIN album_card a ON h.source LIKE 'album:%' AND a.id=substr(h.source, 7) ORDER BY h.id DESC"),
         )?;
         let mut rows = q.query([])?;
         let (mut albums, mut played) = (0, 0);

@@ -114,14 +114,29 @@ pub(crate) fn now() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs() as i64
 }
 
-const SONG: &str = "SELECT r.id, \
+/// La portada que va dentro de un archivo se da por su número de canción: la app la sirve ahí, sin enseñar rutas del disco.
+pub const OWN_COVER: &str = "http://cover.localhost/";
+macro_rules! cover {
+    ($r:literal) => {
+        concat!("CASE WHEN ", $r, ".cover LIKE 'archivo:%' THEN 'http://cover.localhost/' || ", $r, ".id ELSE ", $r, ".cover END")
+    };
+}
+pub(crate) use cover;
+
+const SONG: &str = concat!(
+    "SELECT r.id, \
     coalesce((SELECT value FROM correction c WHERE c.recording_id=r.id AND field='title'), r.title), \
     coalesce((SELECT value FROM correction c WHERE c.recording_id=r.id AND field='artists'), r.artists), \
     coalesce((SELECT value FROM correction c WHERE c.recording_id=r.id AND field='album'), r.album), \
-    r.album_id, r.duration_ms, r.isrc, r.cover, r.video, r.liked_at IS NOT NULL, r.saved_at IS NOT NULL, \
+    r.album_id, r.duration_ms, r.isrc, ",
+    cover!("r"),
+    ", r.video, r.liked_at IS NOT NULL, r.saved_at IS NOT NULL, \
     (SELECT json_group_array(json_array(source, ext_id, available)) FROM source_ref s WHERE s.recording_id=r.id), \
     EXISTS (SELECT 1 FROM download x WHERE x.recording_id=r.id AND x.state='done'), \
-    (SELECT color FROM cover_color c WHERE c.cover=coalesce(r.cover, 'song:' || r.id))";
+    (SELECT color FROM cover_color c WHERE c.cover=coalesce(",
+    cover!("r"),
+    ", 'song:' || r.id))"
+);
 
 /// Última escucha de cada canción, las `?1` más recientes. Sale entera del índice, sin leer el historial.
 const LAST_HEARD: &str = "(SELECT max(id) m FROM history GROUP BY recording_id ORDER BY m DESC LIMIT ?1)";
@@ -395,6 +410,8 @@ fn upsert(tx: &Connection, t: &Track) -> Result<i64> {
     let album = t.album.as_ref().map(|a| a.name.as_str());
     let album_id = t.album.as_ref().and_then(|a| a.id.as_deref());
     let key = search_key(&t.title, &t.artists, album);
+    // Una dirección nuestra que vuelve de la ventana no es la portada, sino dónde se sirve: ya se sabe cuál es.
+    let cover = t.cover.as_ref().filter(|c| !c.starts_with(OWN_COVER));
     let known: Option<i64> = tx
         .query_row("SELECT recording_id FROM source_ref WHERE source=?1 AND ext_id=?2", [&t.source.source, &t.source.id], |r| {
             r.get(0)
@@ -405,14 +422,14 @@ fn upsert(tx: &Connection, t: &Track) -> Result<i64> {
         tx.execute(
             "UPDATE recording SET album=coalesce(album, ?2), album_id=coalesce(album_id, ?3), duration_ms=coalesce(duration_ms, ?4), \
              isrc=coalesce(isrc, ?5), cover=coalesce(?6, cover) WHERE id=?1",
-            params![id, album, album_id, t.duration_ms, t.isrc, t.cover],
+            params![id, album, album_id, t.duration_ms, t.isrc, cover],
         )?;
         tx.execute("UPDATE source_ref SET available=1 WHERE source=?1 AND ext_id=?2", [&t.source.source, &t.source.id])?;
         return Ok(id);
     }
     tx.execute(
         "INSERT INTO recording(title, artists, album, album_id, duration_ms, isrc, cover, video, key) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
-        params![t.title, artists, album, album_id, t.duration_ms, t.isrc, t.cover, t.video, key],
+        params![t.title, artists, album, album_id, t.duration_ms, t.isrc, cover, t.video, key],
     )?;
     let id = tx.last_insert_rowid();
     tx.execute(
