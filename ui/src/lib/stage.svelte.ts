@@ -65,13 +65,15 @@ export function followMusic() {
 /** La barra es el asa: un toque abre o cierra; al arrastrar va pegada al ratón y al soltar conserva la velocidad. */
 export function dragBar(bar: HTMLElement) {
   bar.addEventListener("pointerdown", (e) => {
-    if (e.button || (e.target as Element).closest("button,input,[data-noarrastra]")) return;
+    if (e.button || (e.target as Element).closest("button:not(#abre),input,[data-noarrastra]")) return;
+    const tap = !(e.target as Element).closest("#abre");
     const y0 = e.clientY, h = innerHeight * 0.72, v0 = open.v;
     let moved = false, past = [[e.timeStamp, y0]];
-    bar.setPointerCapture(e.pointerId);
     const go = (e: PointerEvent) => {
       const d = y0 - e.clientY;
       if (!moved && Math.abs(d) < 7) return;
+      // Se agarra al empezar a arrastrar y no antes: así un toque en el nombre sigue siendo un clic suyo.
+      if (!moved) bar.setPointerCapture(e.pointerId);
       moved = true;
       root.dataset.arrastra = "1";
       past = [...past.slice(-4), [e.timeStamp, e.clientY]];
@@ -81,7 +83,11 @@ export function dragBar(bar: HTMLElement) {
     const end = (e: PointerEvent) => {
       bar.removeEventListener("pointermove", go);
       delete root.dataset.arrastra;
-      if (!moved) { if (e.type === "pointerup") ui.music = !ui.music; return; }
+      if (!moved) { if (tap && e.type === "pointerup") ui.music = !ui.music; return; }
+      // Soltar encima del nombre no cuenta como pulsarlo.
+      const no = (c: Event) => c.stopPropagation();
+      addEventListener("click", no, { capture: true, once: true });
+      setTimeout(() => removeEventListener("click", no, true));
       const [a, b] = [past[0], past[past.length - 1]], vel = ((a[1] - b[1]) / Math.max(1, b[0] - a[0])) * 1000 / h, up = open.v + vel * 0.18 > 0.5;
       if (up === ui.music) open.to(up ? 1 : 0, { vel });
       else { speed = vel; ui.music = up; }

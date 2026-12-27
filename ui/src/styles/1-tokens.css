@@ -19,6 +19,7 @@
   /* movimiento: --sale frena suave; --salta se pasa un pelo y vuelve */
   --sale:cubic-bezier(.16,1,.3,1);--salta:cubic-bezier(.3,1.5,.5,1);--ya:.14s;--rap:.24s;--med:.4s}
 /* el color cambia poco a poco solo aquí: en la raíz, cada fotograma recalcularía la app entera */
+/* ojo: estas variables se heredan; animarlas en algo con contenido recalcula todo lo de dentro en cada fotograma (y deja cientos de MB por limpiar) */
 #velo{transition:--base .8s}
 :root[data-densidad=compacta]{--fila:round(3rem,1px);--mini:2.25rem;--sep:2rem}
 :root[data-tipo=ancha]{--fletra:"GS Flex","Yu Gothic","Malgun Gothic",sans-serif}:root[data-tipo=serifa]{--fletra:"Sitka Text","Yu Gothic","Malgun Gothic",serif}

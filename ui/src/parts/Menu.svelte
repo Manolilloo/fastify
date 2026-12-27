@@ -40,6 +40,7 @@
     if (e.key === "Escape" || e.key === "Tab") { e.preventDefault(); close(); }
     e.stopPropagation();
   }
+  const leave = (_: Element) => ({ duration: calm() ? 70 : 120, css: (t: number) => `pointer-events:none;opacity:${t};transform:scale(${calm() ? 1 : 0.97 + 0.03 * t})` });
   const first = (el: HTMLInputElement) => { el.focus(); el.select(); };
 </script>
 
@@ -49,7 +50,7 @@
   onkeydown={(e) => { if (menu.now && e.key === "Escape") { e.stopImmediatePropagation(); close(); } }} />
 
 {#if menu.now}
-  <div id="menu" class="lam" role="menu" tabindex="-1" bind:this={box} style="visibility:hidden" onkeydown={key}>
+  <div id="menu" class="lam" role="menu" tabindex="-1" bind:this={box} style="visibility:hidden" onkeydown={key} out:leave>
     {#each ops as o}
       {#if "sep" in o}<hr />
       {:else if "p" in o}<p>{o.p}</p>
