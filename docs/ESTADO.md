@@ -15,6 +15,8 @@ Para abrirla: `.\abrir.cmd` desde la carpeta del proyecto. Los datos se guardan 
 | 4. Resistencia | sí | Ver un cambio real de versión de yt-dlp: la descarga desde GitHub ya funciona, pero era la misma versión |
 | 5. Interfaz | puesta, con la primera ronda de [retoques](RETOQUES.md) hecha: fondo desenfocado en lugar del cristal de franjas, Inicio nuevo, pantalla de canción y modo cine | Que el usuario la pruebe otra vez, y verla en un PC modesto |
 
+El **ecualizador** se abre desde la barra, desde Ajustes › Sonido o con `Ctrl+E`: una curva que se arrastra por puntos o se dibuja de un trazo, con preajustes de serie y propios. Medido en la app real: 6 ms por fotograma al arrastrar, 184 MB abierto, 314 después de 900 movimientos seguidos y 201 a los ocho segundos.
+
 La interfaz está en `ui/src`: `screens/` (una por pantalla), `frame/` (barra, panel, cola, música y ventana pequeña), `parts/` (piezas que usan todas), `lib/` (datos, acciones y movimiento) y `styles/` (los colores, tamaños y tiempos, en `1-tokens.css`). La ventana va sin el marco de Windows: sus botones, la ventana pequeña y el selector de carpetas son órdenes de `src-tauri`, fuera de la API.
 
 Medida en este PC con una biblioteca pequeña: 187-210 MB en Inicio, 226-242 con la letra puesta y 260-300 tras mucho uso. Al cambiar de pantalla muchas veces seguidas llega a 394 MB y luego baja sola. En pausa no pinta ningún fotograma. Con 12.000 canciones simuladas, la lista rueda a 6 ms por fotograma.

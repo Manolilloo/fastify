@@ -74,4 +74,4 @@ Lo que más le importa: que el **Inicio** quede muy bonito, que las **animacione
 
 - **Memoria** (límite, 250 MB): 187-210 en Inicio y 226-242 con la letra. Tras mucho uso, 260-300. Abrir y volver cuatro veces seguidas llega a 394 y luego baja sola (al empezar la ronda, 766).
 - Que el usuario la pruebe y diga qué cambiar, y verla en un PC modesto.
-- La letra palabra por palabra, la biblioteca de 12.000 canciones, la canción instrumental, la app sin conexión y el mosaico de Inicio al cambiar de orden se han mirado con datos simulados.
+- La biblioteca de 12.000 canciones, la canción instrumental, la app sin conexión y el mosaico de Inicio al cambiar de orden se han mirado con datos simulados.
