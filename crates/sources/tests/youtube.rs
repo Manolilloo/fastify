@@ -125,3 +125,27 @@ fn a_block_stops_every_later_request() {
 fn empty_search_asks_nothing() {
     assert!(yt(FakeHttp::default()).search("   ", SearchKind::Songs).unwrap().tracks.is_empty());
 }
+
+#[test]
+fn songs_that_go_well_together() {
+    let v = yt(FakeHttp::default().file("/next", dir().join("radio.json"))).related("m2RxinPd0gQ").unwrap();
+    // Ella misma va la primera en su radio y no cuenta.
+    assert_eq!(v.len(), 7);
+    let t = &v[1];
+    assert_eq!((t.title.as_str(), t.artists[0].name.as_str()), ("ちゅだい - Chxxai", "Creepy Nuts"));
+    assert_eq!((t.album.as_ref().unwrap().name.as_str(), t.duration_ms, t.video), ("LEGION", Some(100_000), false));
+    assert!(t.cover.as_ref().unwrap().ends_with("=w544-h544-l90-rj") && t.artists[0].id.is_some());
+    assert_eq!(v[5].artists.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(), ["GEMN", "Kento Nakajima", "Tatsuya Kitani"]);
+    let none = yt(FakeHttp::default().on("/next", Fake::Reply(200, b"{}".to_vec()))).related("x");
+    assert_eq!(none.unwrap_err().kind, ErrorKind::Unavailable);
+}
+
+#[test]
+fn most_popular_now() {
+    // La primera lista de éxitos lleva a sus canciones.
+    let h = FakeHttp::default()
+        .on("\"continuation\"", Fake::Reply(200, b"{}".to_vec()))
+        .file("FEmusic_charts", dir().join("exitos.json"))
+        .file("VLOLAK5uy_mzYnlaHgFOvLaxqIPnnouEr", dir().join("lista.json"));
+    assert!(!yt(h).popular().unwrap().is_empty());
+}

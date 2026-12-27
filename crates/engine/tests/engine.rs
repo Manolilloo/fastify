@@ -116,7 +116,7 @@ fn dead_video_is_replaced_by_the_same_recording() {
     // La próxima vez ya va directa.
     r.net.resolved.lock().unwrap().clear();
     r.cache.clear();
-    r.engine.send(Command::Play { songs: vec![s[0]], start: Some(0) });
+    r.engine.send(Command::Play { songs: vec![s[0]], start: Some(0), from: None });
     r.playing("a");
     assert!(!r.net.resolved.lock().unwrap().contains(&"a".to_string()));
 }
@@ -195,7 +195,7 @@ fn replacement_search_survives_a_network_drop() {
     r.net.break_id("a", Some(ErrorKind::Unavailable));
     *r.net.catalog.lock().unwrap() = vec![track("a2", "Canción a")];
     *r.net.offline.lock().unwrap() = true;
-    r.engine.send(Command::Play { songs: s, start: Some(0) });
+    r.engine.send(Command::Play { songs: s, start: Some(0), from: None });
     r.wait("esperar", |s| s.status == Status::Waiting);
     *r.net.offline.lock().unwrap() = false;
     r.playing("a");
@@ -246,7 +246,7 @@ fn local_file_that_vanishes_falls_back_to_the_internet() {
     std::fs::write(&path, b"no se lee").unwrap();
     let s = r.songs(&["a", "b"]);
     r.lib.add_source(s[0], &SourceRef::local(path.to_str().unwrap())).unwrap();
-    r.engine.send(Command::Play { songs: s.clone(), start: Some(0) });
+    r.engine.send(Command::Play { songs: s.clone(), start: Some(0), from: None });
     r.playing("a");
     assert_eq!(r.player.log(), ["suena mia.mp3"]);
     std::fs::remove_file(&path).unwrap();
@@ -279,7 +279,7 @@ fn history_counts_only_what_was_heard() {
     t.duration_ms = Some(300);
     let short = r.lib.upsert(&t).unwrap();
     let long = r.songs(&["larga"])[0];
-    r.engine.send(Command::Play { songs: vec![short, long], start: Some(0) });
+    r.engine.send(Command::Play { songs: vec![short, long], start: Some(0), from: None });
     r.wait("suena", |s| s.status == Status::Playing);
     sleep(ms(200));
     r.engine.send(Command::Next);

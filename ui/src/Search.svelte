@@ -7,6 +7,9 @@
   let query = $state("");
   let kind = $state("songs");
   let title = $state("");
+  /** Lo escrito, si lo que se ve salió de buscarlo. */
+  let asked = $state("");
+  let page = $state<string | null>(null);
   let busy = $state(false);
   let tracks = $state<Track[]>([]);
   let albums = $state<Album[]>([]);
@@ -14,18 +17,23 @@
 
   async function load(name: string, f: () => Promise<void>) {
     [busy, title, tracks, albums, artists] = [true, name, [], [], []];
+    [asked, page] = ["", null];
     await f();
     busy = false;
   }
   const search = () =>
     load("", async () => {
       const r = await api<{ tracks: Track[]; albums: Album[]; artists: Artist[] }>("search", { query, kind });
-      if (r) ({ tracks, albums, artists } = r);
+      if (!r) return;
+      ({ tracks, albums, artists } = r);
+      asked = query;
+      api("searched", { query, track: null });
     });
   const album = (id: string) =>
     load("Álbum", async () => {
       const r = await api<{ album: Album; tracks: Track[] }>("album", { id });
       if (r) [title, tracks] = [`${r.album.title} — ${r.album.artist} (${r.album.year ?? "?"})`, r.tracks];
+      page = r ? id : null;
     });
   const artist = (id: string) =>
     load("Artista", async () => {
@@ -44,8 +52,8 @@
   {busy ? "…" : ""}
 </form>
 {#if title}
-  <h3>{title} {#if tracks.length}<button onclick={() => api("play_tracks", { tracks, start: null })}>Reproducir todo</button>{/if}</h3>
+  <h3>{title} {#if tracks.length}<button onclick={() => api("play_tracks", { tracks, start: null, from: page ? { type: "album", id: page } : null })}>Reproducir todo</button>{/if}</h3>
 {/if}
-<Songs {tracks} onartist={artist} onalbum={album} />
+<Songs {tracks} from={page ? { type: "album", id: page } : null} onplay={(t) => asked && api("searched", { query: asked, track: t })} onartist={artist} onalbum={album} />
 {#each artists as a}<div><button onclick={() => artist(a.id)}>{a.name}</button></div>{/each}
 {#each albums as a}<div><button onclick={() => album(a.id)}>{a.title}</button> {a.artist} · {a.kind} · {a.year ?? ""}</div>{/each}

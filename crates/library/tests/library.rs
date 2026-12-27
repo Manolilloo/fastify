@@ -170,7 +170,7 @@ fn recent_and_settings() {
     let a = l.upsert(&track("a", "a", "a")).unwrap();
     let b = l.upsert(&track("b", "b", "b")).unwrap();
     for i in [a, b, a] {
-        l.played(i, 1000).unwrap();
+        l.played(i, 1000, None).unwrap();
     }
     assert_eq!(l.recent(10).unwrap().iter().map(|s| s.id).collect::<Vec<_>>(), [a, b]);
     l.set_setting("volumen", &0.4).unwrap();
@@ -343,4 +343,102 @@ fn downloads_queue() {
     assert!(l.remove_download(e.id).unwrap() && !l.update_download(&e).unwrap());
     l.queue_downloads(&ids[1..]).unwrap();
     assert_ne!(l.download(ids[1]).unwrap().unwrap().id, e.id);
+}
+
+#[test]
+fn recent_searches() {
+    let l = Library::in_memory().unwrap();
+    let a = l.upsert(&track("a", "Uno", "Alguien")).unwrap();
+    let b = l.upsert(&track("b", "Dos", "Alguien")).unwrap();
+    let see = |l: &Library| -> Vec<(String, Option<i64>)> {
+        l.searches(20).unwrap().into_iter().map(|s| (s.query, s.song.map(|s| s.id))).collect()
+    };
+    l.searched("  ", None).unwrap();
+    l.searched("uno", None).unwrap();
+    l.searched("Uno", Some(a)).unwrap();
+    assert_eq!(see(&l), [("Uno".into(), Some(a))], "elegir no deja la búsqueda suelta");
+    l.searched("alguien", Some(b)).unwrap();
+    // La misma canción por otro camino, y volver a buscar lo de antes: suben, no se repiten.
+    l.searched("una canción", Some(a)).unwrap();
+    assert_eq!(see(&l), [("una canción".into(), Some(a)), ("alguien".into(), Some(b))]);
+    l.searched("ALGUIEN", None).unwrap();
+    assert_eq!(see(&l), [("ALGUIEN".into(), Some(b)), ("una canción".into(), Some(a))]);
+    l.forget_search(Some(l.searches(1).unwrap()[0].id)).unwrap();
+    assert_eq!(see(&l).len(), 1);
+    (0..80).for_each(|i| l.searched(&format!("n{i}"), None).unwrap());
+    assert_eq!(l.searches(500).unwrap().len(), 50);
+    l.forget_search(None).unwrap();
+    assert!(see(&l).is_empty());
+}
+
+#[test]
+fn heard_songs_albums_and_lists() {
+    use mp_library::home::Heard;
+    let l = Library::in_memory().unwrap();
+    let mut t = track("a", "Uno", "Alguien");
+    t.album = Some(AlbumRef { name: "Disco".into(), id: Some("MPRE1".into()) });
+    let a = l.upsert(&t).unwrap();
+    let b = l.upsert(&track("b", "Dos", "Otro")).unwrap();
+    let p = l.create_playlist("Mía", None).unwrap();
+    let gone = l.create_playlist("Borrada", None).unwrap();
+    l.played(b, 1, Some(&format!("playlist:{gone}"))).unwrap();
+    l.played(a, 1, Some("album:MPRE1")).unwrap();
+    l.played(b, 1, Some(&format!("playlist:{p}"))).unwrap();
+    l.played(a, 1, None).unwrap();
+    l.delete_playlist(gone).unwrap();
+    let see = |l: &Library| -> Vec<String> {
+        l.heard(10)
+            .unwrap()
+            .into_iter()
+            .map(|h| match h {
+                Heard::Song { song, .. } => song.title,
+                Heard::Album { album, .. } => format!("{} de {}", album.name, album.artist),
+                Heard::Playlist { playlist, .. } => format!("lista {}", playlist.name),
+            })
+            .collect()
+    };
+    assert_eq!(see(&l), ["Uno", "lista Mía", "Dos", "Disco de Alguien"]);
+    l.keep_album("MPRE1", "Disco", "Varios", None).unwrap();
+    assert_eq!(see(&l)[3], "Disco de Varios", "manda la ficha del álbum");
+    assert_eq!(l.heard(1).unwrap().len(), 3, "una de cada clase");
+    assert_eq!(l.most_heard(30, 5).unwrap().len(), 2);
+    l.clear_history().unwrap();
+    assert!(see(&l).is_empty());
+}
+
+#[test]
+fn where_suggestions_start_and_what_is_known() {
+    let l = Library::in_memory().unwrap();
+    let id = |v: &str| l.upsert(&track(v, &format!("Canción {v} (feat. Otro)"), "Alguien")).unwrap();
+    let (heard, liked, saved, only_seen) = (id("h"), id("l"), id("s"), id("x"));
+    let own = l
+        .upsert(&Track { source: SourceRef { source: "local".into(), id: "C:/a.mp3".into() }, ..track("", "Propia", "Yo") })
+        .unwrap();
+    l.like(own, true).unwrap();
+    (0..3).for_each(|_| l.played(heard, 1, None).unwrap());
+    l.like(liked, true).unwrap();
+    l.save(saved, true).unwrap();
+    let seeds: Vec<i64> = l.seeds(9).unwrap().into_iter().map(|s| s.id).collect();
+    assert_eq!(seeds.len(), 3, "ni la que solo salió en una búsqueda ni un archivo propio");
+    assert_eq!(seeds[2], saved);
+    assert!(l.knows_video("h").unwrap() && l.knows_video("s").unwrap() && !l.knows_video("x").unwrap());
+    let known = l.known_names().unwrap();
+    assert!(known.contains(&mp_library::home::name_key("canción H", "ALGUIEN")), "la misma en otro vídeo");
+    assert!(!known.contains(&mp_library::home::name_key("Canción x", "Alguien")));
+    let _ = only_seen;
+}
+
+#[test]
+fn colors_are_kept() {
+    let l = Library::in_memory().unwrap();
+    let id = l.upsert(&Track { cover: Some("https://c/1".into()), ..track("a", "Uno", "Alguien") }).unwrap();
+    let bare = l.upsert(&track("b", "Dos", "Alguien")).unwrap();
+    assert_eq!(l.song(id).unwrap().unwrap().color, None);
+    l.set_color("https://c/1", "#aabbcc").unwrap();
+    l.set_color(&format!("song:{bare}"), "#112233").unwrap();
+    assert_eq!(l.song(id).unwrap().unwrap().color.as_deref(), Some("#aabbcc"));
+    assert_eq!(l.song(bare).unwrap().unwrap().color.as_deref(), Some("#112233"));
+    let p = l.create_playlist("Mía", None).unwrap();
+    l.add_to_playlist(p, &[id]).unwrap();
+    assert_eq!(l.playlists().unwrap()[0].color.as_deref(), Some("#aabbcc"));
 }

@@ -2,10 +2,13 @@
 
 pub mod api;
 pub mod app;
+pub mod color;
 pub mod downloads;
 pub mod engine;
 pub mod event;
+pub mod home;
 pub mod importer;
+pub mod painter;
 pub mod queue;
 pub mod words;
 

@@ -2,15 +2,20 @@
 <script lang="ts">
   import { api, app, artists, cover, download, time, type Song, type Track } from "./lib.svelte";
 
-  let { songs, tracks, extra, onartist, onalbum }: {
+  let { songs, tracks, extra, from = null, onplay, onartist, onalbum }: {
     songs?: Song[]; tracks?: Track[]; extra?: import("svelte").Snippet<[number]>;
+    /** Lista o álbum del que son, para el historial. */
+    from?: { type: "album"; id: string } | { type: "playlist"; id: number } | null; onplay?: (t: Track) => void;
     onartist?: (id: string) => void; onalbum?: (id: string) => void;
   } = $props();
   const rows = $derived<(Song | Track)[]>(songs ?? tracks ?? []);
   let lists = $state<{ id: number; name: string }[]>([]);
 
-  const play = (i: number) =>
-    songs ? api("play", { songs: songs.map((s) => s.id), start: i }) : api("play_tracks", { tracks, start: i });
+  const play = (i: number) => {
+    if (songs) return api("play", { songs: songs.map((s) => s.id), start: i, from });
+    onplay?.(tracks![i]);
+    return api("play_tracks", { tracks, start: i, from });
+  };
   const queue = (i: number, next: boolean) =>
     songs ? api("enqueue", { songs: [songs[i].id], next }) : api("enqueue_tracks", { tracks: [tracks![i]], next });
   const id = async (i: number) => (songs ? songs[i].id : (await api<number[]>("remember", { tracks: [tracks![i]] }))![0]);

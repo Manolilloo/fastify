@@ -9,6 +9,24 @@ pub struct Item {
     pub song: i64,
 }
 
+/// De dónde se puso una tanda de canciones.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Origin {
+    Playlist { id: i64 },
+    Album { id: String },
+}
+
+impl Origin {
+    /// Como se guarda en el historial.
+    pub fn key(&self) -> String {
+        match self {
+            Self::Playlist { id } => format!("playlist:{id}"),
+            Self::Album { id } => format!("album:{id}"),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Repeat {
@@ -29,6 +47,9 @@ pub struct Queue {
     repeat: Repeat,
     last_uid: u64,
     seed: u64,
+    /// De dónde salieron las puestas de una vez, y su primer y último `uid`. Lo añadido después no es de ahí.
+    #[serde(default)]
+    from: Option<(Origin, u64, u64)>,
 }
 
 impl Queue {
@@ -68,6 +89,7 @@ impl Queue {
     pub fn replace(&mut self, songs: &[i64], start: Option<usize>) {
         self.items = self.make(songs);
         self.original.clear();
+        self.from = None;
         self.current = (!songs.is_empty()).then(|| start.unwrap_or(0).min(songs.len() - 1));
         if self.shuffle {
             if start.is_none() && !songs.is_empty() {
@@ -75,6 +97,16 @@ impl Queue {
             }
             self.mix();
         }
+    }
+
+    /// Dice de dónde viene lo que se acaba de poner con `replace`.
+    pub fn set_from(&mut self, from: Option<Origin>) {
+        let ids = self.items.iter().map(|i| i.uid);
+        self.from = from.and_then(|f| Some((f, ids.clone().min()?, ids.max()?)));
+    }
+
+    pub fn from_of(&self, uid: u64) -> Option<&Origin> {
+        self.from.as_ref().filter(|(_, a, b)| (*a..=*b).contains(&uid)).map(|f| &f.0)
     }
 
     pub fn append(&mut self, songs: &[i64]) {

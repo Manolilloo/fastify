@@ -39,7 +39,7 @@
 {/each}
 {#if open !== null}
   <hr />
-  <Songs songs={items.map((i) => i.song)}>
+  <Songs songs={items.map((i) => i.song)} from={{ type: "playlist", id: open }}>
     {#snippet extra(i: number)}
       <button disabled={!i} onclick={() => api("move_in_playlist", { item: items[i].item, to: i - 1 })}>↑</button>
       <button disabled={i === items.length - 1} onclick={() => api("move_in_playlist", { item: items[i].item, to: i + 1 })}>↓</button>

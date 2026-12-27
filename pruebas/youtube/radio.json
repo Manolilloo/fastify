@@ -1,0 +1,842 @@
+{
+ "contents": {
+  "playlistPanelRenderer": {
+   "contents": [
+    {
+     "playlistPanelVideoRenderer": {
+      "title": {
+       "runs": [
+        {
+         "text": "FLOOR KILLER (feat. Cosaqu, KennyDoes, TAKE-M & peko)"
+        }
+       ]
+      },
+      "longBylineText": {
+       "runs": [
+        {
+         "text": "UMEDA CYPHER",
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "UCOwLjzuOl9uZyMCONkd7Ypg",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+            }
+           }
+          }
+         }
+        },
+        {
+         "text": " • "
+        },
+        {
+         "text": "FLOOR KILLER",
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "MPREb_CnM7dryJVm1",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+            }
+           }
+          }
+         }
+        },
+        {
+         "text": " • "
+        },
+        {
+         "text": "2025"
+        }
+       ]
+      },
+      "thumbnail": {
+       "thumbnails": [
+        {
+         "url": "https://yt3.googleusercontent.com/F_EzkrA0O08FZYbJWL3TXELfBtlska8-IgwJCsobXY53AQAvWsWL78LaThUiEFJh04MNbPIVhNBwXHg=w544-h544-l90-rj",
+         "width": 544,
+         "height": 544
+        }
+       ]
+      },
+      "lengthText": {
+       "runs": [
+        {
+         "text": "3:05"
+        }
+       ]
+      },
+      "selected": true,
+      "navigationEndpoint": {
+       "watchEndpoint": {
+        "videoId": "m2RxinPd0gQ",
+        "playlistId": "RDAMVMm2RxinPd0gQ",
+        "index": 0,
+        "watchEndpointMusicSupportedConfigs": {
+         "watchEndpointMusicConfig": {
+          "hasPersistentPlaylistPanel": true,
+          "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+         }
+        }
+       }
+      },
+      "videoId": "m2RxinPd0gQ",
+      "shortBylineText": {
+       "runs": [
+        {
+         "text": "UMEDA CYPHER"
+        }
+       ]
+      },
+      "canReorder": true,
+      "queueNavigationEndpoint": {
+       "queueAddEndpoint": {
+        "queueTarget": {
+         "videoId": "m2RxinPd0gQ"
+        },
+        "queueInsertPosition": "INSERT_AT_END"
+       }
+      }
+     }
+    },
+    {
+     "playlistPanelVideoRenderer": {
+      "title": {
+       "runs": [
+        {
+         "text": "ウルサイレン - Urusiren (feat. peko, KOPERU, TAKE-M & KennyDoes)"
+        }
+       ]
+      },
+      "longBylineText": {
+       "runs": [
+        {
+         "text": "UMEDA CYPHER",
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "UCOwLjzuOl9uZyMCONkd7Ypg",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+            }
+           }
+          }
+         }
+        },
+        {
+         "text": " • "
+        },
+        {
+         "text": "Urusiren",
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "MPREb_5y11wgI3NoC",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+            }
+           }
+          }
+         }
+        },
+        {
+         "text": " • "
+        },
+        {
+         "text": "2025"
+        }
+       ]
+      },
+      "thumbnail": {
+       "thumbnails": [
+        {
+         "url": "https://yt3.googleusercontent.com/tE-Qya3c9pb_W6h_2AKzFpJwIhsZyalqpBlA8j8xodN-W8vs6ciULWxyI984IO4UdujL2EJkEwHgByyZHg=w544-h544-l90-rj",
+         "width": 544,
+         "height": 544
+        }
+       ]
+      },
+      "lengthText": {
+       "runs": [
+        {
+         "text": "3:09"
+        }
+       ]
+      },
+      "selected": false,
+      "navigationEndpoint": {
+       "watchEndpoint": {
+        "videoId": "v_IILFPJCnk",
+        "playlistId": "RDAMVMm2RxinPd0gQ",
+        "index": 1,
+        "watchEndpointMusicSupportedConfigs": {
+         "watchEndpointMusicConfig": {
+          "hasPersistentPlaylistPanel": true,
+          "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+         }
+        }
+       }
+      },
+      "videoId": "v_IILFPJCnk",
+      "shortBylineText": {
+       "runs": [
+        {
+         "text": "UMEDA CYPHER"
+        }
+       ]
+      },
+      "canReorder": true,
+      "queueNavigationEndpoint": {
+       "queueAddEndpoint": {
+        "queueTarget": {
+         "videoId": "v_IILFPJCnk"
+        },
+        "queueInsertPosition": "INSERT_AT_END"
+       }
+      }
+     }
+    },
+    {
+     "playlistPanelVideoRenderer": {
+      "title": {
+       "runs": [
+        {
+         "text": "ちゅだい - Chxxai"
+        }
+       ]
+      },
+      "longBylineText": {
+       "runs": [
+        {
+         "text": "Creepy Nuts",
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "UC7z9phtXAFRixEvdlRhv-hg",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+            }
+           }
+          }
+         }
+        },
+        {
+         "text": " • "
+        },
+        {
+         "text": "LEGION",
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "MPREb_lo5emt3Kvok",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+            }
+           }
+          }
+         }
+        },
+        {
+         "text": " • "
+        },
+        {
+         "text": "2025"
+        }
+       ]
+      },
+      "thumbnail": {
+       "thumbnails": [
+        {
+         "url": "https://yt3.googleusercontent.com/8CNikVrcUoyb5r2WuBr3ZDy3XEzfpi9FlR18f8QsXPLePBqGtXKK2SlsATi6XtiwWRPhwS9rtU6OnF7_=w544-h544-l90-rj",
+         "width": 544,
+         "height": 544
+        }
+       ]
+      },
+      "lengthText": {
+       "runs": [
+        {
+         "text": "1:40"
+        }
+       ]
+      },
+      "selected": false,
+      "navigationEndpoint": {
+       "watchEndpoint": {
+        "videoId": "iWLrvytcUcI",
+        "playlistId": "RDAMVMm2RxinPd0gQ",
+        "index": 2,
+        "watchEndpointMusicSupportedConfigs": {
+         "watchEndpointMusicConfig": {
+          "hasPersistentPlaylistPanel": true,
+          "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+         }
+        }
+       }
+      },
+      "videoId": "iWLrvytcUcI",
+      "shortBylineText": {
+       "runs": [
+        {
+         "text": "Creepy Nuts"
+        }
+       ]
+      },
+      "canReorder": true,
+      "queueNavigationEndpoint": {
+       "queueAddEndpoint": {
+        "queueTarget": {
+         "videoId": "iWLrvytcUcI"
+        },
+        "queueInsertPosition": "INSERT_AT_END"
+       }
+      }
+     }
+    },
+    {
+     "playlistPanelVideoRenderer": {
+      "title": {
+       "runs": [
+        {
+         "text": "気合と根性 - GRIT & GUTS (feat. KennyDoes)"
+        }
+       ]
+      },
+      "longBylineText": {
+       "runs": [
+        {
+         "text": "Cosaqu",
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "UCTLuitgtMnpPhX3nPdBCYHQ",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+            }
+           }
+          }
+         }
+        },
+        {
+         "text": " • "
+        },
+        {
+         "text": "GRIT & GUTS",
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "MPREb_qk7v8saSDCP",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+            }
+           }
+          }
+         }
+        },
+        {
+         "text": " • "
+        },
+        {
+         "text": "2026"
+        }
+       ]
+      },
+      "thumbnail": {
+       "thumbnails": [
+        {
+         "url": "https://yt3.googleusercontent.com/tWcbwvPy-qqgNjtc2sTbQFWgjZuoDzTLU_zwKnrZcZzyaPtqVTZJok7_aYtLJzLosLmM4FA00Z2pVkDR=w544-h544-l90-rj",
+         "width": 544,
+         "height": 544
+        }
+       ]
+      },
+      "lengthText": {
+       "runs": [
+        {
+         "text": "3:02"
+        }
+       ]
+      },
+      "selected": false,
+      "navigationEndpoint": {
+       "watchEndpoint": {
+        "videoId": "e87cnC1affM",
+        "playlistId": "RDAMVMm2RxinPd0gQ",
+        "index": 3,
+        "watchEndpointMusicSupportedConfigs": {
+         "watchEndpointMusicConfig": {
+          "hasPersistentPlaylistPanel": true,
+          "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+         }
+        }
+       }
+      },
+      "videoId": "e87cnC1affM",
+      "shortBylineText": {
+       "runs": [
+        {
+         "text": "Cosaqu"
+        }
+       ]
+      },
+      "canReorder": true,
+      "queueNavigationEndpoint": {
+       "queueAddEndpoint": {
+        "queueTarget": {
+         "videoId": "e87cnC1affM"
+        },
+        "queueInsertPosition": "INSERT_AT_END"
+       }
+      }
+     }
+    },
+    {
+     "playlistPanelVideoRenderer": {
+      "title": {
+       "runs": [
+        {
+         "text": "BOW AND ARROW"
+        }
+       ]
+      },
+      "longBylineText": {
+       "runs": [
+        {
+         "text": "Kenshi Yonezu",
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "UCC_OGcKdYY-aWFvVMFVGbzw",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+            }
+           }
+          }
+         }
+        },
+        {
+         "text": " • "
+        },
+        {
+         "text": "BOW AND ARROW",
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "MPREb_q9H57UzsB5x",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+            }
+           }
+          }
+         }
+        },
+        {
+         "text": " • "
+        },
+        {
+         "text": "2025"
+        }
+       ]
+      },
+      "thumbnail": {
+       "thumbnails": [
+        {
+         "url": "https://yt3.googleusercontent.com/hn5_k5DdYWlzHhzK7Hxi_IBvd2xPlzzy6QrmzuNvN8ocSYKdnoncUtaKyjkj1K76XT4KHPDNfoKwjwA=w544-h544-l90-rj",
+         "width": 544,
+         "height": 544
+        }
+       ]
+      },
+      "lengthText": {
+       "runs": [
+        {
+         "text": "2:56"
+        }
+       ]
+      },
+      "selected": false,
+      "navigationEndpoint": {
+       "watchEndpoint": {
+        "videoId": "tpnu2s-Agjg",
+        "playlistId": "RDAMVMm2RxinPd0gQ",
+        "index": 4,
+        "watchEndpointMusicSupportedConfigs": {
+         "watchEndpointMusicConfig": {
+          "hasPersistentPlaylistPanel": true,
+          "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+         }
+        }
+       }
+      },
+      "videoId": "tpnu2s-Agjg",
+      "shortBylineText": {
+       "runs": [
+        {
+         "text": "Kenshi Yonezu"
+        }
+       ]
+      },
+      "canReorder": true,
+      "queueNavigationEndpoint": {
+       "queueAddEndpoint": {
+        "queueTarget": {
+         "videoId": "tpnu2s-Agjg"
+        },
+        "queueInsertPosition": "INSERT_AT_END"
+       }
+      }
+     }
+    },
+    {
+     "playlistPanelVideoRenderer": {
+      "title": {
+       "runs": [
+        {
+         "text": "マウススピナー - Mouth spinner (feat. R-Shitei, KennyDoes, KOPERU & peko)"
+        }
+       ]
+      },
+      "longBylineText": {
+       "runs": [
+        {
+         "text": "UMEDA CYPHER",
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "UCOwLjzuOl9uZyMCONkd7Ypg",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+            }
+           }
+          }
+         }
+        },
+        {
+         "text": " • "
+        },
+        {
+         "text": "Mouth spinner",
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "MPREb_s6TWFWz9dHG",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+            }
+           }
+          }
+         }
+        },
+        {
+         "text": " • "
+        },
+        {
+         "text": "2026"
+        }
+       ]
+      },
+      "thumbnail": {
+       "thumbnails": [
+        {
+         "url": "https://yt3.googleusercontent.com/1C097D4hA7FErtIwpilWrMI0mwXgXIjQw1e8KDc98SYNB7aUgXDcQMQymHDNIgulOF2Cbz32nzII6Wsb=w544-h544-l90-rj",
+         "width": 544,
+         "height": 544
+        }
+       ]
+      },
+      "lengthText": {
+       "runs": [
+        {
+         "text": "4:03"
+        }
+       ]
+      },
+      "selected": false,
+      "navigationEndpoint": {
+       "watchEndpoint": {
+        "videoId": "2gwOEjSK3Uc",
+        "playlistId": "RDAMVMm2RxinPd0gQ",
+        "index": 5,
+        "watchEndpointMusicSupportedConfigs": {
+         "watchEndpointMusicConfig": {
+          "hasPersistentPlaylistPanel": true,
+          "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+         }
+        }
+       }
+      },
+      "videoId": "2gwOEjSK3Uc",
+      "shortBylineText": {
+       "runs": [
+        {
+         "text": "UMEDA CYPHER"
+        }
+       ]
+      },
+      "badges": [
+       {
+        "musicInlineBadgeRenderer": {
+         "icon": {
+          "iconType": "MUSIC_EXPLICIT_BADGE"
+         },
+         "accessibilityData": {
+          "accessibilityData": {
+           "label": "Explicit"
+          }
+         }
+        }
+       }
+      ],
+      "canReorder": true,
+      "queueNavigationEndpoint": {
+       "queueAddEndpoint": {
+        "queueTarget": {
+         "videoId": "2gwOEjSK3Uc"
+        },
+        "queueInsertPosition": "INSERT_AT_END"
+       }
+      }
+     }
+    },
+    {
+     "playlistPanelVideoRenderer": {
+      "title": {
+       "runs": [
+        {
+         "text": "ファタール - Fatal"
+        }
+       ]
+      },
+      "longBylineText": {
+       "runs": [
+        {
+         "text": "GEMN",
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "UC_JKYrXIr6lgJNLnB_Q2fBA",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+            }
+           }
+          }
+         }
+        },
+        {
+         "text": ", "
+        },
+        {
+         "text": "Kento Nakajima",
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "UCD4QqFd_0kqBzEZXTKwCH2g",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+            }
+           }
+          }
+         }
+        },
+        {
+         "text": " & "
+        },
+        {
+         "text": "Tatsuya Kitani",
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "UChMOQ1DOaMPHX_KtFhRQszw",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+            }
+           }
+          }
+         }
+        },
+        {
+         "text": " • "
+        },
+        {
+         "text": "DEKAI",
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "MPREb_JEgSESn0rT1",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+            }
+           }
+          }
+         }
+        },
+        {
+         "text": " • "
+        },
+        {
+         "text": "2026"
+        }
+       ]
+      },
+      "thumbnail": {
+       "thumbnails": [
+        {
+         "url": "https://yt3.googleusercontent.com/PHBlv-vD8Fx-K1xEXgnPaObSZgHGpOn0bN-08_DkjXQvhOaJv-N1Bt-cANe_GfySdF-1RlgMrozt0my-=w544-h544-l90-rj",
+         "width": 544,
+         "height": 544
+        }
+       ]
+      },
+      "lengthText": {
+       "runs": [
+        {
+         "text": "3:40"
+        }
+       ]
+      },
+      "selected": false,
+      "navigationEndpoint": {
+       "watchEndpoint": {
+        "videoId": "kE-NIGt-S3M",
+        "playlistId": "RDAMVMm2RxinPd0gQ",
+        "index": 6,
+        "watchEndpointMusicSupportedConfigs": {
+         "watchEndpointMusicConfig": {
+          "hasPersistentPlaylistPanel": true,
+          "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+         }
+        }
+       }
+      },
+      "videoId": "kE-NIGt-S3M",
+      "shortBylineText": {
+       "runs": [
+        {
+         "text": "GEMN"
+        },
+        {
+         "text": ", "
+        },
+        {
+         "text": "Kento Nakajima"
+        },
+        {
+         "text": " & "
+        },
+        {
+         "text": "Tatsuya Kitani"
+        }
+       ]
+      },
+      "canReorder": true,
+      "queueNavigationEndpoint": {
+       "queueAddEndpoint": {
+        "queueTarget": {
+         "videoId": "kE-NIGt-S3M"
+        },
+        "queueInsertPosition": "INSERT_AT_END"
+       }
+      }
+     }
+    },
+    {
+     "playlistPanelVideoRenderer": {
+      "title": {
+       "runs": [
+        {
+         "text": "自遊空間 - Jiyukukan"
+        }
+       ]
+      },
+      "longBylineText": {
+       "runs": [
+        {
+         "text": "GADORO",
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "UC6m8EdjkyWVVqfUacC8WPbw",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+            }
+           }
+          }
+         }
+        },
+        {
+         "text": " • "
+        },
+        {
+         "text": "TAKANABE",
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "MPREb_Q5lbWYATJGT",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+            }
+           }
+          }
+         }
+        },
+        {
+         "text": " • "
+        },
+        {
+         "text": "2024"
+        }
+       ]
+      },
+      "thumbnail": {
+       "thumbnails": [
+        {
+         "url": "https://yt3.googleusercontent.com/BnKEIcsWAa9pJ9zqoxmTRg-GI6JJT3new5IeCjbONG5nz5inEE_GVMJ8jd2OkKi_tAD3v-uGgMy8y25khg=w544-h544-l90-rj",
+         "width": 544,
+         "height": 544
+        }
+       ]
+      },
+      "lengthText": {
+       "runs": [
+        {
+         "text": "2:41"
+        }
+       ]
+      },
+      "selected": false,
+      "navigationEndpoint": {
+       "watchEndpoint": {
+        "videoId": "pdC4QVKY2XI",
+        "playlistId": "RDAMVMm2RxinPd0gQ",
+        "index": 7,
+        "watchEndpointMusicSupportedConfigs": {
+         "watchEndpointMusicConfig": {
+          "hasPersistentPlaylistPanel": true,
+          "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+         }
+        }
+       }
+      },
+      "videoId": "pdC4QVKY2XI",
+      "shortBylineText": {
+       "runs": [
+        {
+         "text": "GADORO"
+        }
+       ]
+      },
+      "canReorder": true,
+      "queueNavigationEndpoint": {
+       "queueAddEndpoint": {
+        "queueTarget": {
+         "videoId": "pdC4QVKY2XI"
+        },
+        "queueInsertPosition": "INSERT_AT_END"
+       }
+      }
+     }
+    }
+   ]
+  }
+ }
+}

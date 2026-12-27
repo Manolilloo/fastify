@@ -84,6 +84,12 @@ pub enum Event {
     Import {
         playlist: i64,
     },
+    /// Sugerencias o búsquedas nuevas: se pide con `home`.
+    Home,
+    /// Colores de portadas recién calculados, por dirección o `song:<id>`.
+    Colors {
+        colors: std::collections::HashMap<String, String>,
+    },
     /// Ya está, o ha cambiado, la letra de esta canción.
     Lyrics {
         song: i64,

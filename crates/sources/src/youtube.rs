@@ -174,6 +174,28 @@ impl Catalog for YouTube {
         Ok(PlaylistPage { id: id.into(), title, tracks, unavailable })
     }
 
+    fn related(&self, id: &str) -> Result<Vec<Track>, SourceError> {
+        // La radio de la canción: la misma que sale al darle a «Iniciar mix».
+        let d = self.call("next", json!({"videoId": id, "playlistId": format!("RDAMVM{id}")}))?;
+        let mut rows = Vec::new();
+        walk(&d, "playlistPanelVideoRenderer", &mut rows);
+        if rows.is_empty() {
+            return Err(SourceError::new(ErrorKind::Unavailable, "esa canción no tiene relacionadas"));
+        }
+        Ok(rows.into_iter().filter_map(panel_row).filter(|t| t.source.id != id).collect())
+    }
+
+    fn popular(&self) -> Result<Vec<Track>, SourceError> {
+        let d = self.call("browse", json!({"browseId": "FEmusic_charts"}))?;
+        let mut cards = Vec::new();
+        walk(&d, "musicTwoRowItemRenderer", &mut cards);
+        let list = cards
+            .into_iter()
+            .find_map(|c| c["navigationEndpoint"]["browseEndpoint"]["browseId"].as_str().filter(|b| b.starts_with("VL")))
+            .ok_or_else(|| changed("las listas de éxitos no traen ninguna"))?;
+        Ok(self.playlist(list)?.tracks)
+    }
+
     fn names(&self, id: &str, lang: &str) -> Result<Option<Names>, SourceError> {
         let d = self.call_in(lang, "next", json!({"videoId": id}))?;
         let mut rows = Vec::new();
@@ -369,6 +391,38 @@ fn track(i: &Value, ctx: Option<&Context>) -> Option<Track> {
 }
 
 /// Lista interna de un álbum: la que suena al darle a reproducir.
+/// Fila de una cola de YouTube Music: «Artista, Otro • Disco • 2025».
+fn panel_row(r: &Value) -> Option<Track> {
+    let line = &r["longBylineText"];
+    let mut artists = artist_runs(line);
+    if artists.is_empty() {
+        let name = joined(line).split(" • ").next()?.trim().to_string();
+        artists.extend((!name.is_empty()).then_some(ArtistRef { name, id: None }));
+    }
+    let album = runs(line).find_map(|x| match browse(x) {
+        Some((id, page)) if page.ends_with("_ALBUM") => {
+            Some(AlbumRef { name: x["text"].as_str()?.trim().into(), id: Some(id.into()) })
+        }
+        _ => None,
+    });
+    let kind = &r["navigationEndpoint"]["watchEndpoint"]["watchEndpointMusicSupportedConfigs"]["watchEndpointMusicConfig"];
+    let kind = kind["musicVideoType"].as_str().unwrap_or_default();
+    let title = joined(&r["title"]);
+    if title.is_empty() || artists.is_empty() {
+        return None;
+    }
+    Some(Track {
+        title,
+        artists,
+        album,
+        duration_ms: parse_clock(&joined(&r["lengthText"])),
+        isrc: None,
+        cover: cover(&r["thumbnail"]),
+        source: SourceRef::youtube(r["videoId"].as_str()?),
+        video: !kind.ends_with("_ATV"),
+    })
+}
+
 fn album_list(d: &Value) -> Option<&str> {
     let mut v = Vec::new();
     walk(d, "watchEndpoint", &mut v);

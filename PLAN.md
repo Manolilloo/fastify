@@ -46,7 +46,7 @@ Medido el 27-12-2026; las cifras están en [docs/ESTADO.md](docs/ESTADO.md).
 |---|---|---|
 | **0. Prueba** | Programa de consola: busca una canción, la hace sonar e importa una lista | Hay cifras de aciertos con una lista real de unas 100 canciones y de cuánto tarda en sonar cada una |
 | **1. Suena** | Buscar canciones, álbumes y artistas. Cola, aleatorio, repetir, siguiente preparada, volumen, teclas multimedia | 2 horas seguidas sin cortes, cambiando de auriculares a mitad |
-| **2. Tu música** | Biblioteca, me gusta, listas, historial, archivos locales. Importar listas de YouTube y Spotify, con lista «Revisar» para lo dudoso. Descargar canciones, álbumes y listas para escuchar sin conexión | Tus listas están dentro y la usas a diario |
+| **2. Tu música** | Biblioteca, me gusta, listas, historial, archivos locales. Importar listas de YouTube y Spotify, con lista «Revisar» para lo dudoso. Descargar canciones, álbumes y listas para escuchar sin conexión. Pantalla de Inicio: búsquedas y escuchas recientes, y sugerencias a partir de lo que suena, sin cuenta | Tus listas están dentro y la usas a diario |
 | **3. Letras** | Por línea y por palabra, lectura de japonés y coreano, ajuste de desfase, corrección a mano | 20 canciones tuyas revisadas |
 | **4. Resistencia** | Fallos de red, vídeos no disponibles, yt-dlp caducado, caché, consumo, bandeja | Se recupera sola de cada fallo provocado y cumple los objetivos de memoria y CPU |
 
@@ -71,7 +71,7 @@ Medido el 27-12-2026; las cifras están en [docs/ESTADO.md](docs/ESTADO.md).
 
 ## Fuera de la primera versión
 
-Traducción automática, visualizador, ecualizador, recomendaciones, sincronizar con el móvil, plugins externos y editor de tiempos.
+Traducción automática, visualizador, ecualizador, sincronizar con el móvil, plugins externos y editor de tiempos.
 
 ## Por decidir
 

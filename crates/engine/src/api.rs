@@ -3,7 +3,7 @@
 use crate::{
     app::{App, Settings},
     engine::Command,
-    queue::Repeat,
+    queue::{Origin, Repeat},
 };
 use mp_core::{ErrorKind, SourceError, Track};
 use mp_lyrics::lrclib::Candidate;
@@ -14,6 +14,23 @@ use serde_json::Value;
 #[derive(Debug, Deserialize)]
 #[serde(tag = "cmd", content = "args", rename_all = "snake_case", rename_all_fields = "snake_case", deny_unknown_fields)]
 pub enum Request {
+    // Inicio
+    Home,
+    /// Se ha buscado algo y, si `track` no es nulo, se ha elegido esa canción.
+    Searched {
+        query: String,
+        track: Option<Track>,
+    },
+    /// `null`: todas.
+    ForgetSearch {
+        id: Option<i64>,
+    },
+    Heard {
+        limit: u32,
+    },
+    Colors {
+        covers: Vec<String>,
+    },
     // Buscar
     Search {
         query: String,
@@ -37,10 +54,12 @@ pub enum Request {
     Play {
         songs: Vec<i64>,
         start: Option<usize>,
+        from: Option<Origin>,
     },
     PlayTracks {
         tracks: Vec<Track>,
         start: Option<usize>,
+        from: Option<Origin>,
     },
     Enqueue {
         songs: Vec<i64>,
@@ -255,6 +274,12 @@ impl App {
             Ok(Value::Null)
         };
         match r {
+            Q::Home => json(self.home()?),
+            Q::Searched { query, track } => json(self.searched(&query, track.as_ref())?),
+            Q::ForgetSearch { id } => json(self.forget_search(id)?),
+            Q::Heard { limit } => json(self.heard(limit)?),
+            Q::Colors { covers } => json(self.colors(&covers)),
+
             Q::Search { query, kind } => json(self.search(&query, kind)?),
             Q::Album { id } => json(self.album(&id)?),
             Q::Artist { id } => json(self.artist(&id)?),
@@ -263,8 +288,8 @@ impl App {
 
             Q::Player => json(self.player()),
             Q::Queue => json(self.queue()),
-            Q::Play { songs, start } => send(Command::Play { songs, start }),
-            Q::PlayTracks { tracks, start } => send(Command::Play { songs: self.remember(&tracks)?, start }),
+            Q::Play { songs, start, from } => send(Command::Play { songs, start, from }),
+            Q::PlayTracks { tracks, start, from } => send(Command::Play { songs: self.remember(&tracks)?, start, from }),
             Q::Enqueue { songs, next } => {
                 self.enqueue(songs, next);
                 json(())

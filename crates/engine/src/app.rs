@@ -5,7 +5,9 @@ use crate::{
     downloads::{self, Asked, Downloads, DownloadsView, Free},
     engine::{Command, Deps, Engine, Timing},
     event::{Event, PlayerState, Status},
+    home::{Home, HomeView},
     importer::Importer,
+    painter::Painter,
     queue::Repeat,
     words::{LyricsView, Words},
 };
@@ -14,7 +16,10 @@ use mp_audio::{
     player::{Clock, Device, Listener, NoPlayer, Player},
 };
 use mp_core::{ErrorKind, SourceError, Track};
-use mp_library::{DbError, ImportProgress, Library, Opened, Playlist, PlaylistEntry, ReviewItem, Song, files, files::ScanResult};
+
+use mp_library::{
+    DbError, ImportProgress, Library, Opened, Playlist, PlaylistEntry, ReviewItem, Song, files, files::ScanResult, home::Heard,
+};
 use mp_lyrics::lrclib::{Candidate, LrcLib};
 use mp_sources::{
     AlbumPage, ArtistPage, Catalog, Playable, PlaylistPage, Resolver, SearchKind, SearchResults,
@@ -26,9 +31,10 @@ use mp_sources::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::HashMap,
     path::{Path, PathBuf},
     sync::{
-        Arc, Mutex,
+        Arc, Mutex, OnceLock,
         mpsc::{Sender, channel},
     },
     time::Duration,
@@ -138,7 +144,9 @@ pub struct App {
     catalog: Arc<dyn Catalog>,
     words: Arc<Words>,
     importer: Importer,
-    downloads: Downloads,
+    downloads: Arc<Downloads>,
+    home: Home,
+    painter: Arc<Painter>,
     gate: Arc<Gate>,
     emit: Arc<dyn Fn(Event) + Send + Sync>,
     tool_version: Box<dyn Fn() -> Result<String> + Send + Sync>,
@@ -231,6 +239,8 @@ impl App {
         // La letra de lo que suena se busca aparte, sin frenar al motor.
         let prefetch = prefetch_lyrics(lib.clone(), words.clone(), emit.clone());
         let last = Mutex::new((prefetch, None));
+        let painter: Arc<OnceLock<Arc<Painter>>> = Arc::default();
+        let paint = painter.clone();
         let out = emit.clone();
         let heard: Arc<dyn Fn(Event) + Send + Sync> = Arc::new(move |e| {
             if let Event::Player { state } = &e
@@ -240,6 +250,9 @@ impl App {
                 let mut l = last.lock().unwrap_or_else(|e| e.into_inner());
                 if l.1.replace(id) != Some(id) {
                     let _ = l.0.send(id);
+                    if let (Some(p), Some(s)) = (paint.get(), &state.song) {
+                        p.song(s);
+                    }
                 }
             }
             out(e);
@@ -247,6 +260,7 @@ impl App {
         let g = p.gate.clone();
         let blocked: Arc<dyn Fn() -> Option<Duration> + Send + Sync> = Arc::new(move || g.blocked_for());
         let retry = p.timing.retry;
+        let http = p.http.clone();
         let downloads = Downloads::new(
             p.downloads_dir,
             downloads::Deps {
@@ -275,6 +289,14 @@ impl App {
             timing: p.timing,
         };
         let engine = Engine::new(deps, |events| player(events, &cache));
+        let downloads = Arc::new(downloads);
+        let (l, d, tell) = (lib.clone(), downloads.clone(), engine.remote());
+        let disk = move |id| cover_on_disk(&l, &d, id).map(|c| c.0);
+        let done = move |id| tell(Command::Refresh(id));
+        let painter = painter
+            .get_or_init(|| Arc::new(Painter::new(lib.clone(), http, Box::new(disk), emit.clone(), Box::new(done))))
+            .clone();
+        let home = Home::new(lib.clone(), p.slow_catalog.clone(), emit.clone());
         let importer = Importer::new(lib.clone(), p.slow_catalog, blocked, emit.clone(), retry);
         let app = Self {
             lib,
@@ -284,6 +306,8 @@ impl App {
             words,
             importer,
             downloads,
+            home,
+            painter,
             gate: p.gate,
             emit,
             tool_version: p.tool_version,
@@ -309,6 +333,52 @@ impl App {
         (self.emit)(Event::Library);
     }
 
+    // ---- inicio ----
+
+    /// Todo lo de la pantalla de Inicio, al instante.
+    pub fn home(&self) -> Result<HomeView> {
+        let v = self.home.view()?;
+        self.paint_heard(&v.heard);
+        v.most_heard.iter().chain(v.searches.iter().filter_map(|s| s.song.as_ref())).for_each(|s| self.painter.song(s));
+        self.painter.covers(v.suggestions.iter().filter(|s| s.color.is_none()).filter_map(|s| s.track.cover.as_deref()));
+        Ok(v)
+    }
+    fn paint_heard(&self, heard: &[Heard]) {
+        for h in heard {
+            let (color, cover) = match h {
+                Heard::Song { song, .. } => {
+                    self.painter.song(song);
+                    continue;
+                }
+                Heard::Album { album, .. } => (&album.color, &album.cover),
+                Heard::Playlist { playlist, .. } => (&playlist.color, &playlist.cover),
+            };
+            if color.is_none() {
+                self.painter.covers(cover.as_deref());
+            }
+        }
+    }
+    pub fn heard(&self, limit: u32) -> Result<Vec<Heard>> {
+        let h = self.lib.heard(limit).map_err(db)?;
+        self.paint_heard(&h);
+        Ok(h)
+    }
+    pub fn searched(&self, query: &str, track: Option<&Track>) -> Result<()> {
+        let song = track.map(|t| self.lib.upsert(t)).transpose().map_err(db)?;
+        self.lib.searched(query, song).map_err(db)?;
+        (self.emit)(Event::Home);
+        Ok(())
+    }
+    pub fn forget_search(&self, id: Option<i64>) -> Result<()> {
+        self.lib.forget_search(id).map_err(db)?;
+        (self.emit)(Event::Home);
+        Ok(())
+    }
+    /// Colores ya calculados; los que faltan llegan con el evento `colors`.
+    pub fn colors(&self, covers: &[String]) -> HashMap<String, String> {
+        self.painter.covers(covers.iter().take(200).map(String::as_str))
+    }
+
     // ---- buscar ----
 
     pub fn search(&self, query: &str, kind: SearchKind) -> Result<SearchResults> {
@@ -316,7 +386,10 @@ impl App {
         if q.is_empty() { Ok(SearchResults::default()) } else { self.catalog.search(q, kind) }
     }
     pub fn album(&self, id: &str) -> Result<AlbumPage> {
-        self.catalog.album(id)
+        let page = self.catalog.album(id)?;
+        let a = &page.album;
+        let _ = self.lib.keep_album(&a.id, &a.title, &a.artist, a.cover.as_deref());
+        Ok(page)
     }
     pub fn artist(&self, id: &str) -> Result<ArtistPage> {
         self.catalog.artist(id)
@@ -342,7 +415,7 @@ impl App {
         self.engine.send(c);
     }
     pub fn play(&self, songs: Vec<i64>, start: Option<usize>) {
-        self.send(Command::Play { songs, start });
+        self.send(Command::Play { songs, start, from: None });
     }
     pub fn enqueue(&self, songs: Vec<i64>, next: bool) {
         self.send(if next { Command::PlayNext(songs) } else { Command::Append(songs) });
@@ -394,16 +467,13 @@ impl App {
     }
     pub fn clear_history(&self) -> Result<()> {
         self.lib.clear_history().map_err(db)?;
+        self.home.forget()?;
         self.changed();
         Ok(())
     }
     /// Portada que está en el disco: la de una descarga o la incrustada en un archivo propio.
     pub fn file_cover(&self, song: i64) -> Option<(Vec<u8>, String)> {
-        if let Some(c) = self.downloads.cover(song) {
-            return Some(c);
-        }
-        let s = self.lib.song(song).ok()??;
-        s.sources.iter().filter(|s| s.source == "local").find_map(|s| files::cover(Path::new(&s.id)))
+        cover_on_disk(&self.lib, &self.downloads, song)
     }
 
     // ---- listas ----
@@ -633,6 +703,14 @@ impl App {
 }
 
 /// Hilo que busca la letra de lo que va sonando. Si se salta deprisa, solo la última.
+fn cover_on_disk(lib: &Library, downloads: &Downloads, song: i64) -> Option<(Vec<u8>, String)> {
+    if let Some(c) = downloads.cover(song) {
+        return Some(c);
+    }
+    let s = lib.song(song).ok()??;
+    s.sources.iter().filter(|s| s.source == "local").find_map(|s| files::cover(Path::new(&s.id)))
+}
+
 fn prefetch_lyrics(lib: Arc<Library>, words: Arc<Words>, emit: Arc<dyn Fn(Event) + Send + Sync>) -> Sender<i64> {
     let (tx, rx) = channel::<i64>();
     let _ = std::thread::Builder::new().name("letras".into()).spawn(move || {

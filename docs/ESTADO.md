@@ -36,6 +36,16 @@ Lista de prueba: [100 canciones](../pruebas/lista-100.csv) sacadas de listas pú
 | CPU en pausa | 0,00 % de un núcleo en la bandeja, 0,2–0,8 % con ventana | menos de 1 % |
 | CPU sonando | 0,3–1,4 % en la bandeja, 1,6 % con ventana | |
 
+## Pantalla de Inicio
+
+La lógica está hecha y probada en la app real; el diseño la usa con una sola llamada, [`home`](API.md#inicio).
+
+- Responde en 2 ms con pocos datos. Con 8.000 canciones y 30.000 escuchas, sus consultas suman unos 25 ms.
+- Recién instalada, sugiere lo más escuchado en España. Con tres canciones con «me gusta» (coreana, española y japonesa) salieron 30 sugerencias, 10 por cada una, todas con su motivo y su color.
+- Las sugerencias son la radio que YouTube Music da de cada canción: 4 peticiones cada 8 horas como mucho. Tardan unos 20 segundos, por detrás, y mientras se ven las anteriores. La primera vez no hay anteriores: unos 8 segundos.
+- Las canciones propias del disco no dan sugerencias, porque no tienen vídeo de YouTube del que partir.
+- Lo escuchado antes de esta versión no sabe de qué lista o álbum venía: solo sale como canción suelta.
+
 ## Descargas sin conexión
 
 Probadas en la app real con un sencillo de tres canciones, descargado entero desde la ventana:

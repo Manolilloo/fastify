@@ -14,7 +14,7 @@ use mp_engine::{
 use mp_library::{Library, Opened};
 use mp_lyrics::lrclib::LrcLib;
 use mp_sources::{
-    AlbumPage, ArtistPage, Catalog, Names, Playable, PlaylistPage, Resolver, SearchKind, SearchResults,
+    AlbumHit, AlbumPage, ArtistPage, Catalog, Names, Playable, PlaylistPage, Resolver, SearchKind, SearchResults,
     http::{Http, Request, Response},
 };
 use mp_sources::{gate::Gate, http::FakeHttp};
@@ -51,6 +51,13 @@ pub struct Net {
     /// Nombre del artista en su idioma.
     pub native: Mutex<Option<String>>,
     pub native_calls: Mutex<u32>,
+    /// Relacionadas de cada canción, y las que se han pedido.
+    pub related: Mutex<HashMap<String, Vec<Track>>>,
+    pub related_calls: Mutex<Vec<String>>,
+    pub popular: Mutex<Vec<Track>>,
+    /// Portada que sirve la red, y las que se han pedido.
+    pub image: Mutex<Option<Vec<u8>>>,
+    pub images: Mutex<Vec<String>>,
 }
 
 /// Lo que trae el audio de mentira en cada posición.
@@ -102,7 +109,8 @@ impl Http for Net {
     fn open(&self, r: &Request) -> Result<Response, SourceError> {
         self.check()?;
         let Some((_, range)) = r.headers.iter().find(|h| h.0 == "Range") else {
-            let body = b"\x89PNG portada".to_vec();
+            self.images.lock().unwrap().push(r.url.clone());
+            let body = self.image.lock().unwrap().clone().unwrap_or_else(|| b"\x89PNG portada".to_vec());
             return Ok(Response { status: 200, headers: vec![], body: Box::new(Cursor::new(body)) });
         };
         let (a, b) = range.trim_start_matches("bytes=").split_once('-').unwrap();
@@ -136,8 +144,20 @@ impl Catalog for Net {
         self.check()?;
         Ok(self.native.lock().unwrap().clone().map(|a| Names { title: "Canción a".into(), artists: vec![a] }))
     }
-    fn album(&self, _: &str) -> Result<AlbumPage, SourceError> {
-        unimplemented!()
+    fn album(&self, id: &str) -> Result<AlbumPage, SourceError> {
+        self.check()?;
+        let album = AlbumHit { id: id.into(), title: "Disco".into(), artist: "Varios".into(), ..Default::default() };
+        Ok(AlbumPage { album, tracks: self.catalog.lock().unwrap().clone() })
+    }
+    fn related(&self, id: &str) -> Result<Vec<Track>, SourceError> {
+        self.related_calls.lock().unwrap().push(id.into());
+        std::thread::sleep(*self.slow.lock().unwrap());
+        self.check()?;
+        Ok(self.related.lock().unwrap().get(id).cloned().unwrap_or_default())
+    }
+    fn popular(&self) -> Result<Vec<Track>, SourceError> {
+        self.check()?;
+        Ok(self.popular.lock().unwrap().clone())
     }
     fn artist(&self, _: &str) -> Result<ArtistPage, SourceError> {
         Err(SourceError::new(ErrorKind::Unavailable, "no hay"))
@@ -388,7 +408,7 @@ impl Rig {
     }
     pub fn play(&self, ids: &[&str]) -> Vec<i64> {
         let songs = self.songs(ids);
-        self.engine.send(Command::Play { songs: songs.clone(), start: Some(0) });
+        self.engine.send(Command::Play { songs: songs.clone(), start: Some(0), from: None });
         songs
     }
     pub fn wait(&self, what: &str, f: impl Fn(&PlayerState) -> bool) -> PlayerState {

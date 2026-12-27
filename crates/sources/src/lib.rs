@@ -99,6 +99,14 @@ pub trait Catalog: Send + Sync {
     fn names(&self, _id: &str, _lang: &str) -> Result<Option<Names>, SourceError> {
         Ok(None)
     }
+    /// Canciones que pegan con otra, sin contarla a ella.
+    fn related(&self, _id: &str) -> Result<Vec<Track>, SourceError> {
+        Ok(Vec::new())
+    }
+    /// Lo más escuchado ahora.
+    fn popular(&self) -> Result<Vec<Track>, SourceError> {
+        Ok(Vec::new())
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

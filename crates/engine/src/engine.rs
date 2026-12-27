@@ -2,7 +2,7 @@
 
 use crate::{
     event::{Event, PlayerState, Problem, Status},
-    queue::{Item, Queue, Repeat},
+    queue::{Item, Origin, Queue, Repeat},
 };
 use mp_audio::{
     AudioCache, CacheEvent,
@@ -33,6 +33,7 @@ pub enum Command {
     Play {
         songs: Vec<i64>,
         start: Option<usize>,
+        from: Option<Origin>,
     },
     Append(Vec<i64>),
     PlayNext(Vec<i64>),
@@ -153,6 +154,14 @@ impl Engine {
         let _ = self.tx.send(Msg::Command(c));
     }
 
+    /// Para darle órdenes desde otro hilo sin retenerlo.
+    pub fn remote(&self) -> impl Fn(Command) + Send + use<> {
+        let tx = self.tx.clone();
+        move |c| {
+            let _ = tx.send(Msg::Command(c));
+        }
+    }
+
     pub fn state(&self) -> PlayerState {
         self.ask().map(|x| x.0).unwrap_or_default()
     }
@@ -202,6 +211,8 @@ struct Playing {
     clock: Clock,
     listened_ms: f64,
     buffering: bool,
+    /// Lista o álbum del que venía, como se guarda en el historial.
+    from: Option<String>,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -378,8 +389,9 @@ impl Actor {
     fn command(&mut self, c: Command) {
         self.save_soon();
         match c {
-            Command::Play { songs, start } => {
+            Command::Play { songs, start, from } => {
                 self.q.replace(&songs, start);
+                self.q.set_from(from);
                 self.failures = 0;
                 self.want = true;
                 self.go(0);
@@ -572,6 +584,7 @@ impl Actor {
             clock: Clock { position_ms: start_ms.into(), at_ms: Clock::now_ms(), rate: 0.0 },
             listened_ms: 0.0,
             buffering: false,
+            from: self.q.from_of(it.uid).map(Origin::key),
         });
         // Puede que esa descarga ya estuviera en marcha, y parada.
         self.player.load(&m, start_ms, !self.want);
@@ -589,7 +602,7 @@ impl Actor {
         }
         let half = p.duration_ms.is_some_and(|d| d > 0 && heard >= f64::from(d) * 0.5);
         if heard >= 30_000.0 || half {
-            let _ = self.d.library.played(p.song.id, heard as u64);
+            let _ = self.d.library.played(p.song.id, heard as u64, p.from.as_deref());
             (self.d.emit)(Event::Library);
         }
         p.listened_ms = 0.0;
@@ -732,6 +745,7 @@ impl Actor {
             clock: Clock { at_ms: Clock::now_ms(), ..Default::default() },
             listened_ms: 0.0,
             buffering: false,
+            from: self.q.from_of(item.uid).map(Origin::key),
         });
     }
 

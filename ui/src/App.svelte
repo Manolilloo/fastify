@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, app, artists, position, start, time } from "./lib.svelte";
   import Downloads from "./Downloads.svelte";
+  import Home from "./Home.svelte";
   import Import from "./Import.svelte";
   import Library from "./Library.svelte";
   import Lyrics from "./Lyrics.svelte";
@@ -9,7 +10,7 @@
   import Search from "./Search.svelte";
   import Settings from "./Settings.svelte";
 
-  const tabs = { Buscar: Search, Biblioteca: Library, Listas: Playlists, Importar: Import, Descargas: Downloads, Cola: Queue, Letra: Lyrics, Ajustes: Settings };
+  const tabs = { Inicio: Home, Buscar: Search, Biblioteca: Library, Listas: Playlists, Importar: Import, Descargas: Downloads, Cola: Queue, Letra: Lyrics, Ajustes: Settings };
   let tab = $state<keyof typeof tabs>("Buscar");
   const Tab = $derived(tabs[tab]);
   const p = $derived(app.player);

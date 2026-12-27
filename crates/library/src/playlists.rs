@@ -11,6 +11,7 @@ pub struct Playlist {
     pub count: u32,
     pub duration_ms: u64,
     pub cover: Option<String>,
+    pub color: Option<String>,
     pub origin: Option<String>,
     /// Canciones de la importación que esperan una decisión.
     pub to_review: u32,
@@ -49,10 +50,16 @@ impl Library {
                 count: r.get(3)?,
                 duration_ms: r.get::<_, i64>(4)? as u64,
                 cover: r.get(5)?,
+                color: None,
                 to_review: r.get(6)?,
             })
         })?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
+        let mut lists: Vec<Playlist> = rows.collect::<rusqlite::Result<_>>()?;
+        let mut color = db.prepare_cached("SELECT color FROM cover_color WHERE cover=?1")?;
+        for p in lists.iter_mut() {
+            p.color = color.query_row([&p.cover], |r| r.get(0)).optional()?;
+        }
+        Ok(lists)
     }
 
     pub fn create_playlist(&self, name: &str, origin: Option<&str>) -> Result<i64> {

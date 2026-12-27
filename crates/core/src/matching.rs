@@ -72,6 +72,7 @@ const MARKS: &[(&str, Tag)] = &[
     ("ao vivo", Tag::Live),
     ("remix", Tag::Remix),
     ("rmx", Tag::Remix),
+    ("rmx", Tag::Remix),
     ("bootleg", Tag::Remix),
     ("mashup", Tag::Remix),
     ("rework", Tag::Remix),
@@ -303,6 +304,7 @@ pub fn parse_title(raw: &str) -> TitleParts {
 fn strip_trailing_version(f: String, tags: &mut BTreeSet<Tag>) -> String {
     for tail in [
         "remix",
+        "rmx",
         "live",
         "acoustic",
         "instrumental",

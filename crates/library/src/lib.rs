@@ -2,6 +2,7 @@
 
 mod downloads;
 pub mod files;
+pub mod home;
 mod imports;
 mod lyrics;
 mod playlists;
@@ -21,7 +22,8 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-const MIGRATIONS: &[&str] = &[include_str!("schema.sql"), include_str!("downloads.sql"), include_str!("names.sql")];
+const MIGRATIONS: &[&str] =
+    &[include_str!("schema.sql"), include_str!("downloads.sql"), include_str!("names.sql"), include_str!("home.sql")];
 const BACKUPS: usize = 3;
 const DAY: i64 = 86_400;
 
@@ -65,6 +67,9 @@ pub struct Song {
     /// Descargada: suena sin conexión.
     #[serde(default)]
     pub offline: bool,
+    /// Color de su portada, legible sobre oscuro. `None`: aún no se ha calculado.
+    #[serde(default)]
+    pub color: Option<String>,
 }
 
 impl Song {
@@ -102,7 +107,8 @@ const SONG: &str = "SELECT r.id, \
     coalesce((SELECT value FROM correction c WHERE c.recording_id=r.id AND field='album'), r.album), \
     r.album_id, r.duration_ms, r.isrc, r.cover, r.video, r.liked_at IS NOT NULL, r.saved_at IS NOT NULL, \
     (SELECT json_group_array(json_array(source, ext_id, available)) FROM source_ref s WHERE s.recording_id=r.id), \
-    EXISTS (SELECT 1 FROM download x WHERE x.recording_id=r.id AND x.state='done')";
+    EXISTS (SELECT 1 FROM download x WHERE x.recording_id=r.id AND x.state='done'), \
+    (SELECT color FROM cover_color c WHERE c.cover=coalesce(r.cover, 'song:' || r.id))";
 
 pub(crate) fn song_at(r: &Row, o: usize) -> rusqlite::Result<Song> {
     let artists: String = r.get(o + 2)?;
@@ -133,6 +139,7 @@ pub(crate) fn song_at(r: &Row, o: usize) -> rusqlite::Result<Song> {
         saved: r.get(o + 10)?,
         unavailable: unavailable && !offline,
         offline,
+        color: r.get(o + 13)?,
         sources: sources.into_iter().map(|(source, id, _)| SourceRef { source, id }).collect(),
     })
 }
@@ -324,9 +331,12 @@ impl Library {
 
     // ---- historial ----
 
-    pub fn played(&self, id: i64, ms: u64) -> Result<()> {
-        self.db()
-            .execute("INSERT INTO history(recording_id, at, played_ms) VALUES (?1, ?2, ?3)", params![id, now(), ms as i64])?;
+    /// `source`: de qué lista o álbum venía (`playlist:3`, `album:MPREb…`).
+    pub fn played(&self, id: i64, ms: u64, source: Option<&str>) -> Result<()> {
+        self.db().execute(
+            "INSERT INTO history(recording_id, at, played_ms, source) VALUES (?1, ?2, ?3, ?4)",
+            params![id, now(), ms as i64, source],
+        )?;
         Ok(())
     }
 

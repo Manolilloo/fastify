@@ -7,7 +7,7 @@ export type Track = {
   title: string; artists: Ref[]; album: Ref | null; duration_ms: number | null; isrc: string | null;
   cover: string | null; source: Source; video: boolean;
 };
-export type Song = Omit<Track, "source"> & { id: number; liked: boolean; saved: boolean; sources: Source[]; unavailable: boolean; offline: boolean };
+export type Song = Omit<Track, "source"> & { id: number; liked: boolean; saved: boolean; sources: Source[]; unavailable: boolean; offline: boolean; color: string | null };
 export type Problem = { kind: string; message: string };
 export type Clock = { position_ms: number; at_ms: number; rate: number };
 export type Player = {
@@ -30,6 +30,7 @@ export const app = $state({
   imports: 0,
   lyrics: 0,
   downloads: 0,
+  home: 0,
   /** Bytes ya bajados, por canción. */
   progress: {} as Record<number, number>,
   notes: [] as string[],
@@ -78,6 +79,7 @@ export async function start() {
     else if (e.type === "queue") app.queue++;
     else if (e.type === "devices") app.devices = e.devices!;
     else if (e.type === "library") app.library++;
+    else if (e.type === "home" || e.type === "colors") app.home++;
     else if (e.type === "import") app.imports++;
     else if (e.type === "lyrics") app.lyrics++;
     else if (e.type === "downloads") app.downloads++;

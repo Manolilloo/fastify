@@ -1,0 +1,158 @@
+//! La pantalla de Inicio: al instante, con pocas peticiones y sin quedarse vacía.
+
+mod common;
+use common::*;
+use mp_core::{ArtistRef, Track};
+use mp_engine::{Event, Status, app::App};
+use mp_library::home::Heard;
+use serde_json::{Value, json};
+use std::time::{Duration, Instant};
+
+fn by(id: &str, title: &str, artist: &str) -> Track {
+    let cover = Some(format!("https://c/{id}=w544-h544-l90-rj"));
+    Track { artists: vec![ArtistRef { name: artist.into(), id: None }], cover, ..track(id, title) }
+}
+fn many(prefix: &str, n: usize) -> Vec<Track> {
+    (0..n).map(|i| by(&format!("{prefix}{i}"), &format!("{prefix} {i}"), &format!("artista {prefix}{i}"))).collect()
+}
+fn ready(t: &T) -> mp_engine::home::HomeView {
+    t.app.home().unwrap();
+    t.until("sugerencias", |a: &App| !a.home().unwrap().refreshing);
+    t.app.home().unwrap()
+}
+fn red() -> Vec<u8> {
+    let mut v = std::io::Cursor::new(Vec::new());
+    image::RgbImage::from_pixel(8, 8, image::Rgb([120, 0, 0])).write_to(&mut v, image::ImageFormat::Png).unwrap();
+    v.into_inner()
+}
+fn asked(t: &T) -> usize {
+    t.net.related_calls.lock().unwrap().len()
+}
+/// Hace como si las sugerencias tuvieran esas horas.
+fn age(d: &std::path::Path, hours: i64) {
+    let l = mp_library::Library::open(d.join("b.db")).unwrap().0;
+    let mut v: Value = l.setting("suggestions").unwrap();
+    v["at"] = json!(v["at"].as_i64().unwrap() - hours * 3600);
+    l.set_setting("suggestions", &v).unwrap();
+}
+
+#[test]
+fn new_user_gets_what_is_popular() {
+    let t = T::new("inicio-nuevo");
+    *t.net.popular.lock().unwrap() = many("exito", 40);
+    let h = ready(&t);
+    assert_eq!((h.suggestions.len(), asked(&t)), (30, 0));
+    assert!(h.suggestions.iter().all(|s| s.because.is_none()));
+    assert!(h.searches.is_empty() && h.heard.is_empty());
+}
+
+#[test]
+fn suggestions_say_where_they_come_from_and_are_not_asked_twice() {
+    let t = T::new("inicio-sugerencias");
+    let ids = t.app.remember(&[by("a", "Una", "X"), by("b", "Otra", "Y")]).unwrap();
+    t.app.like(ids[0], true).unwrap();
+    t.app.save(ids[1], true).unwrap();
+    let mut from_a = many("na", 20);
+    from_a.push(by("z", "Otra", "Y")); // La que ya tiene, en otro vídeo.
+    t.net.related.lock().unwrap().extend([("a".to_string(), from_a), ("b".to_string(), many("nb", 20))]);
+    let h = ready(&t);
+    assert_eq!(h.suggestions.len(), 30);
+    for s in &h.suggestions {
+        let b = s.because.as_ref().unwrap();
+        assert_eq!(b.id, if s.track.title.starts_with("na") { ids[0] } else { ids[1] });
+        assert_ne!(s.track.title, "Otra");
+    }
+    assert_eq!(asked(&t), 2);
+    (0..20).for_each(|_| drop(t.app.home().unwrap()));
+    std::thread::sleep(Duration::from_millis(60));
+    assert_eq!(asked(&t), 2, "lo guardado vale");
+    // Guardar una la quita de las nuevas al momento.
+    let one = t.app.remember(&[h.suggestions[0].track.clone()]).unwrap()[0];
+    t.app.save(one, true).unwrap();
+    assert_eq!(t.app.home().unwrap().suggestions.len(), 29);
+    // Borrar el historial borra también lo que salió de él.
+    t.app.clear_history().unwrap();
+    assert!(t.app.home().unwrap().suggestions.is_empty());
+}
+
+#[test]
+fn renewed_a_few_times_a_day_and_kept_without_network() {
+    let d = dir("inicio-renovar");
+    let t = open(&d, Default::default());
+    let id = t.app.remember(&[by("a", "Una", "X")]).unwrap()[0];
+    t.app.like(id, true).unwrap();
+    t.net.related.lock().unwrap().insert("a".into(), many("n", 50));
+    let first = ready(&t);
+    age(&d, 7);
+    ready(&t);
+    assert_eq!(asked(&t), 1, "aún no toca");
+    age(&d, 2);
+    *t.net.offline.lock().unwrap() = true;
+    *t.net.slow.lock().unwrap() = Duration::from_millis(600);
+    let start = Instant::now();
+    let h = t.app.home().unwrap();
+    assert!(start.elapsed() < Duration::from_millis(300) && h.refreshing);
+    assert_eq!(h.suggestions, first.suggestions, "mientras, lo de antes");
+    let h = ready(&t);
+    assert_eq!(h.suggestions, first.suggestions, "sin red, también");
+    (0..10).for_each(|_| drop(ready(&t)));
+    assert_eq!(asked(&t), 2, "tras un fallo no insiste");
+    // Al volver a abrir la app con red, se renueva y no repite: primero las que faltaban por enseñar.
+    *t.net.offline.lock().unwrap() = false;
+    let net = t.net.clone();
+    t.app.close();
+    drop(t);
+    let t = open(&d, net);
+    let h = ready(&t);
+    assert_eq!(asked(&t), 3);
+    let old: Vec<&str> = first.suggestions.iter().map(|s| s.track.title.as_str()).collect();
+    assert!(h.suggestions.len() >= 15 && h.suggestions.iter().all(|s| !old.contains(&s.track.title.as_str())));
+}
+
+#[test]
+fn searches_albums_and_colors() {
+    let t = T::new("inicio-resto");
+    *t.net.image.lock().unwrap() = Some(red());
+    *t.net.popular.lock().unwrap() = many("exito", 3);
+    let call = |v| t.app.call(v).unwrap();
+    let a = by("a", "Una", "X");
+    call(json!({"cmd": "searched", "args": {"query": "una", "track": a}}));
+    call(json!({"cmd": "searched", "args": {"query": "nada", "track": null}}));
+    // Un álbum abierto y escuchado sale con su ficha, no con la de la canción.
+    *t.net.catalog.lock().unwrap() = vec![by("a", "Una", "X"), by("b", "Dos", "X")];
+    let page = call(json!({"cmd": "album", "args": {"id": "MPRE9"}}));
+    call(json!({"cmd": "play_tracks", "args": {"tracks": page["tracks"], "start": 0, "from": {"type": "album", "id": "MPRE9"}}}));
+    t.until("que suene", |a| a.player().status == Status::Playing);
+    // Lo que suena recibe su color sin que nadie lo pida.
+    t.until("color", |a| a.player().song.is_some_and(|s| s.color.is_some()));
+    t.player.event(mp_audio::player::PlayerEvent::Clock(mp_audio::player::Clock {
+        position_ms: 0.0,
+        at_ms: mp_audio::player::Clock::now_ms() - 120_000.0,
+        rate: 1.0,
+    }));
+    t.app.send(mp_engine::Command::Next);
+    t.until("escuchada", |a| !a.heard(5).unwrap().is_empty());
+    let heard = t.app.heard(5).unwrap();
+    assert!(matches!(&heard[0], Heard::Album { album, .. } if album.name == "Disco" && album.artist == "Varios"));
+    assert!(matches!(&heard[1], Heard::Song { song, .. } if song.title == "Una"));
+
+    ready(&t);
+    t.until("colores", |a| a.home().unwrap().suggestions.iter().all(|s| s.color.is_some()));
+    let h = call(json!({"cmd": "home"}));
+    let color = h["suggestions"][0]["color"].as_str().unwrap().to_string();
+    assert!(color.starts_with('#') && color.len() == 7 && h["searches"][1]["song"]["color"] == json!(color));
+    let n = t.net.images.lock().unwrap().len();
+    call(json!({"cmd": "colors", "args": {"covers": [a.cover, "file:///c:/x", "nada"]}}));
+    call(json!({"cmd": "home"}));
+    std::thread::sleep(Duration::from_millis(250));
+    let images = t.net.images.lock().unwrap().clone();
+    assert_eq!(images.len(), n, "cada portada se mira una vez");
+    assert!(images.iter().all(|u| u.contains("=w120-h120-")));
+    assert!(t.events.lock().unwrap().iter().any(|e| matches!(e, Event::Colors { .. })));
+
+    let id = h["searches"][0]["id"].as_i64();
+    call(json!({"cmd": "forget_search", "args": {"id": id}}));
+    assert_eq!(call(json!({"cmd": "home"}))["searches"].as_array().unwrap().len(), 1);
+    call(json!({"cmd": "forget_search", "args": {"id": null}}));
+    assert_eq!(call(json!({"cmd": "home"}))["searches"], json!([]));
+}

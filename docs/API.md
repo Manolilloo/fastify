@@ -24,6 +24,37 @@ await invoke("api", { request: { cmd: "seek", args: { ms: 30000 } } });
 | `missing` | Falta yt-dlp o libmpv |
 | `fatal` | Lo demás, incluida una orden mal escrita |
 
+## Inicio
+
+| Orden | Datos | Devuelve |
+|---|---|---|
+| `home` | | Todo lo de la pantalla (abajo), sin esperar a la red |
+| `searched` | `query`, `track`: la canción elegida, o `null` si solo se ha buscado | |
+| `forget_search` | `id`, o `null` para olvidarlas todas | |
+| `heard` | `limit`, para cada clase | Lo mismo que `home.heard`, para «ver todo» |
+| `colors` | `covers`: direcciones de portada, 200 como mucho | `{ dirección: "#rrggbb" }` con los que ya se saben |
+
+`home` devuelve:
+
+| Campo | Qué es |
+|---|---|
+| `searches` | `[{ id, query, song, at }]`, 12 como mucho, lo último primero. `song` es `null` si no se eligió nada |
+| `heard` | Lo escuchado, lo último primero y mezclado: `{ type: "song", at, song }`, `{ type: "album", at, album: { id, name, artist, cover, color } }` o `{ type: "playlist", at, playlist }`. Hasta 20 de cada clase |
+| `most_heard` | Las 12 que más ha puesto en el último mes, con dos escuchas como mínimo |
+| `suggestions` | `[{ track, because, color }]`, unas 30. `because` es `{ id, title, artist }`, la canción de la que viene, o `null` si es de lo más escuchado en general |
+| `suggested_at`, `refreshing` | Cuándo se hicieron (Unix, en segundos) y si se están renovando ahora |
+
+- **Las búsquedas las apunta la interfaz**, no `search`: así no se guarda cada letra al escribir. Se llama a `searched` al dar a buscar y otra vez, con `track`, al elegir una. Ni un texto ni una canción salen dos veces.
+- **Álbumes y listas** salen en lo escuchado si `play` o `play_tracks` llevan `from` (ver «Sonar»). Cuentan cuando se ha escuchado de verdad una de sus canciones.
+- **Las sugerencias** se renuevan solas al pedir `home`, cada 8 horas como mucho; con menos de 4 canciones de las que partir, desde la primera hora si hay alguna más. Son 4 peticiones a YouTube, al ritmo lento. Al acabar llega el evento `home`. Sin red se quedan las últimas y no se reintenta en 15 minutos.
+- No se sugiere lo que ya tiene o ha escuchado, ni directos ni remixes, ni más de dos de un artista. Una sugerencia desaparece en cuanto se escucha o se guarda.
+- Se ponen con `play_tracks`, como cualquier ficha.
+- `clear_history` borra también las sugerencias, porque salen de ahí.
+
+### Color de las portadas
+
+Las canciones, álbumes, listas y sugerencias llevan `color`: `"#rrggbb"`, con contraste de 4,5 o más sobre cualquier fondo igual o más oscuro que `#1c1c1c`, así que vale para texto. Es `null` hasta que se calcula. Lo que devuelve `home` y la canción que suena se calculan solos; para lo demás (resultados de búsqueda, un álbum) se pide con `colors`. Cada portada se mira una sola vez. Una en blanco y negro da un gris neutro.
+
 ## Buscar
 
 | Orden | Datos | Devuelve |
@@ -42,8 +73,8 @@ Una **ficha** (`Track`) viene de fuera y no tiene número. Una **canción** (`So
 |---|---|
 | `player` | Devuelve el estado (abajo) |
 | `queue` | Devuelve `{ index, items: [{ uid, song }] }` |
-| `play` | `songs`, `start`: posición por la que empezar, o `null` |
-| `play_tracks` | `tracks`, `start` |
+| `play` | `songs`, `start`: posición por la que empezar, o `null`; `from` (opcional): de dónde salen, `{ type: "playlist", id }` o `{ type: "album", id }` |
+| `play_tracks` | `tracks`, `start`, `from` |
 | `enqueue` / `enqueue_tracks` | `songs` / `tracks`, `next`: detrás de la actual o al final |
 | `toggle` `pause` `resume` `next` `previous` `stop` | `stop` vacía la cola |
 | `seek` | `ms` |
@@ -86,7 +117,7 @@ Cuenta como escuchada a los 30 segundos o a la mitad, lo que llegue antes.
 
 | Orden | Datos |
 |---|---|
-| `playlists` | Devuelve `[{ id, name, count, duration_ms, cover, origin, to_review }]` |
+| `playlists` | Devuelve `[{ id, name, count, duration_ms, cover, color, origin, to_review }]` |
 | `playlist` | `id`. Devuelve `[{ item, song }]`; `item` es el sitio, no la canción |
 | `create_playlist` | `name`. Devuelve el número |
 | `rename_playlist` / `delete_playlist` | `id`, `name` / `id` |
@@ -170,3 +201,5 @@ Todos llegan por el canal `mp`, con `type`. Perder uno no rompe nada: se puede v
 | `downloads` | | Cambia la cola de descargas: pedirla con `downloads` |
 | `download` | `song`, `bytes`, `size` | Avanza una descarga |
 | `lyrics` | `song` | Ya está la letra de esa canción |
+| `home` | | Hay sugerencias o búsquedas nuevas, o la renovación ha fallado: pedirlo con `home` |
+| `colors` | `colors`: `{ dirección: "#rrggbb" }`, o `song:<id>` si la portada va dentro del archivo | Colores recién calculados, en tandas |
