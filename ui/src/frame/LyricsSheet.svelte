@@ -12,12 +12,14 @@
   const SYNC = { none: "sin tiempos", line: "por líneas", phrase: "por frases", word: "palabra a palabra", syllable: "sílaba a sílaba" };
   let title = $state(""), artist = $state(""), busy = $state(false), found = $state.raw<LyricsOption[]>([]), text = $state(""), ready = $state(false);
 
+  /** La misma letra subida varias veces sale una sola vez. */
+  const once = (l: LyricsOption[]) => { const seen = new Set<string>(); return l.filter((o) => { const k = o.lyrics.sync + o.lyrics.lines.map((x) => x.text).join("").replace(/\s/g, ""); return !seen.has(k) && !!seen.add(k); }); };
   async function search(typed: boolean) {
     const id = t?.id;
     if (!id) return;
     busy = true;
     const r = await api<LyricsOption[]>("lyrics_options", { song: id, title: typed ? title : null, artist: typed ? artist : null });
-    if (id === t?.id) [found, busy] = [r ?? [], false];
+    if (id === t?.id) [found, busy] = [once(r ?? []), false];
   }
   $effect(() => {
     if (!t) return close();

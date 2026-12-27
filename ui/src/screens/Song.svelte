@@ -26,6 +26,8 @@
     const r = await call<SongPage>("song_page", "id" in i ? { song: (i as Song).id } : { track: toTrack(i) }).catch(() => null);
     if (!r) return;
     d = place.data = r;
+    // Trae lo guardado y dice aparte qué falló: se avisa como en las demás pantallas.
+    if (r.problem) app.trouble = r.problem;
     await tick();
     settle();
   }

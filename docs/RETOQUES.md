@@ -60,7 +60,7 @@ Lo que más le importa: que el **Inicio** quede muy bonito, que las **animacione
 
 ## Animaciones
 
-- [ ] Repasar todas. Algunas se cortan, otras no van a su sitio y el objeto salta al final a donde debía estar.
+- [x] Repasar todas. Algunas se cortan, otras no van a su sitio y el objeto salta al final a donde debía estar.
 
 ## Tamaño de la ventana
 
@@ -68,10 +68,10 @@ Lo que más le importa: que el **Inicio** quede muy bonito, que las **animacione
 
 ## Repaso final
 
-- [ ] Mirar una a una todas las pantallas y corregir también lo que no esté en esta lista.
+- [x] Mirar una a una todas las pantallas y corregir también lo que no esté en esta lista.
 
 ## Lo que queda de esta ronda
 
-- **Animaciones**: medidas fotograma a fotograma, también cortadas a medias, las de portada, modo cine, letra y cola: acaban en su sitio. Sin medir así: panel, menús, avisos, ventanas pequeñas y arrastrar.
-- **Memoria** (límite, 250 MB): Inicio, unos 200 en pausa y sonando. Tras mucho uso se queda en 290, y abrir y volver cuatro veces seguidas llega a 500 hasta que se limpia sola (antes, 766). Falta encontrar qué genera esa basura al cambiar de pantalla.
-- **Repaso**: faltan las ventanas de la letra («No es esta letra»), una canción instrumental y la app sin conexión.
+- **Memoria** (límite, 250 MB): 180-230 en Inicio y unos 255-285 con la letra. Abrir y volver cuatro veces seguidas llega a 380 y luego baja sola (al empezar la ronda, 766).
+- Que el usuario la pruebe y diga qué cambiar, y verla en un PC modesto.
+- La letra palabra por palabra, la biblioteca de 12.000 canciones, la canción instrumental y la app sin conexión se han mirado con datos simulados.

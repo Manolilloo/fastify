@@ -13,11 +13,11 @@ Para abrirla: `.\abrir.cmd` desde la carpeta del proyecto. Los datos se guardan 
 | 2. Tu música | sí, con descargas sin conexión | Meter las listas del usuario y usarla a diario |
 | 3. Letras | sí | Que el usuario revise 20 canciones suyas |
 | 4. Resistencia | sí | Ver un cambio real de versión de yt-dlp: la descarga desde GitHub ya funciona, pero era la misma versión |
-| 5. Interfaz | puesta: el diseño Cristal de `diseno/2-cristal`, con datos reales | Los retoques del usuario tras usarla, y probarla en un PC modesto |
+| 5. Interfaz | puesta, con la primera ronda de [retoques](RETOQUES.md) hecha: fondo desenfocado en lugar del cristal de franjas, Inicio nuevo, pantalla de canción y modo cine | Que el usuario la pruebe otra vez, y verla en un PC modesto |
 
 La interfaz está en `ui/src`: `screens/` (una por pantalla), `frame/` (barra, panel, cola, música y ventana pequeña), `parts/` (piezas que usan todas), `lib/` (datos, acciones y movimiento) y `styles/` (los colores, tamaños y tiempos, en `1-tokens.css`). La ventana va sin el marco de Windows: sus botones, la ventana pequeña y el selector de carpetas son órdenes de `src-tauri`, fuera de la API.
 
-Medida en este PC con una biblioteca pequeña: se estabiliza en unos 200 MB, también con la letra puesta. Recién abierta o al cambiar de pantalla puede pasar de 300 MB unos segundos. En pausa no pinta ningún fotograma. Con 12.000 canciones simuladas, la lista rueda a 6 ms por fotograma.
+Medida en este PC con una biblioteca pequeña: 180-230 MB en Inicio y 255-285 con la letra puesta. Al cambiar de pantalla muchas veces seguidas llega a 380 MB y luego baja sola. En pausa no pinta ningún fotograma. Con 12.000 canciones simuladas, la lista rueda a 6 ms por fotograma.
 
 ## Cifras medidas
 
@@ -36,7 +36,7 @@ Lista de prueba: [100 canciones](../pruebas/lista-100.csv) sacadas de listas pú
 | Consumo, sumando WebView2 | Medido | Objetivo |
 |---|---|---|
 | Con ventana, interfaz de trabajo anterior | 102–109 MB | |
-| Con ventana, interfaz Cristal | unos 200 MB, con picos de más de 300 MB unos segundos | 180–250 MB |
+| Con ventana, interfaz Cristal | 180-230 MB en Inicio, 255-285 con la letra, picos de 380 | 180–250 MB |
 | En la bandeja | 17 MB parada, 28 MB sonando | 40–60 MB |
 | CPU en pausa | 0,00 % de un núcleo en la bandeja, 0,2–0,8 % con la ventana anterior | menos de 1 % |
 | CPU sonando | 0,3–1,4 % en la bandeja, 1,6 % con la ventana anterior | |
