@@ -28,9 +28,10 @@ fn main() {
         ["larga", json, minutes] => long_run(json, minutes.parse().unwrap_or(120.0)),
         ["salidas", folder] => outputs(folder),
         ["despues", songs @ ..] => after(songs),
+        ["inicio", songs @ ..] => home(songs),
         _ => {
             eprintln!(
-                "Uso:\n  mp buscar <texto>\n  mp abrir <id de vídeo>\n  mp emparejar <lista.csv> <salida.json>\n  mp letras <emparejado.json> <salida.json>\n  mp sonar <emparejado.json> <salida.json> <cuántas>   mide cuánto tarda en sonar cada una\n  mp larga <emparejado.json> <minutos>                 suena sin parar y apunta cada corte\n  mp salidas <carpeta con música>                      pasa por todas las salidas de audio sin parar\n  mp despues <texto>...                                pone cada canción y dice qué sonaría después\nCon MP_SILENT=1 no sale sonido por los altavoces."
+                "Uso:\n  mp buscar <texto>\n  mp abrir <id de vídeo>\n  mp emparejar <lista.csv> <salida.json>\n  mp letras <emparejado.json> <salida.json>\n  mp sonar <emparejado.json> <salida.json> <cuántas>   mide cuánto tarda en sonar cada una\n  mp larga <emparejado.json> <minutos>                 suena sin parar y apunta cada corte\n  mp salidas <carpeta con música>                      pasa por todas las salidas de audio sin parar\n  mp despues <texto>...                                pone cada canción y dice qué sonaría después\n  mp inicio <texto>...                                 guarda esas canciones y enseña el Inicio que sale\nCon MP_SILENT=1 no sale sonido por los altavoces."
             );
             std::process::exit(2);
         }
@@ -234,6 +235,41 @@ fn long_run(json: &str, minutes: f64) -> R {
 }
 
 /// Cambia de salida con la música puesta y comprueba que el reloj no se para ni salta.
+/// Guarda la primera canción que sale al buscar cada texto y enseña el Inicio que se prepara con ellas.
+fn home(songs: &[&str]) -> R {
+    use mp_engine::groups::Card;
+    let (tx, _rx) = mpsc::channel();
+    let a = app(tx)?;
+    for text in songs {
+        if let Some(t) = a.search(text, SearchKind::Songs)?.tracks.into_iter().next() {
+            a.like(a.remember(&[t])?[0], true)?;
+        }
+    }
+    let start = Instant::now();
+    while a.home()?.refreshing && start.elapsed() < Duration::from_secs(300) {
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    println!("listo a los {} ms", start.elapsed().as_millis());
+    let start = Instant::now();
+    let view = a.home()?;
+    println!("pedirlo ya listo: {:.1} ms", start.elapsed().as_secs_f64() * 1000.0);
+    for g in view.groups {
+        println!("\n{} ({:?}, {})", g.title, g.kind, g.items.len());
+        for c in g.items.iter().take(10) {
+            match c {
+                Card::Track { track, .. } => println!("  {} — {}", track.title, track.artist_line()),
+                Card::Song { song } => println!("  {}", song.title),
+                Card::Album { album, .. } => println!("  {} — {} {:?} {}", album.title, album.artist, album.year, album.kind),
+                Card::Artist { artist, .. } => println!("  {}", artist.name),
+                Card::Mix { mix, .. } => {
+                    println!("  {}: {} ({}, {} portadas)", mix.title, mix.subtitle, mix.tracks.len(), mix.covers.len())
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Pone la primera canción que sale al buscar cada texto y dice qué sonaría después.
 fn after(songs: &[&str]) -> R {
     let (tx, rx) = mpsc::channel();

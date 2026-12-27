@@ -350,6 +350,9 @@ impl App {
         let v = self.home.view()?;
         self.paint_heard(&v.heard);
         v.most_heard.iter().chain(v.searches.iter().filter_map(|s| s.song.as_ref())).for_each(|s| self.painter.song(s));
+        // De cada fila, lo que se ve sin moverla.
+        let cards = v.groups.iter().flat_map(|g| g.items.iter().take(10));
+        self.painter.covers(cards.filter(|c| c.color().is_none()).filter_map(|c| c.cover()));
         self.painter.covers(v.suggestions.iter().filter(|s| s.color.is_none()).filter_map(|s| s.track.cover.as_deref()));
         Ok(v)
     }

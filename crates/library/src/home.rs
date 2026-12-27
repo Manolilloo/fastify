@@ -1,5 +1,5 @@
 use crate::{DAY, LAST_HEARD, Library, Playlist, Result, SONG, Song, now, song_at};
-use mp_core::{Track, matching::parse_title, text::fold};
+use mp_core::{ArtistRef, Track, matching::parse_title, text::fold};
 use rusqlite::{OptionalExtension, params};
 use serde::Serialize;
 use std::collections::HashSet;
@@ -171,6 +171,32 @@ impl Library {
         ))?;
         let t = now();
         Ok(q.query_map([t - 30 * DAY, t - 3 * DAY, limit.into()], |r| song_at(r, 0))?.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Sus artistas, de más a menos puestos. Solo cuenta el primero de cada canción.
+    pub fn top_artists(&self) -> Result<Vec<ArtistRef>> {
+        let db = self.db();
+        let mut q = db.prepare_cached(
+            "SELECT json_extract(artists, '$[0].name') name, max(json_extract(artists, '$[0].id')) id, \
+             sum(3*(liked_at IS NOT NULL) + (saved_at IS NOT NULL) \
+              + (SELECT min(count(*), 5) FROM history h WHERE h.recording_id=r.id)) AS score \
+             FROM recording r WHERE name IS NOT NULL AND (saved_at IS NOT NULL OR liked_at IS NOT NULL \
+              OR EXISTS (SELECT 1 FROM history h WHERE h.recording_id=r.id)) GROUP BY name ORDER BY score DESC, max(r.id) DESC",
+        )?;
+        let rows = q.query_map([], |r| Ok(ArtistRef { name: r.get(0)?, id: r.get(1)? }))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Guardadas que nunca ha puesto o que no suenan desde hace días, otras cada día.
+    pub fn forgotten(&self, days: i64, limit: u32) -> Result<Vec<Song>> {
+        let db = self.db();
+        let mut q = db.prepare_cached(&format!(
+            "{SONG} FROM recording r WHERE r.saved_at IS NOT NULL \
+             AND NOT EXISTS (SELECT 1 FROM history h WHERE h.recording_id=r.id AND h.at>?1) \
+             ORDER BY r.liked_at IS NULL, (r.id*7919 + ?2) % 101, r.id LIMIT ?3"
+        ))?;
+        let t = now();
+        Ok(q.query_map([t - days * DAY, t / DAY, limit.into()], |r| song_at(r, 0))?.collect::<rusqlite::Result<_>>()?)
     }
 
     /// Todo lo que ya tiene o ha escuchado, por nombre.

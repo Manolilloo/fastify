@@ -6,6 +6,7 @@ pub mod color;
 pub mod downloads;
 pub mod engine;
 pub mod event;
+pub mod groups;
 pub mod home;
 pub mod importer;
 pub mod painter;

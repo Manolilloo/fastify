@@ -1,7 +1,11 @@
 //! La pantalla de Inicio: se contesta con lo guardado y, si toca, se renuevan las sugerencias por detrás.
 
-use crate::event::Event;
-use mp_core::{ErrorKind, SourceError, Track, matching::parse_title};
+use crate::{
+    event::Event,
+    groups::{self, Group, Stock},
+    radio::of_song,
+};
+use mp_core::{ErrorKind, SourceError, Track, matching::parse_title, text::fold};
 use mp_library::{
     Library, Song,
     home::{Heard, Searched, track_key},
@@ -24,8 +28,15 @@ const EVERY: i64 = 8 * 3600;
 const EARLY: i64 = 3600;
 const RETRY: Duration = Duration::from_secs(15 * 60);
 /// Canciones de las que se parte cada vez: una petición por cada una.
-const SEEDS: usize = 4;
-const TOTAL: usize = 30;
+const SEEDS: usize = 6;
+/// Páginas de artista que se miran cada vez: de los suyos y de los nuevos.
+const OWN_ARTISTS: usize = 5;
+const NEW_ARTISTS: usize = 10;
+const TOTAL: usize = 60;
+/// Con menos que esto se completa con lo más escuchado.
+const LOW: usize = 15;
+/// Cambia cuando cambia lo que se prepara: lo guardado por una versión anterior se renueva.
+const VERSION: u32 = 2;
 const PER_ARTIST: usize = 2;
 /// Cuántas de las ya sugeridas se recuerdan para no repetirlas.
 const REMEMBER: usize = 300;
@@ -54,6 +65,13 @@ struct Saved {
     items: Vec<Suggestion>,
     /// Nombres de las últimas sugeridas, las más nuevas al final.
     shown: Vec<String>,
+    #[serde(default)]
+    version: u32,
+    /// Artistas suyos mirados la última vez: la próxima, otros.
+    #[serde(default)]
+    artists: Vec<String>,
+    #[serde(default)]
+    stock: Stock,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -63,6 +81,8 @@ pub struct HomeView {
     /// Lo que más ha puesto en el último mes.
     pub most_heard: Vec<Song>,
     pub suggestions: Vec<Suggestion>,
+    /// Todo lo recomendado, repartido en filas y en orden.
+    pub groups: Vec<Group>,
     /// Cuándo se hicieron las sugerencias (Unix, en segundos).
     pub suggested_at: Option<i64>,
     /// Se están renovando: al acabar llega el evento `home`.
@@ -99,7 +119,9 @@ impl Home {
         for s in &mut suggestions {
             s.color = s.track.cover.as_deref().and_then(|c| me.lib.color(c).ok().flatten());
         }
+        let groups = groups::groups(&me.lib, saved.stock, &suggestions, me.lib.forgotten(14, 16)?);
         Ok(HomeView {
+            groups,
             searches: me.lib.searches(12)?,
             heard: me.lib.heard(20)?,
             most_heard: me.lib.most_heard(30, 12)?,
@@ -118,7 +140,8 @@ impl Home {
         let me = &self.0;
         // Un reloj atrasado no deja las sugerencias congeladas.
         let age = now() - saved.at;
-        let due = !(0..EVERY).contains(&age)
+        let due = saved.version != VERSION
+            || !(0..EVERY).contains(&age)
             || (age >= EARLY && saved.seeds.len() < SEEDS && me.lib.seeds(SEEDS as u32)?.len() > saved.seeds.len());
         let waiting = me.failed.lock().unwrap_or_else(|e| e.into_inner()).is_some_and(|t| t.elapsed() < RETRY);
         if !due || waiting || me.busy.swap(true, Ordering::SeqCst) {
@@ -146,16 +169,22 @@ impl Home {
 impl Inner {
     fn refresh(&self, old: &Saved) -> Result<(), SourceError> {
         // Se turnan: primero las que no se usaron la última vez.
-        let mut seeds = self.lib.seeds(SEEDS as u32 * 3)?;
+        let mut seeds = self.lib.seeds(SEEDS as u32 * 4)?;
         seeds.sort_by_key(|s| old.seeds.contains(&s.id));
+        // Cada una de un artista: si no, todo saldría del que más pone.
+        let mut who = HashSet::new();
+        let (one, rest): (Vec<_>, Vec<_>) = seeds.into_iter().partition(|s| who.insert(fold(of_song(s).1)));
+        seeds = one.into_iter().chain(rest).collect();
         seeds.truncate(SEEDS);
         let mut groups: Vec<(Option<Because>, Vec<Track>)> = Vec::new();
         let mut used = Vec::new();
+        let mut whole: Vec<(Song, Vec<Track>)> = Vec::new();
         for s in &seeds {
             let Some(video) = s.sources.iter().find(|x| x.source == "youtube") else { continue };
             match self.catalog.related(&video.id) {
                 Ok(tracks) => {
                     let because = Because { id: s.id, title: s.title.clone(), artist: s.artist_line() };
+                    whole.push((s.clone(), tracks.clone()));
                     groups.push((Some(because), tracks));
                     used.push(s.id);
                 }
@@ -169,9 +198,11 @@ impl Inner {
         }
         let shown: HashSet<String> = old.shown.iter().cloned().collect();
         let mut items = choose(&groups, &known, &shown, TOTAL);
-        if items.len() < TOTAL / 2 {
+        // Se recuerda un día, y sin ello el resto sirve igual.
+        let popular = self.catalog.popular();
+        if items.len() < LOW {
             // Con pocos datos se completa con lo más escuchado, sin fingir que viene de una canción suya.
-            groups.push((None, self.catalog.popular()?));
+            groups.push((None, popular.clone()?));
             items = choose(&groups, &known, &shown, TOTAL);
         }
         if items.is_empty() {
@@ -180,7 +211,56 @@ impl Inner {
         let mut shown = old.shown.clone();
         shown.extend(items.iter().map(|s| track_key(&s.track)));
         shown.drain(..shown.len().saturating_sub(REMEMBER));
-        self.lib.set_setting(KEY, &Saved { at: now(), seeds: used, items, shown }).map_err(Into::into)
+        let own = self.lib.seeds(40)?;
+        // Lo de los artistas tarda más: mientras, se queda lo de la otra vez.
+        let stock = Stock { mixes: groups::mixes(&whole, &own), popular: popular.unwrap_or_default(), ..old.stock.clone() };
+        // Si se cierra la app a medias, dentro de una hora se sigue.
+        let at = now() - EVERY + EARLY;
+        let mut new = Saved { at, seeds: used, items, shown, version: VERSION, artists: old.artists.clone(), stock };
+        self.lib.set_setting(KEY, &new)?;
+        (self.emit)(Event::Home);
+
+        if self.artists(&mut new, &whole, &known).is_ok() {
+            self.update(&new, now())?;
+        }
+        Ok(())
+    }
+
+    /// Guarda lo que va llegando, salvo que mientras tanto se haya borrado el historial y con él las sugerencias.
+    fn update(&self, new: &Saved, at: i64) -> Result<(), SourceError> {
+        if self.lib.setting::<Saved>(KEY).is_some_and(|s| s.at == new.at && s.seeds == new.seeds) {
+            self.lib.set_setting(KEY, &Saved { at, ..new.clone() })?;
+            (self.emit)(Event::Home);
+        }
+        Ok(())
+    }
+
+    /// Los artistas nuevos y los discos y canciones de los suyos.
+    fn artists(&self, new: &mut Saved, from: &[(Song, Vec<Track>)], known: &HashSet<String>) -> Result<(), SourceError> {
+        let page = |id: &str| match self.catalog.artist(id) {
+            Err(e) if e.kind.retryable() => Err(e),
+            r => Ok(r.ok()),
+        };
+        let mine = self.lib.top_artists()?;
+        let names: HashSet<String> = mine.iter().map(|a| fold(&a.name)).collect();
+        let mut ids: Vec<String> = mine.into_iter().filter_map(|a| a.id).take(OWN_ARTISTS * 3).collect();
+        ids.sort_by_key(|i| new.artists.contains(i));
+        ids.truncate(OWN_ARTISTS);
+        let own = ids.iter().filter_map(|i| page(i).transpose()).collect::<Result<Vec<_>, _>>()?;
+        if !own.is_empty() {
+            (new.stock.albums, new.stock.from_artists) = (groups::albums(&own, 4), groups::songs(&own, known));
+        }
+        new.artists = ids;
+        self.update(new, new.at)?;
+
+        let lists = from.iter().map(|f| &f.1[..]).chain([&new.stock.popular[..]]);
+        let ids = groups::new_artists(lists, &names);
+        let found = ids.iter().take(NEW_ARTISTS).filter_map(|i| page(i).transpose()).collect::<Result<Vec<_>, _>>()?;
+        if !found.is_empty() {
+            new.stock.new_albums = groups::albums(&found, 2);
+            new.stock.artists = found.into_iter().map(|p| p.artist).collect();
+        }
+        Ok(())
     }
 }
 

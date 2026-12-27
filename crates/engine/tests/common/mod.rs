@@ -55,6 +55,9 @@ pub struct Net {
     pub related: Mutex<HashMap<String, Vec<Track>>>,
     pub related_calls: Mutex<Vec<String>>,
     pub artist: Mutex<Option<ArtistPage>>,
+    /// Por identificador; si no está, vale `artist`.
+    pub artists: Mutex<HashMap<String, ArtistPage>>,
+    pub artist_calls: Mutex<Vec<String>>,
     pub popular: Mutex<Vec<Track>>,
     /// Portada que sirve la red, y las que se han pedido.
     pub image: Mutex<Option<Vec<u8>>>,
@@ -162,8 +165,12 @@ impl Catalog for Net {
         self.check()?;
         Ok(self.popular.lock().unwrap().clone())
     }
-    fn artist(&self, _: &str) -> Result<ArtistPage, SourceError> {
+    fn artist(&self, id: &str) -> Result<ArtistPage, SourceError> {
+        self.artist_calls.lock().unwrap().push(id.into());
         self.check()?;
+        if let Some(p) = self.artists.lock().unwrap().get(id) {
+            return Ok(p.clone());
+        }
         self.artist.lock().unwrap().clone().ok_or_else(|| SourceError::new(ErrorKind::Unavailable, "no hay"))
     }
     fn playlist(&self, _: &str) -> Result<PlaylistPage, SourceError> {

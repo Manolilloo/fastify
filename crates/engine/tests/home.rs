@@ -3,8 +3,13 @@
 mod common;
 use common::*;
 use mp_core::{ArtistRef, Track};
-use mp_engine::{Event, Status, app::App};
+use mp_engine::{
+    Event, Status,
+    app::App,
+    groups::{Card, Kind},
+};
 use mp_library::home::Heard;
+use mp_sources::{AlbumHit, ArtistHit, ArtistPage};
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 
@@ -43,7 +48,7 @@ fn new_user_gets_what_is_popular() {
     let t = T::new("inicio-nuevo");
     *t.net.popular.lock().unwrap() = many("exito", 40);
     let h = ready(&t);
-    assert_eq!((h.suggestions.len(), asked(&t)), (30, 0));
+    assert_eq!((h.suggestions.len(), asked(&t)), (40, 0));
     assert!(h.suggestions.iter().all(|s| s.because.is_none()));
     assert!(h.searches.is_empty() && h.heard.is_empty());
 }
@@ -58,7 +63,7 @@ fn suggestions_say_where_they_come_from_and_are_not_asked_twice() {
     from_a.push(by("z", "Otra", "Y")); // La que ya tiene, en otro vídeo.
     t.net.related.lock().unwrap().extend([("a".to_string(), from_a), ("b".to_string(), many("nb", 20))]);
     let h = ready(&t);
-    assert_eq!(h.suggestions.len(), 30);
+    assert_eq!(h.suggestions.len(), 40);
     for s in &h.suggestions {
         let b = s.because.as_ref().unwrap();
         assert_eq!(b.id, if s.track.title.starts_with("na") { ids[0] } else { ids[1] });
@@ -71,7 +76,7 @@ fn suggestions_say_where_they_come_from_and_are_not_asked_twice() {
     // Guardar una la quita de las nuevas al momento.
     let one = t.app.remember(&[h.suggestions[0].track.clone()]).unwrap()[0];
     t.app.save(one, true).unwrap();
-    assert_eq!(t.app.home().unwrap().suggestions.len(), 29);
+    assert_eq!(t.app.home().unwrap().suggestions.len(), 39);
     // Borrar el historial borra también lo que salió de él.
     t.app.clear_history().unwrap();
     assert!(t.app.home().unwrap().suggestions.is_empty());
@@ -83,7 +88,7 @@ fn renewed_a_few_times_a_day_and_kept_without_network() {
     let t = open(&d, Default::default());
     let id = t.app.remember(&[by("a", "Una", "X")]).unwrap()[0];
     t.app.like(id, true).unwrap();
-    t.net.related.lock().unwrap().insert("a".into(), many("n", 50));
+    t.net.related.lock().unwrap().insert("a".into(), many("n", 110));
     let first = ready(&t);
     age(&d, 7);
     ready(&t);
@@ -109,6 +114,79 @@ fn renewed_a_few_times_a_day_and_kept_without_network() {
     assert_eq!(asked(&t), 3);
     let old: Vec<&str> = first.suggestions.iter().map(|s| s.track.title.as_str()).collect();
     assert!(h.suggestions.len() >= 15 && h.suggestions.iter().all(|s| !old.contains(&s.track.title.as_str())));
+}
+
+/// Una canción de un artista con página: su identificador es `UC` y el nombre.
+fn of(id: &str, title: &str, artist: &str) -> Track {
+    let who = ArtistRef { name: artist.into(), id: Some(format!("UC{artist}")) };
+    Track { artists: vec![who], ..by(id, title, artist) }
+}
+fn artist_page(name: &str) -> (String, ArtistPage) {
+    let id = format!("UC{name}");
+    let album = |i| AlbumHit { id: format!("MPRE{name}{i}"), title: format!("{name} disco {i}"), ..Default::default() };
+    let artist = ArtistHit { id: id.clone(), name: name.into(), cover: Some(format!("https://c/{name}")) };
+    let top = (0..5).map(|i| of(&format!("{name}t{i}"), &format!("{name} éxito {i}"), name)).collect();
+    (id, ArtistPage { artist, top, all_songs: None, albums: vec![album(0), album(1)], singles: vec![] })
+}
+
+#[test]
+fn groups_fill_the_screen_and_say_why() {
+    let d = dir("inicio-grupos");
+    let t = open(&d, Default::default());
+    // Seis canciones de tres artistas, y ni una lista.
+    let own: Vec<Track> = (0..6).map(|i| of(&format!("m{i}"), &format!("Mía {i}"), ["Uno", "Dos", "Tres"][i % 3])).collect();
+    let ids = t.app.remember(&own).unwrap();
+    ids.iter().for_each(|i| t.app.like(*i, true).unwrap());
+    for (i, own) in own.iter().enumerate() {
+        // Dos nuevos que salen en todas, uno suyo y los demás de cada una.
+        let mut v =
+            vec![of(&format!("n{i}"), &format!("Nueva {i}"), "Nuevo"), of(&format!("o{i}"), &format!("Oliva {i}"), "Oliva")];
+        v.push(of(&format!("u{i}"), &format!("De uno {i}"), "Uno"));
+        v.extend((0..12).map(|k| of(&format!("r{i}x{k}"), &format!("Rel {i} {k}"), &format!("R{i}x{k}"))));
+        t.net.related.lock().unwrap().insert(own.source.id.clone(), v);
+    }
+    *t.net.popular.lock().unwrap() = many("exito", 30);
+    let names = ["Uno", "Dos", "Tres", "Nuevo", "Oliva"].map(String::from).into_iter();
+    let names = names.chain((0..6).flat_map(|i| (0..12).map(move |k| format!("R{i}x{k}"))));
+    t.net.artists.lock().unwrap().extend(names.map(|n| artist_page(&n)));
+    let h = ready(&t);
+    let get = |k: Kind| h.groups.iter().filter(|g| g.kind == k).collect::<Vec<_>>();
+    let all = [Kind::Mixes, Kind::Artists, Kind::Again, Kind::Albums, Kind::FromArtists, Kind::NewAlbums, Kind::Popular];
+    for k in all {
+        assert_eq!(get(k).len(), 1, "{k:?}");
+    }
+    assert!(get(Kind::Because).len() >= 4);
+    assert!(h.groups.iter().all(|g| g.items.len() >= 4 && !g.title.is_empty()));
+    assert!(get(Kind::Because).iter().all(|g| g.title == format!("Porque te gusta {}", g.because.as_ref().unwrap().title)));
+    // Las mezclas: la suya, con lo suyo y lo nuevo por turnos, y una por canción de partida.
+    let mixes: Vec<_> =
+        get(Kind::Mixes)[0].items.iter().map(|c| if let Card::Mix { mix, .. } = c { mix } else { panic!() }).collect();
+    assert_eq!((mixes[0].title.as_str(), mixes[1].title.starts_with("Mezcla de ")), ("Tu mezcla", true));
+    let mine = |t: &Track| t.title.starts_with("Mía");
+    assert!(mine(&mixes[0].tracks[0]) && !mine(&mixes[0].tracks[1]));
+    assert!(mixes.iter().all(|m| m.tracks.len() >= 8 && !m.covers.is_empty() && !m.subtitle.is_empty()));
+    // Artistas: los que más se repiten delante y ninguno de los suyos.
+    let who: Vec<&str> = get(Kind::Artists)[0]
+        .items
+        .iter()
+        .map(|c| if let Card::Artist { artist, .. } = c { &artist.name[..] } else { panic!() })
+        .collect();
+    assert_eq!((&who[..2], who.len()), (&["Nuevo", "Oliva"][..], 10));
+    assert!(!who.contains(&"Uno"));
+    // Volver no pide nada, y sin red tampoco se vacía.
+    let calls = t.net.artist_calls.lock().unwrap().len();
+    assert_eq!((asked(&t), calls), (6, 13));
+    *t.net.offline.lock().unwrap() = true;
+    age(&d, 9);
+    let n = h.groups.len();
+    assert_eq!(ready(&t).groups.len(), n);
+    // Una mezcla se pone tal cual, y lo que ya tenía no se duplica.
+    *t.net.offline.lock().unwrap() = false;
+    let v = t.app.call(json!({"cmd": "home"})).unwrap();
+    let mix = &v["groups"][0]["items"][0];
+    assert_eq!((mix["type"].as_str(), v["groups"][0]["kind"].as_str()), (Some("mix"), Some("mixes")));
+    t.app.call(json!({"cmd": "play_tracks", "args": {"tracks": mix["mix"]["tracks"], "start": 0}})).unwrap();
+    assert!(ids.contains(&t.app.queue().items[0].song.id));
 }
 
 #[test]
@@ -143,12 +221,12 @@ fn searches_albums_and_colors() {
     let h = call(json!({"cmd": "home"}));
     let color = h["suggestions"][0]["color"].as_str().unwrap().to_string();
     assert!(color.starts_with('#') && color.len() == 7 && h["searches"][1]["song"]["color"] == json!(color));
-    let n = t.net.images.lock().unwrap().len();
     call(json!({"cmd": "colors", "args": {"covers": [a.cover, "file:///c:/x", "nada"]}}));
     call(json!({"cmd": "home"}));
     std::thread::sleep(Duration::from_millis(250));
     let images = t.net.images.lock().unwrap().clone();
-    assert_eq!(images.len(), n, "cada portada se mira una vez");
+    let once: std::collections::HashSet<&String> = images.iter().collect();
+    assert_eq!(images.len(), once.len(), "cada portada se mira una vez: {images:?}");
     assert!(images.iter().all(|u| u.contains("=w120-h120-")));
     assert!(t.events.lock().unwrap().iter().any(|e| matches!(e, Event::Colors { .. })));
 

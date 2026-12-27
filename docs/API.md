@@ -41,12 +41,36 @@ await invoke("api", { request: { cmd: "seek", args: { ms: 30000 } } });
 | `searches` | `[{ id, query, song, at }]`, 12 como mucho, lo último primero. `song` es `null` si no se eligió nada |
 | `heard` | Lo escuchado, lo último primero y mezclado: `{ type: "song", at, song }`, `{ type: "album", at, album: { id, name, artist, cover, color } }` o `{ type: "playlist", at, playlist }`. Hasta 20 de cada clase |
 | `most_heard` | Las 12 que más ha puesto en el último mes, con dos escuchas como mínimo |
-| `suggestions` | `[{ track, because, color }]`, unas 30. `because` es `{ id, title, artist }`, la canción de la que viene, o `null` si es de lo más escuchado en general |
+| `groups` | Lo recomendado, repartido en filas y en el orden en que se enseñan (abajo) |
+| `suggestions` | Las canciones nuevas sin repartir: `[{ track, because, color }]`, 60 como mucho. `because` es `{ id, title, artist }`, la canción de la que viene, o `null` si es de lo más escuchado en general |
 | `suggested_at`, `refreshing` | Cuándo se hicieron (Unix, en segundos) y si se están renovando ahora |
+
+Cada grupo es `{ kind, title, because, items }`. `title` ya viene escrito, y `because` es la canción de la que sale o `null`.
+
+| `kind` | Qué lleva | Tarjetas |
+|---|---|---|
+| `mixes` | «Tu mezcla», con lo suyo y lo nuevo por turnos, y hasta 6 más, cada una a partir de una canción suya | `mix` |
+| `because` | «Porque te gusta X». Hasta 6 grupos, repartidos entre los demás | `track` |
+| `artists` | Artistas que no conoce y que pegan con lo suyo. Hasta 10 | `artist` |
+| `again` | Guardadas que no suenan desde hace dos semanas o nunca. Otras cada día | `song` |
+| `albums` | Discos de los artistas que más pone. Hasta 20 | `album` |
+| `from_artists` | Lo más escuchado de esos artistas que aún no tiene | `track` |
+| `new_albums` | Discos de los artistas por descubrir | `album` |
+| `popular` | Lo más escuchado ahora | `track` |
+
+| Tarjeta (`type`) | Datos | Qué hace |
+|---|---|---|
+| `track` | `track`, `color` | `song_page { track }` o `play_track` |
+| `song` | `song` | `song_page { song }` o `play` |
+| `album` | `album`: `{ id, title, artist, kind, year, cover }`, `color` | `album { id }` |
+| `artist` | `artist`: `{ id, name, cover }`, `color` | `artist { id }` |
+| `mix` | `mix`: `{ id, title, subtitle, covers, tracks }`, `color`. `subtitle` dice quién sale; `covers`, hasta 4 portadas | Se abre con lo que ya trae y se pone con `play_tracks` |
+
+Un grupo con pocas cosas no sale. Alguien sin nada guardado ve solo `popular`.
 
 - **Las búsquedas las apunta la interfaz**, no `search`: así no se guarda cada letra al escribir. Se llama a `searched` al dar a buscar y otra vez, con `track`, al elegir una. Ni un texto ni una canción salen dos veces.
 - **Álbumes y listas** salen en lo escuchado si `play` o `play_tracks` llevan `from` (ver «Sonar»). Cuentan cuando se ha escuchado de verdad una de sus canciones.
-- **Las sugerencias** se renuevan solas al pedir `home`, cada 8 horas como mucho; con menos de 4 canciones de las que partir, desde la primera hora si hay alguna más. Son 4 peticiones a YouTube, al ritmo lento. Al acabar llega el evento `home`. Sin red se quedan las últimas y no se reintenta en 15 minutos.
+- **Las sugerencias** se renuevan solas al pedir `home`, cada 8 horas como mucho; con menos de 6 canciones de las que partir, desde la primera hora si hay alguna más. Son 22 peticiones a YouTube como mucho, espaciadas y con lo ya abierto guardado. Llega el evento `home` tres veces: canciones y mezclas primero; discos de sus artistas después; artistas nuevos al final. Mientras, `refreshing` es verdadero y se ve lo anterior. Sin red se quedan las últimas y no se reintenta en 15 minutos.
 - No se sugiere lo que ya tiene o ha escuchado, ni directos ni remixes, ni más de dos de un artista. Una sugerencia desaparece en cuanto se escucha o se guarda.
 - Se ponen con `play_tracks`, como cualquier ficha.
 - `clear_history` borra también las sugerencias, porque salen de ahí.

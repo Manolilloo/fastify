@@ -19,7 +19,8 @@ const APART: usize = 3;
 const LENGTH: std::ops::RangeInclusive<u32> = 60_000..=600_000;
 
 /// Quién hace versiones y no canciones.
-const COPIES: &[&str] = &["karaoke", "tribute", "tributo", "cover", "covers", "lullaby", "8 bit", "instrumental", "nightcore"];
+const COPIES: &[&str] =
+    &["karaoke", "tribute", "tributo", "cover", "covers", "lullaby", "8 bit", "instrumental", "nightcore", "lyrics", "lyricsfm"];
 
 /// Lo que ya no se puede repetir, por nombre, y la fila de artistas que van sonando.
 #[derive(Default)]
