@@ -1,0 +1,71 @@
+# Plan: reproductor musical propio
+
+Nombre provisional: `musicplayer-propio`. El porqué de cada decisión está en [ANALISIS.md](ANALISIS.md); si los dos se contradicen, manda este.
+
+## Qué es
+
+Una app de Windows para uso propio y de unos amigos: buscas cualquier canción y suena, gratis y sin anuncios. Importa tus listas y tiene letras muy cuidadas, sobre todo en japonés y coreano. La referencia de uso es Kernl; el diseño será propio.
+
+## Orden
+
+**Primero toda la lógica. El diseño se hace después, con la lógica terminada.**
+
+Mientras tanto hay una **interfaz de trabajo**: fea a propósito, sin animaciones ni tema, solo para usar y probar cada función. Se tirará entera.
+
+Para que eso sea posible:
+
+- La lógica vive en Rust y no sabe nada de la interfaz.
+- La interfaz solo habla con ella por una lista cerrada de comandos y eventos, escrita en `docs/API.md`.
+- Todo lo que hace la app se puede probar sin ventana.
+
+## Tecnología
+
+| Parte | Elección |
+|---|---|
+| Escritorio | Tauri 2 |
+| Lógica | Rust |
+| Interfaz | Svelte 5 + TypeScript |
+| Sonido | libmpv |
+| Música | YouTube Music y yt-dlp, como programa aparte que se actualiza solo |
+| Datos | SQLite |
+| Letras | LRCLIB; Lindera para leer japonés |
+| Actualizaciones | Tauri Updater |
+
+## Fases de lógica
+
+| Fase | Qué se construye | Terminada cuando |
+|---|---|---|
+| **0. Prueba** | Programa de consola: busca una canción, la hace sonar e importa una lista | Hay cifras de aciertos con una lista real de unas 100 canciones y de cuánto tarda en sonar cada una |
+| **1. Suena** | Buscar canciones, álbumes y artistas. Cola, aleatorio, repetir, siguiente preparada, volumen, teclas multimedia | 2 horas seguidas sin cortes, cambiando de auriculares a mitad |
+| **2. Tu música** | Biblioteca, me gusta, listas, historial, archivos locales. Importar listas de YouTube y Spotify, con lista «Revisar» para lo dudoso | Tus listas están dentro y la usas a diario |
+| **3. Letras** | Por línea y por palabra, lectura de japonés y coreano, ajuste de desfase, corrección a mano | 20 canciones tuyas revisadas |
+| **4. Resistencia** | Fallos de red, vídeos no disponibles, yt-dlp caducado, caché, consumo, bandeja | Se recupera sola de cada fallo provocado y cumple los objetivos de memoria y CPU |
+
+## Después
+
+| Fase | Qué |
+|---|---|
+| **5. Diseño** | Varias propuestas navegables, elegir una y rehacer la interfaz entera sobre la misma lógica |
+| **6. Publicación** | Instalador, actualizaciones firmadas y canal Beta |
+
+## Reglas
+
+- **YouTube en una sola pieza**, sustituible. Si falla, siguen funcionando archivos, listas y letras.
+- **Sin iniciar sesión** en Google ni usar cuentas ajenas. Sin saltarse DRM. Sin servidor propio y sin donaciones.
+- **No usar los servidores ni las claves de Kernl** u otras apps.
+- **No copiar código** de proyectos AGPL, GPL o EUPL (Limusic, Kopuz, Nuclear, Sunder). Leerlos para aprender, sí.
+- yt-dlp y libmpv, solo de su origen oficial y comprobando la huella del archivo.
+- Los enlaces de audio caducan: no se guardan.
+- `hasWordSync` de LRCLIB puede ser falso: contar las palabras por línea antes de creerlo. Y no hacer peticiones en ráfaga: responde 429.
+- Directos, remixes y versiones en otro idioma nunca se confunden con la original.
+- Lo que el usuario corrige a mano no lo pisa ninguna actualización.
+
+## Fuera de la primera versión
+
+Traducción automática, visualizador, ecualizador, recomendaciones, descargas sin conexión, sincronizar con el móvil, plugins externos y editor de tiempos.
+
+## Por decidir
+
+- El nombre.
+- Si las descargas sin conexión entran en la primera versión: Kernl las tiene.
+- La lista de unas 100 canciones para la fase 0.

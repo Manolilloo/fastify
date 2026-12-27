@@ -1,0 +1,95 @@
+//! Todo lo que habla con el exterior para encontrar y abrir música.
+//! YouTube vive entero en `youtube` y `ytdlp`: si un día falla, se cambian esas dos piezas y nada más.
+
+pub mod http;
+pub mod import;
+pub mod youtube;
+pub mod ytdlp;
+
+use mp_core::{SourceError, Track};
+use serde::{Deserialize, Serialize};
+
+/// Un audio listo para sonar. El enlace caduca: nunca se guarda en disco.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Playable {
+    pub url: String,
+    pub headers: Vec<(String, String)>,
+    pub size: Option<u64>,
+    pub duration_ms: Option<u32>,
+    /// Contenedor: `webm`, `m4a`…
+    pub ext: String,
+    pub codec: String,
+    pub bitrate: Option<u32>,
+}
+
+/// Convierte una referencia en un audio que se puede abrir.
+pub trait Resolver: Send + Sync {
+    fn resolve(&self, id: &str) -> Result<Playable, SourceError>;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SearchKind {
+    Songs,
+    Videos,
+    Albums,
+    Artists,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AlbumHit {
+    pub id: String,
+    pub title: String,
+    pub artist: String,
+    /// «Album», «Single» o «EP», tal como lo da la fuente.
+    pub kind: String,
+    pub year: Option<String>,
+    pub cover: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ArtistHit {
+    pub id: String,
+    pub name: String,
+    pub cover: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct SearchResults {
+    pub tracks: Vec<Track>,
+    pub albums: Vec<AlbumHit>,
+    pub artists: Vec<ArtistHit>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct AlbumPage {
+    pub album: AlbumHit,
+    pub tracks: Vec<Track>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ArtistPage {
+    pub artist: ArtistHit,
+    pub top: Vec<Track>,
+    /// Lista con todas sus canciones, si la fuente la ofrece.
+    pub all_songs: Option<String>,
+    pub albums: Vec<AlbumHit>,
+    pub singles: Vec<AlbumHit>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct PlaylistPage {
+    pub id: String,
+    pub title: String,
+    pub tracks: Vec<Track>,
+    /// Entradas borradas, privadas o bloqueadas: se cuentan para no callarlas.
+    pub unavailable: usize,
+}
+
+/// Catálogo donde buscar y explorar.
+pub trait Catalog: Send + Sync {
+    fn search(&self, query: &str, kind: SearchKind) -> Result<SearchResults, SourceError>;
+    fn album(&self, id: &str) -> Result<AlbumPage, SourceError>;
+    fn artist(&self, id: &str) -> Result<ArtistPage, SourceError>;
+    fn playlist(&self, id: &str) -> Result<PlaylistPage, SourceError>;
+}
