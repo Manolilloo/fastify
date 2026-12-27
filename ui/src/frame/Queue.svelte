@@ -29,7 +29,7 @@
   onpointerdowncapture={(e) => { if (ui.queue && !(e.target as Element).closest("#cola,#barra,#menu,#avisos,.cuadro")) ui.queue = false; }}
   onkeydowncapture={(e) => { if (e.key === "Escape" && ui.queue && !menu.now) { e.stopImmediatePropagation(); close(); } }} />
 
-<aside id="cola" class="lam" aria-label="Cola" bind:this={el} inert={!ui.queue}>
+<aside id="cola" class="lam cajon" aria-label="Cola" bind:this={el} inert={!ui.queue}>
   <header><h2>Cola</h2>{#if next.length}<Btn kind="sutil" onclick={clearQueue}>Vaciar</Btn>{/if}<Bi i="x" t="Cerrar la cola" onclick={close} /></header>
   {#if ui.queue || late}
     <div class="ahora tabla">{#if t}<Row {t} onplay={() => api("toggle")} onopen={() => (ui.music = true)} />{/if}</div>

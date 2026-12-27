@@ -1,10 +1,11 @@
 <!-- Ajustes. Los de aspecto se guardan en este ordenador y se ven al momento. -->
 <script lang="ts">
   import { api, app, bytes, coverOf, now } from "../lib/api.svelte";
+  import { current, eq, setOn } from "../lib/eq.svelte";
   import { setDelay, words } from "../lib/lyrics.svelte";
   import { openMenu } from "../lib/menu.svelte";
   import { smooth } from "../lib/motion";
-  import { getView, go, type Place } from "../lib/nav.svelte";
+  import { getView, go, ui, type Place } from "../lib/nav.svelte";
   import { HOME, prefs, resetLook, showPart, type Prefs } from "../lib/prefs.svelte";
   import { scene } from "../lib/scene.svelte";
   import { softly } from "../lib/soft.svelte";
@@ -89,6 +90,7 @@
       {#if s}{#snippet pre()}<Switch on={s!.prefetch_lyrics} label="Buscar la letra de lo que suena" onset={(v) => { s!.prefetch_lyrics = v; save(); }} />{/snippet}{@render row("Buscar la letra de lo que suena", "Aunque no la estés mirando, para que esté lista al abrirla.", pre)}{/if}
     </section>
     <section id="a-sound"><h2>Sonido</h2>
+      {#if eq.ready}{#snippet equal()}<Btn i="eq" onclick={() => (ui.eq = true)}>Abrirlo</Btn><Switch on={eq.on} label="Ecualizador" onset={setOn} />{/snippet}{@render row("Ecualizador", eq.on ? `Encendido${current() ? `, con «${current()!.name}»` : ", a tu gusto"}. También en la barra o con Ctrl+E.` : "Apagado. También en la barra o con Ctrl+E.", equal)}{/if}
       {#if s && s.autoplay !== undefined}{#snippet auto()}<Switch on={s!.autoplay!} label="Seguir con música parecida" onset={(v) => { s!.autoplay = v; save(); }} />{/snippet}{@render row("Seguir con música parecida", "Cuando se acaba lo que has puesto.", auto)}{/if}
       {#snippet dev()}<Btn onclick={out}><span class="corta" style="max-width:16rem">{speaker}</span></Btn>{/snippet}{@render row("Sale por", "", dev)}
       {#snippet late()}<span class="val">{Math.round(words.delay)} ms</span><Slider label="Retraso de la salida" value={words.delay} max={600} step={0.02} text="{Math.round(words.delay)} milisegundos" onset={(v) => (words.delay = Math.round(v / 10) * 10)} ondone={() => setDelay(words.delay)} />{/snippet}

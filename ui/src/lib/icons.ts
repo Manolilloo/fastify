@@ -20,6 +20,7 @@ export const ICONS = {
   atras: '<path d="M14.500 5.500 8 12l6.500 6.500"/>',
   biblio: '<path d="M5 4.500v15M9.500 4.500v15M14 5l4.500 14.500"/>',
   orden: '<path d="M4 7.500h9M18.500 7.500H20M4 16.500h1.500M11 16.500h9"/><circle cx="15.700" cy="7.500" r="2.500"/><circle cx="8.300" cy="16.500" r="2.500"/>',
+  eq: '<path d="M6 4v4.200M6 13.200V20M12 4v8.700M12 17.700V20M18 4v2.200M18 11.200V20"/><circle cx="6" cy="10.700" r="2.500"/><circle cx="12" cy="15.200" r="2.500"/><circle cx="18" cy="8.700" r="2.500"/>',
   ajus: '<path d="M10.5 5.6L10.7 3.2L13.3 3.2L13.5 5.6L15.5 6.4L17.3 4.8L19.2 6.7L17.6 8.5L18.4 10.5L20.8 10.7L20.8 13.3L18.4 13.5L17.6 15.5L19.2 17.3L17.3 19.2L15.5 17.6L13.5 18.4L13.3 20.8L10.7 20.8L10.5 18.4L8.5 17.6L6.7 19.2L4.8 17.3L6.4 15.5L5.6 13.5L3.2 13.3L3.2 10.7L5.6 10.5L6.4 8.5L4.8 6.7L6.7 4.8L8.5 6.4Z"/><circle cx="12" cy="12" r="2.900"/>',
   cine: '<path d="M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3"/><path d="M10 9.300v5.400l4.500-2.700Z" fill="currentColor"/>',
   puntos: '<circle cx="5.500" cy="12" r="1.500" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.500" fill="currentColor" stroke="none"/><circle cx="18.500" cy="12" r="1.500" fill="currentColor" stroke="none"/>',

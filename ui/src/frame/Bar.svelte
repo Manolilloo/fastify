@@ -2,6 +2,7 @@
 <script lang="ts">
   import { api, app, artists, duration, isLiked, now, playing, time } from "../lib/api.svelte";
   import { like, songMenu } from "../lib/actions.svelte";
+  import { eq } from "../lib/eq.svelte";
   import { onframe, rise } from "../lib/motion";
   import { ui } from "../lib/nav.svelte";
   import { cycleRepeat, next, previous, setVolume, toggleMute, toggleShuffle } from "../lib/player";
@@ -55,7 +56,8 @@
     <Bi i="cine" t={ui.music ? "Cerrar el modo cine (Esc)" : "Modo cine (Ctrl+↑)"} id="bCine" aria-pressed={ui.music} onclick={() => (ui.music = !ui.music)} />
   </div>
   <div class="mas">
-    <Bi i="cola" t="Cola (Ctrl+J)" id="bCola" aria-pressed={ui.queue} onclick={() => (ui.queue = !ui.queue)} />
+    {#if eq.ready}<Bi i="eq" t={`Ecualizador (Ctrl+E)${eq.on ? ", encendido" : ""}`} id="bEq" data-puesto={eq.on || undefined} aria-pressed={ui.eq} onclick={() => { ui.queue = false; ui.eq = !ui.eq; }} />{/if}
+    <Bi i="cola" t="Cola (Ctrl+J)" id="bCola" aria-pressed={ui.queue} onclick={() => { ui.eq = false; ui.queue = !ui.queue; }} />
     <Bi i="mini" t="Ventana pequeña (Ctrl+M)" id="bMini" onclick={() => setMini("square")} />
     <button class="bi" aria-label={p?.muted ? "Volver a oír" : "Silenciar"} title={p?.muted ? "Volver a oír" : "Silenciar"} onclick={toggleMute} onwheel={(e) => setVolume((p?.volume ?? 1) - Math.sign(e.deltaY) * 0.05)}><Muda a="vol" b="mudo" on={!loud} /></button>
     <div onwheel={(e) => setVolume((p?.volume ?? 1) - Math.sign(e.deltaY) * 0.05)} role="presentation"><Slider class="vol" label="Volumen" value={loud} text="{Math.round(loud * 100)} %" onset={setVolume} /></div>

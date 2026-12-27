@@ -14,7 +14,7 @@ export async function setMini(shape: typeof ui.mini) {
   const fade = (a: number, b: number, ms: number) => document.body.animate([{ opacity: a }, { opacity: b }], { duration: calm() ? 60 : ms, easing: "ease-out", fill: "forwards" });
   const out = fade(1, 0, 120);
   await wait(calm() ? 60 : 130);
-  [ui.music, ui.queue] = [false, false];
+  [ui.music, ui.queue, ui.eq] = [false, false, false];
   const w = innerWidth;
   await invoke("mini", { shape: shape || null }).catch(() => {});
   ui.mini = shape;

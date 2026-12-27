@@ -1,5 +1,6 @@
 // Teclado de toda la app. Escribir en cualquier sitio ya busca.
 import { api } from "./api.svelte";
+import { eq } from "./eq.svelte";
 import { finder } from "./finder.svelte";
 import { back, forward, ui } from "./nav.svelte";
 import { jumpBy, next, previous } from "./player";
@@ -17,7 +18,8 @@ export function keys(e: KeyboardEvent) {
     return;
   }
   if (e.ctrlKey) {
-    if (k === "j") return run(() => (ui.queue = !ui.queue));
+    if (k === "j") return run(() => { ui.eq = false; ui.queue = !ui.queue; });
+    if (k === "e" && eq.ready) return run(() => { ui.queue = false; ui.eq = !ui.eq; });
     if (k === "m") return run(() => setMini("square"));
     if (k === "f" || k === "k") return run(() => finder.box?.focus());
     if (typing) return;

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import { app, offline, now, playing, start } from "./lib/api.svelte";
+  import { eq, loadEq } from "./lib/eq.svelte";
   import { keys } from "./lib/keys";
   import { followLyrics } from "./lib/lyrics.svelte";
   import { calm, enter, wake } from "./lib/motion";
@@ -10,6 +11,7 @@
   import { followMusic, spread } from "./lib/stage.svelte";
   import Backdrop from "./frame/Backdrop.svelte";
   import Bar from "./frame/Bar.svelte";
+  import Equalizer from "./frame/Equalizer.svelte";
   import LyricsSheet from "./frame/LyricsSheet.svelte";
   import Mini from "./frame/Mini.svelte";
   import Music from "./frame/Music.svelte";
@@ -40,7 +42,7 @@
   applyPrefs();
   followLyrics();
   followMusic();
-  start();
+  start().then(loadEq);
   // El estilo lee de aquí cómo está todo.
   $effect(() => {
     const d = document.documentElement.dataset, p = app.player;
@@ -49,6 +51,7 @@
     d.red = offline() ? "0" : "1";
     d.musica = ui.music ? "1" : "0";
     d.cola = ui.queue ? "1" : "0";
+    d.eq = ui.eq ? "1" : "0";
     d.mini = ui.mini;
     d.panel = ui.panel ? "abierto" : "tira";
     p?.clock;
@@ -82,6 +85,7 @@
   {#if slot}<Music {slot} />{/if}
   <Panel />
   <Queue />
+  {#if eq.ready}<Equalizer />{/if}
   <Bar bind:slot />
   <LyricsSheet />
 </div>
