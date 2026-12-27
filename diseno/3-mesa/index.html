@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mesa</title>
+<link rel="stylesheet" href="../comun/base.css"><link rel="stylesheet" href="mesa.css"></head>
+<body>
+<div id="mesa" aria-hidden="true"></div>
+<div id="marco" aria-hidden="true"><i><svg viewBox="0 0 11 11"><path d="M0 5.500h11"/></svg></i><i><svg viewBox="0 0 11 11"><path d="M.5.5h10v10H.5z"/></svg></i><i><svg viewBox="0 0 11 11"><path d="m.5.5 10 10M10.500.5l-10 10"/></svg></i></div>
+<main id="inicio">
+  <div class="cintas"><label id="busca" class="cinta"><span class="oculto-visual">Buscar</span><input id="buscar" type="text" placeholder="Escribe para buscar" autocomplete="off" spellcheck="false"></label><div class="antes"></div></div>
+  <div id="casa"></div><div id="hallado" aria-live="polite"></div>
+</main>
+<section id="musica" aria-label="Pantalla de música">
+  <div class="hueco"></div>
+  <div class="visor"><canvas></canvas><p class="oculto-visual"></p></div>
+  <div class="libreto"><div class="hoja"><div class="rollo"></div><p class="romaji" lang="ja-Latn"></p></div></div>
+</section>
+<nav id="panel" aria-label="Tus listas"></nav>
+<footer id="barra"><div class="aparato">
+  <div class="ranura"><div class="hueco" id="huecoBarra"></div></div>
+  <button id="abre" class="lcd" data-hace="musica" aria-label="Abrir la pantalla de música"><canvas></canvas></button>
+  <div class="posicion" aria-label="Posición en la canción"></div>
+  <div class="teclas"><button data-hace="ant" aria-label="Anterior"></button><button data-hace="toggle"></button><button data-hace="sig" aria-label="Siguiente"></button></div>
+  <div class="teclas fina"><button data-hace="gusta" aria-label="Me gusta"></button><span class="modos" role="group" aria-label="Letra"></span></div>
+  <div class="rueda" aria-label="Volumen"><i></i></div>
+</div></footer>
+<div id="viajera" aria-hidden="true"></div>
+<script src="../comun/colores.js"></script><script src="../comun/datos.js"></script><script src="../comun/motor.js"></script><script src="mesa.js"></script>
+</body></html>

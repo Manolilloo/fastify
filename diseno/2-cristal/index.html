@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cristal</title>
+<link rel="stylesheet" href="../comun/base.css"><link rel="stylesheet" href="cristal.css"></head>
+<body>
+<div id="fondo" aria-hidden="true"></div><div id="velo" aria-hidden="true"></div>
+<div id="marco" aria-hidden="true"><i><svg viewBox="0 0 11 11"><path d="M0 5.500h11"/></svg></i><i><svg viewBox="0 0 11 11"><path d="M.5.5h10v10H.5z"/></svg></i><i><svg viewBox="0 0 11 11"><path d="m.5.5 10 10M10.500.5l-10 10"/></svg></i></div>
+<main id="inicio">
+  <label id="busca"><span class="oculto-visual">Buscar</span><input id="buscar" type="text" placeholder="Busca una canción, un artista o una lista" autocomplete="off" spellcheck="false"></label>
+  <div id="casa"></div><div id="hallado" aria-live="polite"></div>
+</main>
+<section id="musica" aria-label="Pantalla de música">
+  <div class="hueco"></div>
+  <div class="titular"><h1></h1><p class="de"></p></div>
+  <div class="dicho"></div>
+  <div class="letra"><div class="rollo"></div></div>
+</section>
+<nav id="panel" aria-label="Tus listas"></nav>
+<footer id="barra">
+  <div class="canto" aria-label="Posición en la canción"><i class="luz"></i><span class="cursor"></span></div>
+  <div class="hueco" id="huecoBarra"></div>
+  <button id="abre" class="quien" data-hace="musica"><b></b><span></span></button>
+  <div class="mandos"><button data-hace="azar" aria-label="Aleatorio"></button><button data-hace="ant" aria-label="Anterior"></button><button data-hace="toggle"></button><button data-hace="sig" aria-label="Siguiente"></button><button data-hace="rep" aria-label="Repetir"></button></div>
+  <div class="mas"><span class="tiempo"></span><button data-hace="gusta" aria-label="Me gusta"></button><div class="modos" role="group" aria-label="Letra"></div><button data-hace="mudo" aria-label="Silenciar"></button><div class="vol" aria-label="Volumen"><i></i></div></div>
+</footer>
+<div id="viajera" aria-hidden="true"></div>
+<script src="../comun/colores.js"></script><script src="../comun/datos.js"></script><script src="../comun/motor.js"></script><script src="cristal.js"></script>
+</body></html>
