@@ -46,6 +46,8 @@ h2{font-size:var(--t3);font-weight:560;letter-spacing:-.018em;line-height:1.25}
 .cuatro{display:grid;grid-template:1fr 1fr/1fr 1fr;width:100%;height:100%}.cuatro>*{min-width:0;min-height:0;width:100%;height:100%;object-fit:cover}
 .arte[data-k=artist]>.frente{border-radius:50%}
 .arte[data-k=album]>.frente{right:13%;border-radius:calc(.3125rem*var(--redondo))}
+/* la portada va entera y la recorta la funda: si la recorta object-fit, Chromium la reduce sin suavizar y sale dentada */
+.arte[data-k=album]>.frente>img{width:calc(100%/.87);max-width:none;margin-left:calc(50% - 50%/.87);height:auto;aspect-ratio:1}
 .vinilo{position:absolute;z-index:-1;right:0;top:4%;height:92%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#0c0c0e 0 3%,var(--luz) 3.6% 16%,#0c0c0e 16.6% 18%,#0000 18.4%),conic-gradient(from 40deg,#ffffff26,#0000 12% 38%,#ffffff1c 50%,#0000 62% 88%,#ffffff26),repeating-radial-gradient(circle,#26262c 0 2px,#17171b 2px .25rem);box-shadow:0 .375rem 1.125rem #0006,inset 0 0 0 1.5px #ffffff4d;transition:translate .6s var(--sale),rotate .9s var(--sale)}
 .arte[data-k=list]>.frente{top:9%}.hoja2,.hoja3{position:absolute;z-index:-1;border-radius:var(--r2);transition:translate .5s var(--sale),rotate .5s var(--sale)}.hoja2{inset:4.5% 5% 12%;background:color-mix(in oklab,var(--luz) 62%,var(--base))}.hoja3{inset:0 10% 16%;background:color-mix(in oklab,var(--luz) 34%,var(--base))}
 .ficha:hover .vinilo,.portico:hover .vinilo{translate:5%;rotate:60deg}.ficha:hover .hoja2{translate:0 -2.5%;rotate:-1.6deg}.ficha:hover .hoja3{translate:0 -4%;rotate:2.4deg}.ficha:hover .frente img{scale:1.045}
