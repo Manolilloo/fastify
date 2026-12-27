@@ -3,7 +3,8 @@
 
 use crate::{
     AlbumHit, AlbumPage, ArtistHit, ArtistPage, Catalog, PlaylistPage, SearchKind, SearchResults,
-    http::{Http, Request, fetch},
+    gate::{Gate, Pace},
+    http::{Http, Request, check_status},
 };
 use mp_core::{AlbumRef, ArtistRef, ErrorKind, SourceError, SourceRef, Track};
 use serde_json::{Value, json};
@@ -13,13 +14,21 @@ const BASE: &str = "https://music.youtube.com/youtubei/v1/";
 /// Páginas de 100 como mucho al leer una lista: 5000 canciones.
 const MAX_PAGES: usize = 50;
 
+#[derive(Clone)]
 pub struct YouTube {
     http: Arc<dyn Http>,
+    gate: Arc<Gate>,
+    pace: Pace,
 }
 
 impl YouTube {
-    pub fn new(http: Arc<dyn Http>) -> Self {
-        Self { http }
+    pub fn new(http: Arc<dyn Http>, gate: Arc<Gate>) -> Self {
+        Self { http, gate, pace: Pace::Interactive }
+    }
+
+    /// El mismo catálogo a ritmo lento, para importar listas largas.
+    pub fn background(&self) -> Self {
+        Self { pace: Pace::Background, ..self.clone() }
     }
 
     fn call(&self, endpoint: &str, mut body: Value) -> Result<Value, SourceError> {
@@ -30,8 +39,23 @@ impl YouTube {
             .header("Content-Type", "application/json")
             .header("Origin", "https://music.youtube.com")
             .header("User-Agent", "Mozilla/5.0");
-        let v = fetch(&*self.http, &req)?;
+        self.gate.enter(self.pace)?;
+        let r = self.send(&req);
+        self.gate.report(&r);
+        let v = r?;
         serde_json::from_slice(&v).map_err(|e| changed(format!("respuesta ilegible: {e}")))
+    }
+}
+
+impl YouTube {
+    fn send(&self, req: &Request) -> Result<Vec<u8>, SourceError> {
+        let resp = self.http.open(req)?;
+        if resp.status == 403 {
+            // La página «Sorry…» de Google: demasiadas peticiones desde esta conexión.
+            return Err(SourceError::new(ErrorKind::RateLimited, "YouTube ha bloqueado las búsquedas por un rato"));
+        }
+        check_status(resp.status)?;
+        resp.bytes()
     }
 }
 

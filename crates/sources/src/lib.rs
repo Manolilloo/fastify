@@ -1,6 +1,7 @@
 //! Todo lo que habla con el exterior para encontrar y abrir música.
 //! YouTube vive entero en `youtube` y `ytdlp`: si un día falla, se cambian esas dos piezas y nada más.
 
+pub mod gate;
 pub mod http;
 pub mod import;
 pub mod youtube;

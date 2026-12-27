@@ -354,6 +354,14 @@ pub fn find(cat: &dyn Catalog, w: &Wanted, ids: &ArtistIds) -> Result<Found, Sou
     let main = w.artists.first().cloned().unwrap_or_default();
     let mut all: Vec<Candidate> = Vec::new();
 
+    // Con el código de la grabación, YouTube Music suele devolverla la primera. Si no la tiene, devuelve
+    // cualquier cosa: solo vale si además cuadran la duración y el título o el artista.
+    if let Some(isrc) = &w.isrc {
+        let got = cat.search(isrc, SearchKind::Songs)?.tracks;
+        if let Some(c) = got.first().and_then(|t| by_isrc(w, t)) {
+            return Ok(finish(vec![c]));
+        }
+    }
     let first = format!("{main} {}", w.title);
     if add(cat, w, ids, &first, SearchKind::Songs, &mut all)? {
         return Ok(finish(all));
@@ -367,6 +375,14 @@ pub fn find(cat: &dyn Catalog, w: &Wanted, ids: &ArtistIds) -> Result<Found, Sou
     }
     add(cat, w, ids, &first, SearchKind::Videos, &mut all)?;
     Ok(finish(all))
+}
+
+fn by_isrc(w: &Wanted, t: &Track) -> Option<Candidate> {
+    let m = compare(w, t);
+    let near = matches!((w.duration_ms, t.duration_ms), (Some(a), Some(b)) if a.abs_diff(b) <= 3000);
+    // Con el código exacto, un nombre en otro alfabeto o un disco recopilatorio ya no son motivo de duda.
+    let ok = m.verdict == Verdict::Sure || (near && m.verdict == Verdict::Doubtful && m.same_name);
+    ok.then(|| Candidate { track: t.clone(), score: m.score, verdict: Verdict::Sure, reasons: Vec::new() })
 }
 
 /// Busca, puntúa y añade. Devuelve si ya hay una segura.

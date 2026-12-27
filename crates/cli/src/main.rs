@@ -31,7 +31,7 @@ fn main() {
 type R = Result<(), Box<dyn std::error::Error>>;
 
 fn yt() -> YouTube {
-    YouTube::new(Arc::new(RealHttp::default()))
+    YouTube::new(Arc::new(RealHttp::default()), Arc::default())
 }
 
 fn search(q: &str) -> R {
@@ -58,7 +58,7 @@ fn open(id: &str) -> R {
 
 fn match_file(file: &str, out: &str) -> R {
     let lists = import::parse_file(file, &std::fs::read(file)?)?;
-    let (cat, ids) = (yt(), import::ArtistIds::default());
+    let (cat, ids) = (yt().background(), import::ArtistIds::default());
     let mut rows = Vec::new();
     for e in lists.iter().flat_map(|l| &l.entries) {
         let t = Instant::now();
@@ -68,7 +68,6 @@ fn match_file(file: &str, out: &str) -> R {
             Ok(f) => serde_json::json!({"wanted": e.wanted, "found": f, "ms": ms}),
             Err(x) => serde_json::json!({"wanted": e.wanted, "error": x, "ms": ms}),
         });
-        std::thread::sleep(std::time::Duration::from_millis(250));
     }
     std::fs::write(out, serde_json::to_vec_pretty(&rows)?)?;
     println!("{} canciones", rows.len());

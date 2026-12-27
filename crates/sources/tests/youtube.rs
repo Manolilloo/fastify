@@ -1,0 +1,102 @@
+//! Lectura de respuestas reales de YouTube Music, grabadas el 27-12-2026 y recortadas.
+
+use mp_core::ErrorKind;
+use mp_sources::{
+    Catalog, SearchKind,
+    gate::Gate,
+    http::{Fake, FakeHttp},
+    youtube::YouTube,
+};
+use std::sync::{Arc, atomic::Ordering};
+
+fn dir() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../pruebas/youtube")
+}
+fn yt(h: FakeHttp) -> YouTube {
+    YouTube::new(Arc::new(h), Arc::new(Gate::open()))
+}
+
+#[test]
+fn songs() {
+    let r = yt(FakeHttp::default().file("/search", dir().join("buscar-canciones.json")))
+        .search("yoasobi アイドル", SearchKind::Songs)
+        .unwrap();
+    assert_eq!(r.tracks.len(), 20);
+    let t = &r.tracks[0];
+    assert_eq!(
+        (t.title.as_str(), t.artist_line().as_str(), t.duration_ms, t.video),
+        ("アイドル", "YOASOBI", Some(214_000), false)
+    );
+    assert_eq!(t.album.as_ref().unwrap().name, "アイドル");
+    assert!(t.artists[0].id.as_deref().unwrap().starts_with("UC"));
+    assert!(t.cover.as_deref().unwrap().starts_with("https://"));
+    assert!(r.tracks.iter().all(|t| t.source.id.len() == 11 && !t.artists.is_empty() && t.duration_ms.is_some()));
+    // Las reproducciones no se cuelan como artista.
+    assert!(r.tracks.iter().flat_map(|t| &t.artists).all(|a| !a.name.contains("plays") && !a.name.contains('•')));
+}
+
+#[test]
+fn album_fills_what_rows_leave_out() {
+    let p = yt(FakeHttp::default().file("/browse", dir().join("album.json"))).album("MPREx").unwrap();
+    assert_eq!((p.album.title.as_str(), p.album.artist.as_str(), p.album.kind.as_str()), ("アイドル", "YOASOBI", "Single"));
+    assert_eq!(p.album.year.as_deref(), Some("2023"));
+    assert_eq!(p.tracks.len(), 1);
+    let t = &p.tracks[0];
+    assert_eq!(t.artist_line(), "YOASOBI");
+    assert_eq!(t.album.as_ref().unwrap().name, "アイドル");
+    assert!(t.cover.is_some() && t.duration_ms.is_some());
+}
+
+#[test]
+fn artist() {
+    let p = yt(FakeHttp::default().file("/browse", dir().join("artista.json"))).artist("UCx").unwrap();
+    assert_eq!(p.artist.name, "YOASOBI");
+    assert_eq!(p.top.len(), 5);
+    assert!(p.all_songs.as_deref().unwrap().starts_with("OLAK"));
+    assert!(!p.albums.is_empty() && !p.singles.is_empty());
+    assert!(
+        p.albums.iter().chain(&p.singles).all(|a| a.id.starts_with("MPRE") && !a.title.is_empty() && a.artist == "YOASOBI"),
+        "{:?}",
+        p.albums
+    );
+}
+
+#[test]
+fn playlist_with_a_second_page() {
+    let more = br#"{"onResponseReceivedActions":[{"appendContinuationItemsAction":{"continuationItems":[
+        {"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"aaaaaaaaaaa"},"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Otra"}]}}},{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Alguien"}]}}}]}},
+        {"musicResponsiveListItemRenderer":{"musicItemRendererDisplayPolicy":"MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT","flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Borrada"}]}}}]}}
+    ]}}]}"#;
+    let h = FakeHttp::default().on("\"continuation\"", Fake::Reply(200, more.to_vec())).file("/browse", dir().join("lista.json"));
+    let p = yt(h).playlist("PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI").unwrap();
+    assert_eq!(p.title, "Popular Music Videos");
+    assert_eq!((p.tracks.len(), p.unavailable), (13, 1));
+    assert_eq!(p.tracks[12].artist_line(), "Alguien");
+    assert!(p.tracks[0].video, "son videoclips");
+}
+
+#[test]
+fn failures_are_told_apart() {
+    let k = |f| yt(FakeHttp::default().on("/search", f)).search("x", SearchKind::Songs).unwrap_err().kind;
+    assert_eq!(k(Fake::Fail(ErrorKind::Offline)), ErrorKind::Offline);
+    assert_eq!(k(Fake::Reply(500, vec![])), ErrorKind::Transient);
+    assert_eq!(k(Fake::Reply(429, vec![])), ErrorKind::RateLimited);
+    assert_eq!(k(Fake::Reply(403, b"<title>Sorry...</title>".to_vec())), ErrorKind::RateLimited);
+    assert_eq!(k(Fake::Reply(200, b"<html>".to_vec())), ErrorKind::Outdated);
+    assert_eq!(k(Fake::Reply(200, b"{}".to_vec())), ErrorKind::Outdated);
+}
+
+#[test]
+fn a_block_stops_every_later_request() {
+    let h = Arc::new(FakeHttp::default().on("/search", Fake::Reply(403, vec![])));
+    let y = YouTube::new(h.clone(), Arc::new(Gate::open()));
+    for _ in 0..5 {
+        assert_eq!(y.search("x", SearchKind::Songs).unwrap_err().kind, ErrorKind::RateLimited);
+    }
+    assert_eq!(h.calls.load(Ordering::Relaxed), 1, "tras el bloqueo no se vuelve a molestar a YouTube");
+}
+
+#[test]
+fn empty_search_asks_nothing() {
+    assert!(yt(FakeHttp::default()).search("   ", SearchKind::Songs).unwrap().tracks.is_empty());
+}

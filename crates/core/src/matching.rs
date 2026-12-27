@@ -374,6 +374,8 @@ pub struct Match {
     pub reasons: Vec<String>,
     /// El artista está escrito en otro alfabeto y hay que confirmarlo por otra vía.
     pub artist_unverified: bool,
+    /// Coinciden el título o el artista, y no hay ninguna versión distinta por medio.
+    pub same_name: bool,
 }
 
 /// Lo que sabemos de la canción que buscamos.
@@ -533,7 +535,9 @@ pub fn compare(want: &Wanted, got: &Track) -> Match {
                 5001..=10000 => 0.5,
                 _ => 0.0,
             };
-            if d > 30_000 {
+            // Con título y artista en otro alfabeto, la duración es lo único que se puede comprobar.
+            let blind = title_other_script && artist_unverified;
+            if d > 30_000 || (blind && d > 2500) {
                 limit(Verdict::No, format!("dura {} s de diferencia", d / 1000), &mut reasons);
             } else if d > 5000 {
                 limit(Verdict::Doubtful, format!("dura {} s de diferencia", d / 1000), &mut reasons);
@@ -563,7 +567,8 @@ pub fn compare(want: &Wanted, got: &Track) -> Match {
     if got.video {
         score -= 0.03;
     }
-    Match { verdict: worst, score, reasons, artist_unverified }
+    let same_name = (title >= 0.92 || artist >= 0.85) && tag_fit == 1.0;
+    Match { verdict: worst, score, reasons, artist_unverified, same_name }
 }
 
 fn tag_name(t: &Tag) -> String {
@@ -711,6 +716,15 @@ mod tests {
         let m = compare(&w("Lemon", "Kenshi Yonezu", "", 256), &t("Lemon", "米津玄師", "Lemon", 256));
         assert_eq!(m.verdict, Verdict::Doubtful);
         assert!(m.artist_unverified);
+    }
+
+    #[test]
+    fn nothing_readable_and_another_length_is_another_song() {
+        // Caso real: «In Other Words» de 우늘 salía como dudosa de una canción que no tiene nada que ver.
+        assert_eq!(
+            v(&w("In Other Words", "우늘", "The Korean Love Songs", 288), &t("하늘 끝에서 흘린 눈물", "Junyfore", "Vol. 1", 269)),
+            Verdict::No
+        );
     }
 
     #[test]
