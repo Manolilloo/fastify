@@ -14,6 +14,10 @@ pub const RANGE: f64 = 12.0;
 const Q: f64 = std::f64::consts::SQRT_2;
 /// Lo que se mueve cada paso como mucho, en dB. Doce tardan medio segundo.
 pub(crate) const STEP: f64 = 0.125;
+/// Las que caben sin tocar. Por debajo, la banda de 16 kHz no existe: el filtro no se puede crear y mandarle una orden
+/// tumba libmpv. Un archivo así pasa antes a 44.100 Hz.
+const RATES: &str = "44100|48000|88200|96000|176400|192000|352800|384000|705600|768000";
+
 /// Parte el sonido sin tocarlo. En trozos muy cortos solo mientras algo se mueve: seguidos costarían un 7 % de un núcleo.
 pub(crate) const CUT: &str = "@cut:lavfi=[asetnsamples=n=960:p=0]";
 pub(crate) const STILL: &str = "960";
@@ -48,12 +52,15 @@ impl Gains {
 
     /// El filtro para `af`, empezando con estos valores.
     pub(crate) fn chain(&self) -> String {
-        let mut s = format!("@{LABEL}:lavfi=[volume@pre=volume={}:precision=double:eval=frame", db(self.volume));
+        let mut s = format!(
+            "@{LABEL}:lavfi=[aformat=sample_rates={RATES},volume@pre=volume={}:precision=double:eval=frame",
+            db(self.volume)
+        );
         for (i, (f, g)) in BANDS.iter().zip(self.bands).enumerate() {
             s += &format!(",equalizer@b{i}=f={f}:t=q:w={Q:.6}:g={g:.4}:r=f64");
         }
         // En coma flotante sencilla, como sale sin ecualizador: la salida de audio no tiene que reabrirse.
-        s + ",aformat=sample_fmts=fltp]"
+        s + &format!(",aformat=sample_fmts=fltp:sample_rates={RATES}]")
     }
 }
 

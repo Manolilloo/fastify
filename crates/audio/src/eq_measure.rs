@@ -358,3 +358,73 @@ fn cpu() -> f64 {
     println!("  memoria {:.1} MB", v.next().unwrap());
     c
 }
+
+/// WAV de 16 bits a cualquier ritmo y con los canales que sean.
+fn write_as(p: &Path, rate: u32, channels: u16, secs: u32) -> String {
+    let mut b = Vec::new();
+    let n = rate * secs * u32::from(channels) * 2;
+    b.extend(b"RIFF");
+    b.extend((36 + n).to_le_bytes());
+    b.extend(b"WAVEfmt ");
+    b.extend(16u32.to_le_bytes());
+    b.extend(1u16.to_le_bytes());
+    b.extend(channels.to_le_bytes());
+    b.extend(rate.to_le_bytes());
+    b.extend((rate * u32::from(channels) * 2).to_le_bytes());
+    b.extend((channels * 2).to_le_bytes());
+    b.extend(16u16.to_le_bytes());
+    b.extend(b"data");
+    b.extend(n.to_le_bytes());
+    for i in 0..rate * secs {
+        let v = ((2.0 * PI * 300.0 * f64::from(i) / f64::from(rate)).sin() * 6000.0) as i16;
+        for _ in 0..channels {
+            b.extend(v.to_le_bytes());
+        }
+    }
+    std::fs::write(p, b).unwrap();
+    p.to_string_lossy().into_owned()
+}
+
+/// Un archivo antiguo o de voz tiene menos agudos que las bandas de arriba.
+#[test]
+fn any_sample_rate() {
+    if dll().is_none() {
+        return;
+    }
+    let d = dir("ritmos");
+    let (m, rx) = open(&d, Output::Silent);
+    let bands = [6.0, 5.0, 3.0, 0.0, 0.0, 0.0, 0.0, -4.0, 3.0, 6.0];
+    let mut token = 0;
+    for rate in [8000, 11025, 22050, 32000, 44100, 192_000] {
+        for channels in [1, 2] {
+            let f = write_as(&d.join(format!("{rate}-{channels}.wav")), rate, channels, 2);
+            // Encendido con la canción sonando, y otra que entra con él ya puesto.
+            for already in [false, true] {
+                token += 1;
+                if !already {
+                    m.stop();
+                    m.equalizer(None);
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+                m.load(&Media { token, kind: MediaKind::File(f.clone()) }, 0, false);
+                while !matches!(rx.recv_timeout(Duration::from_secs(5)), Ok(PlayerEvent::Started { token: t, .. }) if t == token)
+                {
+                }
+                std::thread::sleep(Duration::from_millis(100));
+                let on = m.shared.string("af").is_some_and(|f| f.contains("equalizer"));
+                assert_eq!(on, already, "{rate}");
+                for up in [0.0, 1.0, 2.0] {
+                    m.equalizer(Some(Gains::new(0.0, bands.map(|b| b - up))));
+                    std::thread::sleep(Duration::from_millis(40));
+                }
+                std::thread::sleep(Duration::from_millis(300));
+                // Sigue sonando, y el filtro está vivo: acepta órdenes.
+                let g = Gains::new(0.0, bands);
+                assert!(m.shared.number("audio-out-params/samplerate").is_some(), "{rate}");
+                assert!(m.shared.send(&g, &g), "{rate} Hz, {channels} canales: el filtro no responde");
+            }
+        }
+    }
+    drop(m);
+    let _ = std::fs::remove_dir_all(d);
+}
