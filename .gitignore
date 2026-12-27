@@ -5,3 +5,4 @@ node_modules/
 /ui/dist/
 /src-tauri/gen/
 *.log
+/datos

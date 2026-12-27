@@ -99,6 +99,22 @@ fn search_play_like_and_history() {
     assert_eq!((i.library, i.ytdlp), ("normal", Ok("prueba".into())));
 }
 
+#[test]
+fn closed_list_of_requests() {
+    let t = T::new("api");
+    *t.net.catalog.lock().unwrap() = vec![track("a", "Uno")];
+    let call = |v| t.app.call(v);
+    let r = call(serde_json::json!({"cmd": "search", "args": {"query": "uno", "kind": "songs"}})).unwrap();
+    call(serde_json::json!({"cmd": "play_tracks", "args": {"tracks": r["tracks"], "start": 0}})).unwrap();
+    t.until("que suene", |a| a.player().status == Status::Playing);
+    let p = call(serde_json::json!({"cmd": "player"})).unwrap();
+    assert_eq!((p["status"].as_str(), p["song"]["title"].as_str()), (Some("playing"), Some("Uno")));
+    let r = call(serde_json::json!({"cmd": "import_file", "args": {"name": "l.txt", "data": "VW5vIC0gRG9z"}})).unwrap();
+    assert_eq!(r[0]["total"], 1);
+    assert!(call(serde_json::json!({"cmd": "format_disk"})).is_err());
+    assert!(call(serde_json::json!({"cmd": "seek", "args": {"ms": "x"}})).is_err());
+}
+
 const CSV: &str = "Track Name,Artist Name(s),Track Duration (ms),ISRC\n\
     Primera,Artista de prueba,200000,AAA111\n\
     Segunda,Artista de prueba,200000,\n\

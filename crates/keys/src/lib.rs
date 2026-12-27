@@ -225,10 +225,7 @@ mod tests {
         let t = Instant::now();
         let session = loop {
             let found = m.GetSessions().unwrap().into_iter().find(|s| {
-                s.TryGetMediaPropertiesAsync()
-                    .and_then(|p| p.join())
-                    .and_then(|p| p.Title())
-                    .is_ok_and(|x| x == title.as_str())
+                s.TryGetMediaPropertiesAsync().and_then(|p| p.join()).and_then(|p| p.Title()).is_ok_and(|x| x == title.as_str())
             });
             if let Some(s) = found {
                 break s;
