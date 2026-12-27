@@ -1,6 +1,8 @@
 //! Programa de consola para probar la lógica sin ventana.
 
+use mp_core::Track;
 use mp_core::format_ms;
+use mp_engine::{App, Command, Event, Paths, Status};
 use mp_sources::{
     Catalog, Resolver, SearchKind,
     http::RealHttp,
@@ -8,8 +10,6 @@ use mp_sources::{
     youtube::YouTube,
     ytdlp::{YtDlp, find_in_path},
 };
-use mp_core::Track;
-use mp_engine::{App, Command, Event, Paths, Status};
 use std::{
     path::PathBuf,
     sync::{Arc, mpsc},

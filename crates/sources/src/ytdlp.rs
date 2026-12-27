@@ -199,7 +199,9 @@ fn run(mut c: Command, timeout: Duration) -> Result<Output, SourceError> {
 /// Traduce los mensajes de yt-dlp a algo que la app sepa tratar.
 pub fn classify(stderr: &str) -> SourceError {
     let line = stderr.lines().rev().find(|l| l.contains("ERROR")).or_else(|| stderr.lines().last()).unwrap_or_default();
-    let low = line.to_lowercase();
+    // Sin el identificador del vídeo: «0GEoiLdCkUM» contiene «geo» y parecía un bloqueo por país.
+    let text = line.split_once("[youtube] ").and_then(|(_, r)| r.split_once(": ")).map_or(line, |x| x.1);
+    let low = text.to_lowercase();
     let has = |w: &[&str]| w.iter().any(|x| low.contains(x));
     let (kind, msg) = if has(&[
         "getaddrinfo",
@@ -207,14 +209,22 @@ pub fn classify(stderr: &str) -> SourceError {
         "network is unreachable",
         "no address associated",
         "winerror 10051",
+        "winerror 10061",
         "winerror 10065",
+        "failed to establish a new connection",
     ]) {
         (ErrorKind::Offline, "sin conexión con YouTube")
     } else if has(&["not a bot", "429", "rate-limit", "rate limit", "too many requests"]) {
         (ErrorKind::RateLimited, "YouTube pide ir más despacio")
     } else if has(&["confirm your age", "age-restricted"]) {
         (ErrorKind::Unavailable, "vídeo con restricción de edad")
-    } else if has(&["not available in your country", "not made this video available", "blocked it in your country", "geo"]) {
+    } else if has(&[
+        "not available in your country",
+        "not made this video available",
+        "blocked it in your country",
+        "geo restrict",
+        "geo-restrict",
+    ]) {
         (ErrorKind::Unavailable, "bloqueado en este país")
     } else if has(&[
         "private video",
@@ -301,6 +311,17 @@ mod tests {
     use super::*;
     use crate::http::{Fake, FakeHttp};
     use std::io::Write;
+
+    #[test]
+    fn video_id_is_not_part_of_the_reason() {
+        let net = "Unable to download API page: ('Unable to connect to proxy', NewConnectionError(\"[WinError 10061]\"))";
+        assert_eq!(classify(&format!("ERROR: [youtube] 0GEoiLdCkUM: {net}")).kind, ErrorKind::Offline);
+        assert_eq!(classify("ERROR: [youtube] x429sslgeo1: Private video. Sign in").kind, ErrorKind::Unavailable);
+        assert_eq!(
+            classify("ERROR: [youtube] aaaaaaaaaaa: This video is not available from your location due to geo restriction").kind,
+            ErrorKind::Unavailable
+        );
+    }
 
     #[test]
     fn messages() {

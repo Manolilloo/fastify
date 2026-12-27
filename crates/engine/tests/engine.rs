@@ -141,7 +141,8 @@ fn without_replacement_it_skips_but_not_forever() {
     let s = r.play(&["a", "b"]);
     r.playing("b");
     assert_eq!(r.notices(), ["skipped"]);
-    assert!(r.lib.song(s[0]).unwrap().unwrap().unavailable);
+    let s0 = s[0];
+    assert!(r.lib.song(s0).unwrap().unwrap().unavailable);
     // Si no suena ninguna, se para y lo dice.
     let ids = ["m1", "m2", "m3", "m4", "m5", "m6", "m7"];
     for i in ids {
@@ -155,6 +156,7 @@ fn without_replacement_it_skips_but_not_forever() {
     r.net.break_id("a", None);
     r.play(&["a"]);
     r.playing("a");
+    assert!(!r.lib.song(s0).unwrap().unwrap().unavailable);
 }
 
 #[test]

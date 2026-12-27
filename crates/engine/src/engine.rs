@@ -627,6 +627,12 @@ impl Actor {
                 p.started = true;
                 p.duration_ms = duration_ms.or(p.duration_ms);
                 p.clock = Clock { position_ms: p.start_ms.into(), at_ms: Clock::now_ms(), rate: 0.0 };
+                if p.song.unavailable {
+                    // Había vuelto: que conste.
+                    let _ = self.d.library.set_available(&p.source, true);
+                    p.song.unavailable = false;
+                    self.current_song = Some(p.song.clone());
+                }
                 (self.problem, self.retries, self.stalled) = (None, 0, None);
                 self.plan_next();
                 self.save_soon();
