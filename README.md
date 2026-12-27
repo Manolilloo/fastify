@@ -2,9 +2,11 @@
 
 **Fastify es un reproductor de música para Windows.** Buscas una canción y suena, gratis, sin anuncios y sin crear una cuenta. La música sale de YouTube Music; las letras, de LRCLIB. Está hecho para uso propio y de unos amigos.
 
-<p><img src="docs/media/letra.webp" alt="El modo cine: a la izquierda, la portada; a la derecha, la letra se ilumina palabra por palabra mientras suena" width="100%"></p>
+<p><img src="docs/media/buscar.webp" alt="Se busca «yoasobi» y salen sus canciones; después se busca «karol g», se pone PROVENZA y la app cambia de color" width="100%"></p>
 
 ## La letra, palabra por palabra
+
+<p><img src="docs/media/letra.webp" alt="El modo cine: a la izquierda, la portada; a la derecha, la letra se ilumina palabra por palabra mientras suena" width="100%"></p>
 
 El modo cine llena la ventana con la portada y la letra, que se ilumina al ritmo de la voz. Se abre con `Ctrl+↑`.
 
@@ -18,7 +20,7 @@ El japonés sale con la lectura encima de los kanji y la pronunciación debajo; 
 
 ## Se tiñe con lo que suena
 
-<p><img src="docs/media/inicio.webp" alt="La pantalla de Inicio cambia de color, del naranja al azul y al morado, al poner canciones con portadas distintas" width="100%"></p>
+<p><img src="docs/media/inicio.webp" alt="La pantalla de Inicio pasa del morado al rojo, al azul y al gris al poner canciones de YOASOBI, Bad Bunny, NewJeans y Daddy Yankee" width="100%"></p>
 
 El fondo, los botones y el texto toman el color de la portada. Inicio reúne lo último que has puesto, tus mezclas y canciones parecidas a las que te gustan.
 
@@ -50,25 +52,17 @@ Fondo, desenfoque, color, tamaño, esquinas, tipo de letra, cantidad de movimien
 
 ## Instalar
 
-Todavía no hay instalador: de momento se compila. Hacen falta Windows 11, [Rust](https://rustup.rs) con las herramientas de C++ de Visual Studio, y [Node.js](https://nodejs.org).
+Fastify es para Windows 11. El instalador trae todo lo que hace falta y no pide permisos de administrador.
 
-1. Descarga las dos piezas externas, yt-dlp y libmpv. El script comprueba la huella de cada una:
+1. Abre `Fastify_0.1.0_x64-setup.exe`. De momento no se descarga de aquí: te lo pasa quien te haya enseñado la app.
+2. No lleva firma digital, así que Windows puede avisar de que no lo reconoce. Si te fías de quien te lo pasa, pulsa **Más información** y **Ejecutar de todas formas**.
+3. Para desinstalarla, ve a Configuración › Aplicaciones. Tu música y tus listas se conservan, salvo que marques que se borren.
 
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File scripts\preparar.ps1
-   ```
-
-2. Compila y abre la app. La primera vez tarda unos minutos:
-
-   ```powershell
-   .\abrir.cmd
-   ```
-
-Para actualizarla, sal antes desde el icono de la bandeja.
+No se actualiza sola: para poner una versión nueva, abre su instalador encima.
 
 ## Tus datos
 
-Tu biblioteca, tus listas, el historial y las descargas se guardan en la carpeta `datos` del proyecto y no salen de tu ordenador. No hay cuentas ni servidor propio.
+Tu biblioteca, tus listas, el historial y las descargas se guardan en `%LOCALAPPDATA%\propio.musicplayer` y no salen de tu ordenador. No hay cuentas ni servidor propio.
 
 Fastify se conecta con:
 
@@ -89,9 +83,21 @@ Fastify se conecta con:
 
 La lógica está en Rust y no sabe nada de la interfaz, hecha con Svelte 5 sobre Tauri 2. Las dos hablan por una lista cerrada de [órdenes y eventos](docs/API.md).
 
+Hacen falta [Rust](https://rustup.rs) con las herramientas de C++ de Visual Studio y [Node.js](https://nodejs.org).
+
 ```powershell
+# Descarga yt-dlp y libmpv y comprueba su huella
+powershell -ExecutionPolicy Bypass -File scripts\preparar.ps1
+
+# Compila y abre la app, con los datos en la carpeta del proyecto
+.\abrir.cmd
+
+# Pruebas
 cargo test --workspace
 npm --prefix ui run check
+
+# Crea el instalador en target\instalador\release\bundle\nsis
+powershell -ExecutionPolicy Bypass -File scripts\instalador.ps1
 ```
 
 <details>
@@ -111,7 +117,7 @@ npm --prefix ui run check
 | `ui` | La interfaz |
 | `diseno` | Los tres diseños entre los que se eligió |
 
-El [estado del proyecto](docs/ESTADO.md) recoge lo medido, lo probado y lo que falta. Los clips de esta página se graban con música, portadas y letras inventadas: [así se hacen](docs/ESCENAS.md).
+El [estado del proyecto](docs/ESTADO.md) recoge lo medido, lo probado y lo que falta. Las letras que se ven en esta página son inventadas: [así se graban los clips](docs/ESCENAS.md).
 
 </details>
 
@@ -121,4 +127,4 @@ Con [yt-dlp](https://github.com/yt-dlp/yt-dlp), [mpv](https://mpv.io), [LRCLIB](
 
 El código de Fastify tiene [licencia MIT](LICENSE).
 
-Fastify no tiene relación con YouTube, Google, Spotify ni Dolby, ni con el framework Fastify para Node.js. Reproducir YouTube fuera de sus aplicaciones va contra sus condiciones de uso: úsalo para ti, bajo tu responsabilidad, y apoya a los artistas que escuchas.
+Fastify no tiene relación con YouTube, Google, Spotify ni Dolby, ni con el framework Fastify para Node.js. Las portadas y los nombres de las canciones que se ven aquí son de sus dueños. Reproducir YouTube fuera de sus aplicaciones va contra sus condiciones de uso: úsalo para ti, bajo tu responsabilidad, y apoya a los artistas que escuchas.

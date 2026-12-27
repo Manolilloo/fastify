@@ -2,6 +2,8 @@
 
 Seis escenas que enseñan la app con música, portadas y letras inventadas. Nada de lo que sale es de nadie más, y no hace falta conexión.
 
+En el README, los clips donde se lee la letra salen de aquí. Los de buscar, Inicio, ecualizador y Ajustes se grabaron con canciones reales, también con `MP_DATA` y sin sonido.
+
 ## Preparar la biblioteca
 
 Hacen falta Python con Pillow, ffmpeg y la app compilada. Desde la carpeta del proyecto, en PowerShell:
