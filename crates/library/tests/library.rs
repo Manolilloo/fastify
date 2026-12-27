@@ -243,6 +243,19 @@ fn wav(ms: u32) -> Vec<u8> {
     v
 }
 
+/// Suenan aunque no sepamos leer sus etiquetas: entran con su nombre.
+#[test]
+fn files_without_readable_tags() {
+    let d = dir("sin-etiquetas");
+    for f in ["Grupo - Tema.mka", "07 - Otro.ec3", "roto.flac"] {
+        fs::write(d.join(f), b"x").unwrap();
+    }
+    let t = mp_library::files::read_track(&d.join("Grupo - Tema.mka")).unwrap();
+    assert_eq!((t.title.as_str(), t.artists[0].name.as_str(), t.duration_ms), ("Tema", "Grupo", None));
+    let r = Library::in_memory().unwrap().scan(&d, &mut |_, _| {}).unwrap();
+    assert_eq!((r.total, r.added, r.unreadable), (3, 2, 1));
+}
+
 #[test]
 fn local_files() {
     let d = dir("archivos");

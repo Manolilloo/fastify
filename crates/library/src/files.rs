@@ -20,8 +20,9 @@ use std::{
     time::UNIX_EPOCH,
 };
 
-const EXTENSIONS: &[&str] =
-    &["mp3", "flac", "m4a", "aac", "ogg", "opus", "wav", "wma", "aiff", "aif", "ape", "wv", "webm", "mka"];
+const EXTENSIONS: &[&str] = &["mp3", "flac", "m4a", "aac", "ogg", "opus", "wav", "wma", "aiff", "aif", "ape", "wv"];
+/// Suenan, pero no sabemos leer sus etiquetas: valen por su nombre. Aquí suele venir el multicanal y el Dolby Atmos.
+const UNTAGGED: &[&str] = &["mka", "webm", "ac3", "eac3", "ec3", "thd"];
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct ScanResult {
@@ -34,14 +35,21 @@ pub struct ScanResult {
 }
 
 pub fn is_audio(p: &Path) -> bool {
-    p.extension().and_then(|e| e.to_str()).is_some_and(|e| EXTENSIONS.contains(&e.to_lowercase().as_str()))
+    has_extension(p, EXTENSIONS) || has_extension(p, UNTAGGED)
+}
+fn has_extension(p: &Path, of: &[&str]) -> bool {
+    p.extension().and_then(|e| e.to_str()).is_some_and(|e| of.contains(&e.to_lowercase().as_str()))
 }
 
 /// Ficha de un archivo a partir de sus etiquetas; si no tiene, de su nombre.
 pub fn read_track(p: &Path) -> Option<Track> {
-    let f = lofty::read_from_path(p).ok()?;
-    let duration_ms = u32::try_from(f.properties().duration().as_millis()).ok().filter(|d| *d > 0);
-    let tag = f.primary_tag().or_else(|| f.first_tag());
+    let f = match lofty::read_from_path(p) {
+        Ok(f) => Some(f),
+        Err(_) if has_extension(p, UNTAGGED) && p.is_file() => None,
+        Err(_) => return None,
+    };
+    let duration_ms = f.as_ref().and_then(|f| u32::try_from(f.properties().duration().as_millis()).ok()).filter(|d| *d > 0);
+    let tag = f.as_ref().and_then(|f| f.primary_tag().or_else(|| f.first_tag()));
     let clean = |s: Option<std::borrow::Cow<str>>| s.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
     let stem = p.file_stem()?.to_string_lossy().trim().to_string();
     let (by_name_artist, by_name_title) = match stem.split_once(" - ") {
