@@ -18,13 +18,15 @@ use std::{
         Arc, Condvar, Mutex, MutexGuard, Weak,
         atomic::{AtomicBool, AtomicU64, Ordering},
     },
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 const CHUNK: u64 = 256 << 10;
 /// Tramos por petición: pocos al principio, para que suene cuanto antes.
 const FIRST: u64 = 2;
 const MANY: u64 = 8;
+/// Cuánto vale un enlace que se dejó a medias. Caducan a las 6 horas; nunca salen de la memoria.
+const LINK_LIFE: Duration = Duration::from_secs(3600);
 /// Cada descarga usa su propio archivo: una que se abandona no pisa a la que empieza.
 static SERIAL: AtomicU64 = AtomicU64::new(0);
 
@@ -62,6 +64,8 @@ struct Inner {
     /// La siguiente canción, que se baja aunque nadie la lea todavía.
     held: Mutex<Option<Arc<Download>>>,
     events: Mutex<Option<Listener>>,
+    /// Enlaces de canciones que se saltaron antes de acabar de bajarlas: al volver a ellas no se piden otra vez.
+    links: Mutex<HashMap<String, (Instant, Playable)>>,
     /// Unidad de espera entre reintentos; las pruebas la acortan.
     beat: Duration,
 }
@@ -109,6 +113,7 @@ impl AudioCache {
                 active: Mutex::default(),
                 held: Mutex::default(),
                 events: Mutex::default(),
+                links: Mutex::default(),
                 beat: Duration::from_secs(1),
             }),
         };
@@ -304,19 +309,30 @@ impl Inner {
 
     /// `Ok(true)` si se ha completado; `Ok(false)` si se ha dejado porque ya no hacía falta.
     fn download(&self, d: &Download) -> Result<bool, SourceError> {
-        let mut link: Option<Playable> = None;
+        let mut link: Option<(Instant, Playable)> = None;
+        let mut reused = false;
         let mut file: Option<File> = None;
         let (mut failures, mut forbidden, mut stalled, mut asked) = (0u32, 0u32, false, 0u64);
         loop {
             if d.abandon() {
+                if let Some(l) = link.filter(|_| forbidden == 0) {
+                    let mut links = lock(&self.links);
+                    links.retain(|_, l| l.0.elapsed() < LINK_LIFE);
+                    links.insert(d.id.clone(), l);
+                }
                 return Ok(false);
             }
             let step = (|| {
                 let l = match &link {
                     Some(l) => l,
                     None => {
-                        let l = self.resolver.resolve(&d.id)?;
-                        let early = l.available_at.unwrap_or(0).saturating_sub(unix());
+                        let kept = lock(&self.links).remove(&d.id).filter(|l| l.0.elapsed() < LINK_LIFE);
+                        reused = kept.is_some();
+                        let l = match kept {
+                            Some(l) => l,
+                            None => (Instant::now(), self.resolver.resolve(&d.id)?),
+                        };
+                        let early = l.1.available_at.unwrap_or(0).saturating_sub(unix());
                         // Nunca más de unos segundos: si el reloj del PC va mal, no se espera de más.
                         d.pause(Duration::from_secs(early.min(8)));
                         link.insert(l)
@@ -324,7 +340,7 @@ impl Inner {
                 };
                 let Some((from, to)) = lock(&d.state).next_range(if asked < 2 { FIRST } else { MANY }) else { return Ok(true) };
                 asked += 1;
-                self.fetch(d, l, from, to, &mut file)?;
+                self.fetch(d, &l.1, from, to, &mut file)?;
                 Ok(false)
             })();
             match step {
@@ -342,6 +358,7 @@ impl Inner {
                     forbidden = 0;
                 }
                 // 403 o 410: enlace caducado o todavía no aceptado. Primero se espera, luego se pide otro.
+                Err(Problem::Link) if std::mem::take(&mut reused) => link = None,
                 Err(Problem::Link) => {
                     forbidden += 1;
                     if forbidden > 5 {

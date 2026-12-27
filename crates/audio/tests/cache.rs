@@ -117,8 +117,11 @@ impl Resolver for Server {
     }
 }
 
+fn dir_of(name: &str) -> PathBuf {
+    std::env::temp_dir().join(format!("mp-cache-{name}-{}", std::process::id()))
+}
 fn dir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("mp-cache-{name}-{}", std::process::id()));
+    let d = dir_of(name);
     let _ = fs::remove_dir_all(&d);
     d
 }
@@ -152,6 +155,25 @@ fn whole_file_then_from_disk() {
     let n = s.requests.load(SeqCst);
     assert!(all(&c, "a") == s.data);
     assert_eq!((s.requests.load(SeqCst), s.resolves.load(SeqCst)), (n, 1), "la segunda vez no usa la red");
+}
+
+#[test]
+fn going_back_to_a_skipped_song_does_not_ask_again() {
+    let s = Server::new(20 * MB);
+    *s.slow.lock().unwrap() = Duration::from_millis(10);
+    let (c, _rx) = cache("volver", &s, u64::MAX);
+    let skip = || {
+        c.open("a").read_exact(&mut [0u8; 10]).unwrap();
+        // Hasta que la suelta del todo.
+        until("dejarla", || fs::read_dir(dir_of("volver")).unwrap().count() == 0);
+    };
+    skip();
+    skip();
+    assert_eq!(s.resolves.load(SeqCst), 1);
+    // Si el enlace ya no vale, se pide otro sin esperar ni molestar.
+    s.valid_link.store(2, SeqCst);
+    assert!(all(&c, "a") == s.data);
+    assert_eq!(s.resolves.load(SeqCst), 2);
 }
 
 #[test]
