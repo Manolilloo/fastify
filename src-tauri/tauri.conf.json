@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "musicplayer-propio",
+  "productName": "Fastify",
   "identifier": "propio.musicplayer",
   "build": { "frontendDist": "../ui/dist" },
   "app": {

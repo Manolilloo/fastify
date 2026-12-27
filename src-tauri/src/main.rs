@@ -138,6 +138,11 @@ async fn pick_folder(w: WebviewWindow) -> Option<String> {
 
 const MIN: LogicalSize<f64> = LogicalSize::new(560.0, 440.0);
 
+/// El nombre de la app se cambia en tauri.conf.json.
+fn name(h: &AppHandle) -> &str {
+    h.config().product_name.as_deref().unwrap_or_default()
+}
+
 fn open_window(h: &AppHandle) {
     if let Some(w) = h.get_webview_window("main") {
         let _ = w.unminimize();
@@ -146,7 +151,7 @@ fn open_window(h: &AppHandle) {
         return;
     }
     let made = WebviewWindowBuilder::new(h, "main", WebviewUrl::default())
-        .title("musicplayer-propio")
+        .title(name(h))
         .inner_size(1280.0, 800.0)
         .min_inner_size(MIN.width, MIN.height)
         .decorations(false)
@@ -231,7 +236,7 @@ fn setup(h: &AppHandle, shared: &Shared) -> Result<(), Box<dyn std::error::Error
         &[&item("open", "Abrir")?, &item("toggle", "Reproducir o pausar")?, &item("next", "Siguiente")?, &item("quit", "Salir")?],
     )?;
     let s = shared.clone();
-    let mut tray = TrayIconBuilder::new().menu(&menu).show_menu_on_left_click(false).tooltip("musicplayer-propio");
+    let mut tray = TrayIconBuilder::new().menu(&menu).show_menu_on_left_click(false).tooltip(name(h));
     if let Some(i) = h.default_window_icon() {
         tray = tray.icon(i.clone());
     }

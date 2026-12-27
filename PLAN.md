@@ -1,6 +1,6 @@
-# Plan: reproductor musical propio
+# Plan de Fastify
 
-Nombre provisional: `musicplayer-propio`. El porqué de cada decisión está en [ANALISIS.md](ANALISIS.md); si los dos se contradicen, manda este.
+El porqué de cada decisión está en [ANALISIS.md](ANALISIS.md); si los dos se contradicen, manda este.
 
 ## Qué es
 
@@ -75,5 +75,4 @@ Traducción automática, visualizador, sincronizar con el móvil, plugins extern
 
 ## Por decidir
 
-- El nombre.
 - La lista de unas 100 canciones para la fase 0.

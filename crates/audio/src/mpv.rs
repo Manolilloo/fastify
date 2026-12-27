@@ -227,7 +227,7 @@ impl Mpv {
                 ("audio-display", "no"),
                 ("vo", "null"),
                 ("idle", "yes"),
-                ("audio-client-name", "musicplayer-propio"),
+                ("audio-client-name", "Fastify"),
                 // La caché ya guarda la canción en disco: aquí basta con un colchón corto.
                 ("cache", "yes"),
                 ("demuxer-max-bytes", "6MiB"),
