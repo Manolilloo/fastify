@@ -29,9 +29,10 @@ fn main() {
         ["salidas", folder] => outputs(folder),
         ["despues", songs @ ..] => after(songs),
         ["inicio", songs @ ..] => home(songs),
+        ["orden", all @ ..] if !all.is_empty() => orders(all),
         _ => {
             eprintln!(
-                "Uso:\n  mp buscar <texto>\n  mp abrir <id de vídeo>\n  mp emparejar <lista.csv> <salida.json>\n  mp letras <emparejado.json> <salida.json>\n  mp sonar <emparejado.json> <salida.json> <cuántas>   mide cuánto tarda en sonar cada una\n  mp larga <emparejado.json> <minutos>                 suena sin parar y apunta cada corte\n  mp salidas <carpeta con música>                      pasa por todas las salidas de audio sin parar\n  mp despues <texto>...                                pone cada canción y dice qué sonaría después\n  mp inicio <texto>...                                 guarda esas canciones y enseña el Inicio que sale\nCon MP_SILENT=1 no sale sonido por los altavoces."
+                "Uso:\n  mp buscar <texto>\n  mp abrir <id de vídeo>\n  mp emparejar <lista.csv> <salida.json>\n  mp letras <emparejado.json> <salida.json>\n  mp sonar <emparejado.json> <salida.json> <cuántas>   mide cuánto tarda en sonar cada una\n  mp larga <emparejado.json> <minutos>                 suena sin parar y apunta cada corte\n  mp salidas <carpeta con música>                      pasa por todas las salidas de audio sin parar\n  mp despues <texto>...                                pone cada canción y dice qué sonaría después\n  mp inicio <texto>...                                 guarda esas canciones y enseña el Inicio que sale\n  mp orden <json>...                                   órdenes de docs/API.md, una cada 8 segundos\nCon MP_SILENT=1 no sale sonido por los altavoces."
             );
             std::process::exit(2);
         }
@@ -235,6 +236,19 @@ fn long_run(json: &str, minutes: f64) -> R {
 }
 
 /// Cambia de salida con la música puesta y comprueba que el reloj no se para ni salta.
+/// Lo mismo que pide la interfaz, para ver qué contesta.
+fn orders(all: &[&str]) -> R {
+    let (tx, _rx) = mpsc::channel();
+    let a = app(tx)?;
+    for (i, o) in all.iter().enumerate() {
+        if i > 0 {
+            std::thread::sleep(Duration::from_secs(8));
+        }
+        println!("{}", a.call(serde_json::from_str(o)?)?);
+    }
+    Ok(())
+}
+
 /// Guarda la primera canción que sale al buscar cada texto y enseña el Inicio que se prepara con ellas.
 fn home(songs: &[&str]) -> R {
     use mp_engine::groups::Card;

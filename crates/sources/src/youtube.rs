@@ -110,7 +110,7 @@ impl Catalog for YouTube {
             artist: joined(&h["straplineTextOne"]),
             kind: subtitle.first().copied().unwrap_or_default().into(),
             year: subtitle.iter().find(|s| is_year(s)).map(|s| s.to_string()),
-            cover: cover(h),
+            cover: cover(&h["thumbnail"]),
         };
         let ctx =
             Context { album: AlbumRef { name: album.title.clone(), id: Some(id.into()) }, artists, cover: album.cover.clone() };
@@ -171,7 +171,7 @@ impl Catalog for YouTube {
         let d = self.call("browse", json!({"browseId": format!("VL{id}")}))?;
         let h = first(&d, "musicResponsiveHeaderRenderer")
             .ok_or_else(|| SourceError::new(ErrorKind::Unavailable, "la lista no existe, es privada o está vacía"))?;
-        let (title, cover) = (joined(&h["title"]), cover(h));
+        let (title, cover) = (joined(&h["title"]), cover(&h["thumbnail"]));
         let (tracks, unavailable) = self.shelf(d)?;
         Ok(PlaylistPage { id: id.into(), title, tracks, unavailable, cover })
     }

@@ -72,6 +72,16 @@ La lógica está hecha y probada en la app real; el diseño la usa con una sola 
 - Las canciones propias del disco no dan sugerencias, porque no tienen vídeo de YouTube del que partir.
 - Lo escuchado antes de esta versión no sabe de qué lista o álbum venía: solo sale como canción suelta.
 
+## Música parecida y recomendaciones
+
+Probado con YouTube de verdad el 27-12-2026, sin sonido y con datos aparte.
+
+- **Qué suena después.** Se puso una canción suelta de cuatro estilos («アイドル» de YOASOBI, «MALAMENTE» de ROSALÍA, «Blinding Lights» de The Weeknd y «オトノケ» de Creepy Nuts). Cada una sonó a los 1,7-2,0 s y tuvo 20 parecidas detrás a los 3,4-3,9 s. Ninguna repetía título ni era una versión de la que sonaba.
+- **Inicio.** Con 7 canciones guardadas salen 14 filas. La primera preparación tarda más de un minuto y medio, porque va despacio con YouTube, y enseña lo que va llegando. Ya preparado, se pide en 2 ms sin optimizar.
+- **Pantalla de canción.** Contesta al momento y se completa en menos de 8 s.
+- La biblioteca se actualiza sin perder nada: comprobado con dos copias de datos de prueba.
+- Las parecidas son las que da YouTube Music, así que a veces se cuela alguna de otro estilo.
+
 ## Descargas sin conexión
 
 Probadas en la app real con un sencillo de tres canciones, descargado entero desde la ventana:

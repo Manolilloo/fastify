@@ -75,6 +75,9 @@ fn album_plays_the_song_and_not_its_video() {
     // Sin la lista, el álbum se ve igual.
     let old = ids(page());
     assert_eq!((old.len(), old[0].clone()), (3, ("SX_ViT4Ra7k".into(), true)));
+    // La cabecera trae también la foto del artista: la portada es la del disco.
+    let p = yt(page()).album("MPREx").unwrap();
+    assert!(p.album.cover.as_deref().unwrap().contains("/Yiqnzq5SfMrNjf9X") && p.tracks.iter().all(|t| t.cover == p.album.cover));
 }
 
 #[test]

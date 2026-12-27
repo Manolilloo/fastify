@@ -281,6 +281,7 @@ fn local_files() {
 
 #[test]
 fn killed_while_writing() {
+    use std::io::BufRead;
     // Otro proceso escribe sin parar y se le mata: la base tiene que abrir y conservar lo confirmado.
     if let Ok(p) = std::env::var("MP_VICTIMA") {
         let (l, _) = Library::open(p).unwrap();
@@ -296,16 +297,23 @@ fn killed_while_writing() {
         let mut c = std::process::Command::new(std::env::current_exe().unwrap())
             .args(["killed_while_writing", "--exact", "--nocapture"])
             .env("MP_VICTIMA", &path)
-            .stdout(std::process::Stdio::null())
+            .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::null())
             .spawn()
             .unwrap();
-        std::thread::sleep(std::time::Duration::from_millis(250 + round * 40));
+        // Cada número es una canción ya confirmada. Se le mata un rato después de la primera, tarde lo que tarde en arrancar.
+        let mut lines = std::io::BufReader::new(c.stdout.take().unwrap()).lines().map_while(Result::ok);
+        let number = |s: &String| s.trim().parse::<usize>().ok();
+        let first = lines.by_ref().find_map(|s| number(&s)).expect("no llega a escribir");
+        let rest = std::thread::spawn(move || lines.filter_map(|s| number(&s)).last());
+        std::thread::sleep(std::time::Duration::from_millis(100 + round * 40));
         c.kill().unwrap();
         c.wait().unwrap();
+        let done = rest.join().unwrap().unwrap_or(first) + 1;
         let (l, o) = Library::open(&path).unwrap();
         assert_eq!(o, Opened::Normal, "vuelta {round}");
-        assert!(!l.songs("", true, 5, 0).unwrap().is_empty());
+        let kept = l.songs("", true, 100_000, 0).unwrap().len();
+        assert!(kept >= done, "vuelta {round}: {kept} de {done}");
     }
     let _ = fs::remove_dir_all(d);
 }

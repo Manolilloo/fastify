@@ -65,7 +65,7 @@ impl Kept<'_> {
         self.0.page(key).map(|(v, age)| (v, age < life))
     }
     pub fn album(&self, id: &str) -> Option<(AlbumPage, bool)> {
-        self.page(&format!("album:{id}"), ALBUM)
+        self.page(&format!("disco:{id}"), ALBUM)
     }
     pub fn artist(&self, id: &str) -> Option<(ArtistPage, bool)> {
         self.page(&format!("artist:{id}"), ARTIST)
@@ -92,13 +92,13 @@ impl Catalog for Recent {
         Ok(v)
     }
     fn album(&self, id: &str) -> Result<AlbumPage, SourceError> {
-        self.page(&format!("album:{id}"), ALBUM, || self.catalog.album(id))
+        self.page(&format!("disco:{id}"), ALBUM, || self.catalog.album(id))
     }
     fn artist(&self, id: &str) -> Result<ArtistPage, SourceError> {
         self.page(&format!("artist:{id}"), ARTIST, || self.catalog.artist(id))
     }
     fn playlist(&self, id: &str) -> Result<PlaylistPage, SourceError> {
-        self.page(&format!("list:{id}"), HOUR, || self.catalog.playlist(id))
+        self.page(&format!("lista:{id}"), HOUR, || self.catalog.playlist(id))
     }
     fn related(&self, id: &str) -> Result<Vec<Track>, SourceError> {
         self.page(&format!("related:{id}"), RELATED, || self.catalog.related(id))
