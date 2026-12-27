@@ -163,7 +163,7 @@ fn without_replacement_it_skips_but_not_forever() {
 fn network_drops_and_comes_back() {
     let r = Rig::new("red");
     *r.net.offline.lock().unwrap() = true;
-    r.play(&["a", "b"]);
+    r.play(&["a"]);
     let s = r.wait("esperar a la red", |s| s.status == Status::Waiting);
     assert_eq!(s.problem.unwrap().kind, ErrorKind::Offline);
     sleep(ms(200));
@@ -172,6 +172,8 @@ fn network_drops_and_comes_back() {
     // Se va mientras suena una que ya está entera: ni se nota, y la siguiente espera.
     r.wait("entera", |_| r.cache.is_cached("a"));
     *r.net.offline.lock().unwrap() = true;
+    // Se añade ya sin red: si no, podría haberse bajado su principio, y entonces suena.
+    r.engine.send(Command::Append(r.songs(&["b"])));
     r.engine.send(Command::Next);
     r.wait("esperar", |s| s.status == Status::Waiting);
     r.engine.send(Command::Previous);
