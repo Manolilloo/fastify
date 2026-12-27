@@ -17,6 +17,8 @@ pub enum ErrorKind {
     Outdated,
     /// Falta un programa o un archivo necesario.
     Missing,
+    /// No queda sitio en el disco.
+    NoSpace,
     /// No se puede seguir sin arreglar algo.
     Fatal,
 }
@@ -48,6 +50,7 @@ impl fmt::Display for SourceError {
             ErrorKind::Unavailable => "no disponible",
             ErrorKind::Outdated => "herramienta desactualizada",
             ErrorKind::Missing => "falta un componente",
+            ErrorKind::NoSpace => "disco lleno",
             ErrorKind::Fatal => "fallo",
         };
         write!(f, "{what}: {}", self.message)

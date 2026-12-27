@@ -1,10 +1,12 @@
 //! Biblioteca del usuario en SQLite: canciones, listas, me gusta, historial, letras y ajustes.
 
+mod downloads;
 pub mod files;
 mod imports;
 mod lyrics;
 mod playlists;
 
+pub use downloads::{Download, DownloadState};
 pub use imports::{ImportProgress, PendingEntry, ReviewItem};
 pub use lyrics::StoredLyrics;
 pub use playlists::{Playlist, PlaylistEntry};
@@ -19,7 +21,7 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-const MIGRATIONS: &[&str] = &[include_str!("schema.sql")];
+const MIGRATIONS: &[&str] = &[include_str!("schema.sql"), include_str!("downloads.sql")];
 const BACKUPS: usize = 3;
 const DAY: i64 = 86_400;
 
@@ -60,6 +62,9 @@ pub struct Song {
     pub sources: Vec<SourceRef>,
     /// Ninguna fuente responde ya.
     pub unavailable: bool,
+    /// Descargada: suena sin conexión.
+    #[serde(default)]
+    pub offline: bool,
 }
 
 impl Song {
@@ -96,7 +101,8 @@ const SONG: &str = "SELECT r.id, \
     coalesce((SELECT value FROM correction c WHERE c.recording_id=r.id AND field='artists'), r.artists), \
     coalesce((SELECT value FROM correction c WHERE c.recording_id=r.id AND field='album'), r.album), \
     r.album_id, r.duration_ms, r.isrc, r.cover, r.video, r.liked_at IS NOT NULL, r.saved_at IS NOT NULL, \
-    (SELECT json_group_array(json_array(source, ext_id, available)) FROM source_ref s WHERE s.recording_id=r.id)";
+    (SELECT json_group_array(json_array(source, ext_id, available)) FROM source_ref s WHERE s.recording_id=r.id), \
+    EXISTS (SELECT 1 FROM download x WHERE x.recording_id=r.id AND x.state='done')";
 
 pub(crate) fn song_at(r: &Row, o: usize) -> rusqlite::Result<Song> {
     let artists: String = r.get(o + 2)?;
@@ -108,6 +114,7 @@ pub(crate) fn song_at(r: &Row, o: usize) -> rusqlite::Result<Song> {
         .map(|(a, b, c)| (a, b, c != 0))
         .collect();
     // Primero lo que funciona; a igualdad, el archivo propio.
+    let offline: bool = r.get(o + 12)?;
     let unavailable = !sources.iter().any(|s| s.2);
     // Si ninguna responde, se dejan todas: puede que alguna haya vuelto.
     sources.retain(|s| s.2 || unavailable);
@@ -124,7 +131,8 @@ pub(crate) fn song_at(r: &Row, o: usize) -> rusqlite::Result<Song> {
         video: r.get(o + 8)?,
         liked: r.get(o + 9)?,
         saved: r.get(o + 10)?,
-        unavailable,
+        unavailable: unavailable && !offline,
+        offline,
         sources: sources.into_iter().map(|(source, id, _)| SourceRef { source, id }).collect(),
     })
 }

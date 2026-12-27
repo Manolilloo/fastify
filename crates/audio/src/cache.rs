@@ -145,6 +145,11 @@ impl AudioCache {
         self.inner.file(id).is_file()
     }
 
+    /// El archivo de una canción que ya está entera.
+    pub fn file(&self, id: &str) -> Option<PathBuf> {
+        Some(self.inner.file(id)).filter(|p| p.is_file())
+    }
+
     /// Por qué ha fallado la última descarga de esta canción, si sigue abierta.
     pub fn error(&self, id: &str) -> Option<SourceError> {
         let d = lock(&self.inner.active).get(id)?.upgrade()?;
@@ -404,7 +409,10 @@ impl Inner {
                 _ => {}
             }
         }
-        let disk = |e: io::Error| SourceError::new(ErrorKind::Fatal, format!("no se puede guardar el audio: {e}"));
+        let disk = |e: io::Error| {
+            let kind = if e.kind() == io::ErrorKind::StorageFull { ErrorKind::NoSpace } else { ErrorKind::Fatal };
+            SourceError::new(kind, format!("no se puede guardar el audio: {e}"))
+        };
         if file.is_none() {
             let path = lock(&d.state).path.clone();
             *file = Some(OpenOptions::new().create(true).write(true).truncate(true).open(path).map_err(disk)?);

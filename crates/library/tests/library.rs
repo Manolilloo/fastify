@@ -305,3 +305,29 @@ fn killed_while_writing() {
     }
     let _ = fs::remove_dir_all(d);
 }
+
+#[test]
+fn downloads_queue() {
+    use mp_library::DownloadState::*;
+    let l = Library::in_memory().unwrap();
+    let ids: Vec<i64> = ["a", "b"].iter().map(|i| l.upsert(&track(i, i, "x")).unwrap()).collect();
+    assert_eq!(l.queue_downloads(&ids).unwrap(), 2);
+    assert_eq!(l.queue_downloads(&ids).unwrap(), 0, "no se repiten");
+    let mut d = l.next_download().unwrap().unwrap();
+    assert_eq!((d.song, d.state, d.bytes), (ids[0], Queued, 0));
+    (d.state, d.bytes, d.size, d.ext_id) = (Done, 10, Some(10), Some("a".into()));
+    assert!(l.update_download(&d).unwrap());
+    l.set_available(&SourceRef::youtube("a"), false).unwrap();
+    let s = l.song(ids[0]).unwrap().unwrap();
+    assert!(s.offline && !s.unavailable, "descargada sigue sonando aunque borren el vídeo");
+    let mut e = l.next_download().unwrap().unwrap();
+    (e.state, e.error) = (Failed, Some("no".into()));
+    l.update_download(&e).unwrap();
+    assert!(l.next_download().unwrap().is_none());
+    assert_eq!(l.queue_downloads(&ids).unwrap(), 1, "solo se reintenta la que falló");
+    assert_eq!(l.downloads().unwrap().iter().map(|x| x.1.id).collect::<Vec<_>>(), ids);
+    // Quitada y vuelta a pedir es otra petición distinta.
+    assert!(l.remove_download(e.id).unwrap() && !l.update_download(&e).unwrap());
+    l.queue_downloads(&ids[1..]).unwrap();
+    assert_ne!(l.download(ids[1]).unwrap().unwrap().id, e.id);
+}

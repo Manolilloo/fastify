@@ -783,7 +783,7 @@ impl Actor {
                 self.retry_at = Some(Instant::now() + wait);
                 self.problem = Some(e.into());
             }
-            ErrorKind::Missing => self.stop_with(e),
+            ErrorKind::Missing | ErrorKind::NoSpace => self.stop_with(e),
             ErrorKind::Fatal => {
                 if p.source.source == "local" && !Path::new(&p.source.id).is_file() {
                     let _ = self.d.library.set_available(&p.source, false);
