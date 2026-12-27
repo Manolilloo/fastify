@@ -108,6 +108,24 @@ Cuenta como escuchada a los 30 segundos o a la mitad, lo que llegue antes.
 
 Las canciones de un archivo se buscan en segundo plano, despacio a propósito, y siguen por donde iban tras un cierre.
 
+## Descargas
+
+Para escuchar sin conexión. Van aparte de la caché: nada de aquí se borra sin pedirlo. Un álbum o una lista se descargan pasando todas sus canciones; las fichas de internet, antes por `remember`.
+
+| Orden | Datos | Devuelve |
+|---|---|---|
+| `download` | `songs`, `force` | `{ fits, added, already, estimated_bytes, free_bytes }` |
+| `downloads` | | `{ paused, problem, used_bytes, free_bytes, items: [{ song, state, bytes, size, error }] }` |
+| `pause_downloads` | `on` | |
+| `cancel_downloads` | `songs` (`null`, todas) | |
+| `delete_downloads` | `songs` | |
+
+- `fits` falso: no cabe y no se ha apuntado ninguna. Con `force` se apuntan igual, pero siempre queda 1 GB libre: al llegar ahí, la cola espera.
+- `state` es `queued`, `done` o `failed`. Una fallida se reintenta con `download` y se quita con `cancel_downloads`, que nunca toca las terminadas.
+- `problem` dice por qué espera la cola: sin red, YouTube nos frena, sin sitio... Sigue sola.
+- Se baja una cada vez, con 15 segundos como mínimo entre dos canciones. La pausa y la cola sobreviven a un cierre.
+- Una canción descargada tiene `offline: true` y su portada está en `http://cover.localhost/<id>`.
+
 ## Archivos propios
 
 `folders`, `add_folder { path }` (devuelve `{ added, updated, removed, unreadable, total }`) y `remove_folder { path }`.
@@ -145,7 +163,9 @@ Todos llegan por el canal `mp`, con `type`. Perder uno no rompe nada: se puede v
 | `player` | `state` | Cambia algo de lo que suena |
 | `queue` | | Cambia la cola: pedirla con `queue` |
 | `devices` | `devices` | Se enchufa o desenchufa una salida |
-| `notice` | `code`: `skipped` `replaced` `tool_updated`, `title`, `message` | Algo que contar sin parar la música |
+| `notice` | `code`: `skipped` `replaced` `tool_updated` `download_lost` (se bajará otra vez), `title`, `message` | Algo que contar sin parar la música |
 | `library` | | Cambian canciones, listas o historial |
 | `import` | `playlist` | Avanza una importación |
+| `downloads` | | Cambia la cola de descargas: pedirla con `downloads` |
+| `download` | `song`, `bytes`, `size` | Avanza una descarga |
 | `lyrics` | `song` | Ya está la letra de esa canción |
