@@ -515,10 +515,11 @@ impl State {
 }
 
 impl Download {
-    /// La deja si ya no la quiere nadie.
+    /// La deja si ya no la quiere nadie. Si ya ha llegado entera, se guarda igual.
     fn abandon(&self) -> bool {
         let mut s = lock(&self.state);
-        s.abandoned = s.readers == 0 && !s.held;
+        let whole = s.size.is_some() && s.missing == 0;
+        s.abandoned = s.readers == 0 && !s.held && !whole;
         s.abandoned
     }
 

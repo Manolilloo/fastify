@@ -43,6 +43,20 @@ struct Server {
     /// Solo vale el enlace dado en esta tanda.
     valid_link: AtomicU32,
     slow: Mutex<Duration>,
+    /// Lo que tarda en cerrarse cada respuesta ya leída.
+    slow_end: Mutex<Duration>,
+}
+
+struct Body(Cursor<Vec<u8>>, Duration);
+impl Read for Body {
+    fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> {
+        self.0.read(b)
+    }
+}
+impl Drop for Body {
+    fn drop(&mut self) {
+        std::thread::sleep(self.1);
+    }
 }
 
 impl Server {
@@ -56,6 +70,7 @@ impl Server {
             resolve_error: Mutex::new(None),
             valid_link: AtomicU32::new(0),
             slow: Mutex::new(Duration::ZERO),
+            slow_end: Mutex::new(Duration::ZERO),
         })
     }
     fn fail(&self, m: Mode, times: u32) {
@@ -76,7 +91,9 @@ impl Http for Server {
             }
             now
         };
-        let reply = |status, headers, body: Vec<u8>| Ok(Response { status, headers, body: Box::new(Cursor::new(body)) });
+        let end = *self.slow_end.lock().unwrap();
+        let reply =
+            |status, headers, body: Vec<u8>| Ok(Response { status, headers, body: Box::new(Body(Cursor::new(body), end)) });
         let link: u32 = r.url.rsplit('/').next().unwrap().parse().unwrap();
         if link < self.valid_link.load(SeqCst) {
             return reply(403, vec![], vec![]);
@@ -317,6 +334,16 @@ fn next_song_is_ready_before_it_is_needed() {
     let n = s.requests.load(SeqCst);
     std::thread::sleep(Duration::from_millis(200));
     assert_eq!(s.requests.load(SeqCst), n);
+}
+
+/// Quien lee puede acabar y soltarla justo antes de que se cierre el archivo.
+#[test]
+fn a_finished_song_is_never_thrown_away() {
+    let s = Server::new(1000);
+    *s.slow_end.lock().unwrap() = Duration::from_millis(60);
+    let (c, _rx) = cache("justo", &s, u64::MAX);
+    assert!(all(&c, "a") == s.data);
+    until("guardada", || c.is_cached("a"));
 }
 
 #[test]
