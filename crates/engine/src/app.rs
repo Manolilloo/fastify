@@ -9,6 +9,7 @@ use crate::{
     importer::Importer,
     painter::Painter,
     queue::Repeat,
+    recent::Recent,
     words::{LyricsView, Words},
 };
 use mp_audio::{
@@ -142,6 +143,7 @@ pub struct App {
     engine: Engine,
     cache: Arc<AudioCache>,
     catalog: Arc<dyn Catalog>,
+    recent: Recent,
     words: Arc<Words>,
     importer: Importer,
     downloads: Arc<Downloads>,
@@ -302,6 +304,7 @@ impl App {
             lib,
             engine,
             cache,
+            recent: Recent::new(p.catalog.clone()),
             catalog: p.catalog,
             words,
             importer,
@@ -383,16 +386,16 @@ impl App {
 
     pub fn search(&self, query: &str, kind: SearchKind) -> Result<SearchResults> {
         let q = query.trim();
-        if q.is_empty() { Ok(SearchResults::default()) } else { self.catalog.search(q, kind) }
+        if q.is_empty() { Ok(SearchResults::default()) } else { self.recent.search(q, kind) }
     }
     pub fn album(&self, id: &str) -> Result<AlbumPage> {
-        let page = self.catalog.album(id)?;
+        let page = self.recent.album(id)?;
         let a = &page.album;
         let _ = self.lib.keep_album(&a.id, &a.title, &a.artist, a.cover.as_deref());
         Ok(page)
     }
     pub fn artist(&self, id: &str) -> Result<ArtistPage> {
-        self.catalog.artist(id)
+        self.recent.artist(id)
     }
     pub fn online_playlist(&self, link: &str) -> Result<PlaylistPage> {
         self.catalog.playlist(&playlist_id(link).unwrap_or_else(|| link.into()))

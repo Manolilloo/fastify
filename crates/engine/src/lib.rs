@@ -10,6 +10,7 @@ pub mod home;
 pub mod importer;
 pub mod painter;
 pub mod queue;
+mod recent;
 pub mod words;
 
 pub use app::{App, Paths};

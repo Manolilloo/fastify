@@ -22,6 +22,15 @@ fn search_play_like_and_history() {
     assert!(t.app.search("  ", SearchKind::Songs).unwrap().tracks.is_empty());
     assert_eq!(*t.net.searches.lock().unwrap(), 0);
     let found = t.app.search("uno", SearchKind::Songs).unwrap().tracks;
+    // Volver a los mismos resultados no gasta otra petición; buscar otra cosa, sí.
+    assert_eq!(t.app.search(" uno ", SearchKind::Songs).unwrap().tracks.len(), found.len());
+    assert_eq!(*t.net.searches.lock().unwrap(), 1);
+    t.app.search("uno", SearchKind::Videos).unwrap();
+    assert_eq!(*t.net.searches.lock().unwrap(), 2);
+    *t.net.offline.lock().unwrap() = true;
+    assert_eq!(t.app.search("dos", SearchKind::Songs).unwrap_err().kind, ErrorKind::Offline);
+    *t.net.offline.lock().unwrap() = false;
+    assert_eq!(t.app.search("dos", SearchKind::Songs).unwrap().tracks.len(), 2, "un fallo no se recuerda");
     let ids = t.app.remember(&found).unwrap();
     t.app.play(ids.clone(), Some(0));
     t.until("que suene", |a| a.player().status == Status::Playing);
