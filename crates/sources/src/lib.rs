@@ -21,6 +21,8 @@ pub struct Playable {
     pub ext: String,
     pub codec: String,
     pub bitrate: Option<u32>,
+    /// Segundo (Unix) a partir del cual YouTube acepta el enlace. Pedirlo antes da un 403.
+    pub available_at: Option<u64>,
 }
 
 /// Convierte una referencia en un audio que se puede abrir.

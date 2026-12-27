@@ -1,0 +1,8 @@
+//! Sonido: la caché que descarga por tramos y el reproductor.
+
+pub mod cache;
+pub mod mpv;
+pub mod player;
+
+pub use cache::{AudioCache, CacheEvent, Reader};
+pub use player::{Clock, Device, Media, Player, PlayerEvent};

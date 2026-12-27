@@ -283,6 +283,7 @@ fn parse(stdout: &[u8]) -> Result<Playable, SourceError> {
         ext: v["ext"].as_str().unwrap_or("webm").into(),
         codec: v["acodec"].as_str().unwrap_or_default().into(),
         bitrate: v["abr"].as_f64().map(|b| b as u32),
+        available_at: v["available_at"].as_f64().map(|t| t as u64),
     })
 }
 

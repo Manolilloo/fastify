@@ -11,6 +11,7 @@ publish = false
 mp-core = { path = "crates/core" }
 mp-sources = { path = "crates/sources" }
 mp-lyrics = { path = "crates/lyrics" }
+mp-audio = { path = "crates/audio" }
 mp-library = { path = "crates/library" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
