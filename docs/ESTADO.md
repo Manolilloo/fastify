@@ -26,7 +26,7 @@ Lista de prueba: [100 canciones](../pruebas/lista-100.csv) sacadas de listas pú
 | Comprobadas comparando el sonido con el fragmento oficial | 64 de 64 son la misma grabación. El resto no tiene fragmento o no se ha comprobado |
 | Desde que se pulsa hasta que suena | 1,8 s de mediana, 2,1 s nueve de cada diez, 3,1 s la peor (38 canciones, 38 suenan) |
 | Hueco entre canciones de la cola | 1 ms |
-| Dos horas seguidas con sonido (121 minutos, 30 canciones) | 0 cortes y 1 ms entre canciones. Los 0,86 s de la primera son el arranque: abrir el motor y la salida de audio, no un corte |
+| Dos horas seguidas con sonido (121 minutos, 30 canciones) | 0 cortes y 1 ms entre canciones. El único hueco mayor, 0,86 s antes de la primera, es de la propia prueba: pregunta la versión de yt-dlp antes de poner música |
 | Letras en LRCLIB, con los nombres que da YouTube | 91 de 100 seguras (88 con tiempos y 3 sin ellos), 9 sin letra segura |
 | Buscar una canción | 0,35 s de media |
 
