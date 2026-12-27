@@ -23,10 +23,11 @@ type Shared = Arc<OnceLock<App>>;
 
 /// Única puerta de la interfaz: una orden de la lista cerrada de `docs/API.md`.
 #[tauri::command]
-async fn api(app: State<'_, Shared>, request: serde_json::Value) -> Result<serde_json::Value, SourceError> {
+async fn api(app: State<'_, Shared>, request: serde_json::Value) -> Result<tauri::ipc::Response, SourceError> {
     let app = app.inner().clone();
     let run = move || match app.get() {
-        Some(a) => a.call(request),
+        // Ya viene como texto JSON: la interfaz lo recibe leído, igual que antes.
+        Some(a) => a.answer(request).map(tauri::ipc::Response::new),
         None => Err(SourceError::new(ErrorKind::Transient, "la app aún está abriendo")),
     };
     tauri::async_runtime::spawn_blocking(run).await.unwrap_or_else(|e| Err(SourceError::new(ErrorKind::Fatal, e.to_string())))
