@@ -1,0 +1,11 @@
+[package]
+name = "mp-keys"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+windows = { version = "0.101.0", features = ["Media", "Media_Control", "Foundation", "Storage_Streams", "Win32_System_WinRT", "Win32_UI_WindowsAndMessaging", "Win32_System_LibraryLoader", "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_Threading"] }
+
+[lints]
+workspace = true
