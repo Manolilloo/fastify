@@ -35,14 +35,15 @@ Lista de prueba: [100 canciones](../pruebas/lista-100.csv) sacadas de listas pú
 
 | Consumo, sumando WebView2 | Medido | Objetivo |
 |---|---|---|
-| Con ventana | 102–109 MB | 180–250 MB |
+| Con ventana, interfaz de trabajo anterior | 102–109 MB | |
+| Con ventana, interfaz Cristal | unos 200 MB, con picos de más de 300 MB unos segundos | 180–250 MB |
 | En la bandeja | 17 MB parada, 28 MB sonando | 40–60 MB |
-| CPU en pausa | 0,00 % de un núcleo en la bandeja, 0,2–0,8 % con ventana | menos de 1 % |
-| CPU sonando | 0,3–1,4 % en la bandeja, 1,6 % con ventana | |
+| CPU en pausa | 0,00 % de un núcleo en la bandeja, 0,2–0,8 % con la ventana anterior | menos de 1 % |
+| CPU sonando | 0,3–1,4 % en la bandeja, 1,6 % con la ventana anterior | |
 
 ## Antes y después de optimizar
 
-Con 8.000 canciones y 30.000 escuchas inventadas, alternando la versión de partida y la nueva. Son medianas; el PC tenía otros programas trabajando.
+Con 8.000 canciones y 30.000 escuchas inventadas, alternando la versión de partida y la nueva. Son medianas; el PC tenía otros programas trabajando. Las dos versiones se midieron con la interfaz de trabajo anterior, para comparar solo la lógica: con la interfaz Cristal, el arranque y la memoria son otros.
 
 | Qué | Antes | Después |
 |---|---|---|
