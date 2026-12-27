@@ -65,7 +65,7 @@ Las canciones, álbumes, listas y sugerencias llevan `color`: `"#rrggbb"`, con c
 | `online_playlist` | `link` | `{ id, title, tracks, unavailable }` |
 | `remember` | `tracks` | Números de canción, en el mismo orden |
 
-`search`, `album` y `artist` recuerdan 10 minutos lo último que han dado: repetir la misma petición contesta al momento, sin ir a YouTube. Los fallos no se recuerdan.
+Repetir una petición contesta al momento, sin ir a YouTube: las búsquedas se recuerdan 10 minutos; las listas, una hora; los artistas, un día; los álbumes, un mes. Lo ya abierto se ve también sin red, tenga el tiempo que tenga.
 
 Una **ficha** (`Track`) viene de fuera y no tiene número. Una **canción** (`Song`) ya está en la biblioteca, tiene `id` y puede tener varias fuentes. `remember` convierte una en otra; no la guarda en «Biblioteca».
 
@@ -74,7 +74,8 @@ Una **ficha** (`Track`) viene de fuera y no tiene número. Una **canción** (`So
 | Orden | Datos |
 |---|---|
 | `player` | Devuelve el estado (abajo) |
-| `queue` | Devuelve `{ index, items: [{ uid, song }] }` |
+| `queue` | Devuelve `{ index, items: [{ uid, song, auto }], searching }` |
+| `play_track` | `track`. Pone una canción suelta y detrás música parecida. Devuelve su número. Es lo que toca al darle a reproducir en un resultado de búsqueda, una sugerencia o la pantalla de una canción |
 | `play` | `songs`, `start`: posición por la que empezar, o `null`; `from` (opcional): de dónde salen, `{ type: "playlist", id }` o `{ type: "album", id }` |
 | `play_tracks` | `tracks`, `start`, `from` |
 | `enqueue` / `enqueue_tracks` | `songs` / `tracks`, `next`: detrás de la actual o al final |
@@ -90,6 +91,17 @@ Una **ficha** (`Track`) viene de fuera y no tiene número. Una **canción** (`So
 | `set_device` | `id`, o `null` para el predeterminado de Windows |
 
 Estas órdenes vuelven enseguida; el resultado llega por el evento `player`.
+
+### Música parecida
+
+Con el ajuste `autoplay`, la cola no se acaba: cuando quedan menos de 4 canciones por delante se añaden unas 20 del mismo estilo. Vale para todo lo que se ponga: una canción, un álbum o una lista.
+
+- **`auto: true`** en la cola: la ha puesto la app. Van siempre al final; lo que se añade con `enqueue` queda delante. Moverla con `move_in_queue` la hace del usuario.
+- **`searching`**: se están buscando. Llega el evento `queue` al empezar y al acabar. Tarda uno o dos segundos desde que suena la canción.
+- `has_next` es verdadero aunque la cola parezca acabarse. `next` espera a que lleguen, con la actual sonando.
+- No salen directos, remixes, versiones, títulos iguales a otro de la cola ni lo escuchado hace poco. Entre dos del mismo artista van otros tres, si los hay.
+- Una canción que se pasa de largo no pide nada. Repetir la cola (`all`) quita lo automático.
+- Sin red, sigue con lo que ya esté en el PC, primero del mismo artista. Si no hay nada, para sin error.
 
 ### Estado
 
@@ -186,7 +198,7 @@ Momento de una línea en la canción: `start_ms + offset_ms + retraso del dispos
 
 ## Ajustes
 
-`settings`, `set_settings { settings: { cache_mb, close_to_tray, prefetch_lyrics } }`, `clear_cache` e `info` (versiones, tamaño de la caché, si YouTube nos ha frenado y cómo se abrió la biblioteca).
+`settings`, `set_settings { settings: { cache_mb, close_to_tray, prefetch_lyrics, autoplay } }`, `clear_cache` e `info` (versiones, tamaño de la caché, si YouTube nos ha frenado y cómo se abrió la biblioteca).
 
 ## Eventos
 

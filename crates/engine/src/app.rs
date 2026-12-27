@@ -73,10 +73,12 @@ pub struct Settings {
     pub close_to_tray: bool,
     /// Busca la letra de lo que suena aunque no se esté mirando.
     pub prefetch_lyrics: bool,
+    /// Al acabarse lo puesto, seguir con música parecida.
+    pub autoplay: bool,
 }
 impl Default for Settings {
     fn default() -> Self {
-        Self { cache_mb: 1024, close_to_tray: true, prefetch_lyrics: true }
+        Self { cache_mb: 1024, close_to_tray: true, prefetch_lyrics: true, autoplay: true }
     }
 }
 
@@ -84,11 +86,15 @@ impl Default for Settings {
 pub struct QueueView {
     pub index: Option<usize>,
     pub items: Vec<QueueSong>,
+    /// Se está buscando música parecida para añadirla.
+    pub searching: bool,
 }
 #[derive(Clone, Debug, Serialize)]
 pub struct QueueSong {
     pub uid: u64,
     pub song: Song,
+    /// La ha puesto la app, porque pega con lo que suena.
+    pub auto: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -140,7 +146,6 @@ pub struct App {
     engine: Engine,
     cache: Arc<AudioCache>,
     catalog: Arc<dyn Catalog>,
-    recent: Recent,
     words: Arc<Words>,
     importer: Importer,
     downloads: Arc<Downloads>,
@@ -223,11 +228,13 @@ impl App {
     }
 
     pub fn with(
-        p: Parts,
+        mut p: Parts,
         emit: impl Fn(Event) + Send + Sync + 'static,
         player: impl FnOnce(Listener, &Arc<AudioCache>) -> Arc<dyn Player>,
     ) -> Result<Self> {
         let lib = Arc::new(p.library);
+        p.catalog = Arc::new(Recent::new(p.catalog, lib.clone()));
+        p.slow_catalog = Arc::new(Recent::new(p.slow_catalog, lib.clone()));
         let settings: Settings = lib.setting("settings").unwrap_or_default();
         let cache = AudioCache::new(p.audio_dir, u64::from(settings.cache_mb) << 20, p.http.clone(), p.resolver)
             .map_err(|e| bad(format!("no se puede preparar la caché: {e}")))?;
@@ -301,7 +308,6 @@ impl App {
             lib,
             engine,
             cache,
-            recent: Recent::new(p.catalog.clone()),
             catalog: p.catalog,
             words,
             importer,
@@ -383,16 +389,16 @@ impl App {
 
     pub fn search(&self, query: &str, kind: SearchKind) -> Result<SearchResults> {
         let q = query.trim();
-        if q.is_empty() { Ok(SearchResults::default()) } else { self.recent.search(q, kind) }
+        if q.is_empty() { Ok(SearchResults::default()) } else { self.catalog.search(q, kind) }
     }
     pub fn album(&self, id: &str) -> Result<AlbumPage> {
-        let page = self.recent.album(id)?;
+        let page = self.catalog.album(id)?;
         let a = &page.album;
         let _ = self.lib.keep_album(&a.id, &a.title, &a.artist, a.cover.as_deref());
         Ok(page)
     }
     pub fn artist(&self, id: &str) -> Result<ArtistPage> {
-        self.recent.artist(id)
+        self.catalog.artist(id)
     }
     pub fn online_playlist(&self, link: &str) -> Result<PlaylistPage> {
         self.catalog.playlist(&playlist_id(link).unwrap_or_else(|| link.into()))
@@ -417,6 +423,12 @@ impl App {
     pub fn play(&self, songs: Vec<i64>, start: Option<usize>) {
         self.send(Command::Play { songs, start, from: None });
     }
+    /// Una canción suelta. Si está puesto `autoplay`, detrás va música parecida.
+    pub fn play_track(&self, t: &Track) -> Result<i64> {
+        let id = self.lib.upsert(t)?;
+        self.play(vec![id], Some(0));
+        Ok(id)
+    }
     pub fn enqueue(&self, songs: Vec<i64>, next: bool) {
         self.send(if next { Command::PlayNext(songs) } else { Command::Append(songs) });
     }
@@ -427,13 +439,16 @@ impl App {
         self.engine.devices()
     }
     pub fn queue(&self) -> QueueView {
-        let q = self.engine.queue();
+        let (q, searching) = self.engine.queue();
         let songs = self.lib.songs_by_id(q.items().iter().map(|i| i.song)).unwrap_or_default();
         // La misma canción puede estar varias veces.
-        let items: Vec<QueueSong> =
-            q.items().iter().filter_map(|i| Some(QueueSong { uid: i.uid, song: songs.get(&i.song)?.clone() })).collect();
+        let items: Vec<QueueSong> = q
+            .items()
+            .iter()
+            .filter_map(|i| Some(QueueSong { uid: i.uid, song: songs.get(&i.song)?.clone(), auto: i.auto }))
+            .collect();
         let now = q.current().map(|c| c.uid);
-        QueueView { index: items.iter().position(|i| Some(i.uid) == now), items }
+        QueueView { index: items.iter().position(|i| Some(i.uid) == now), items, searching }
     }
 
     // ---- biblioteca ----
@@ -687,7 +702,12 @@ impl App {
     pub fn set_settings(&self, s: &Settings) -> Result<()> {
         let s = Settings { cache_mb: s.cache_mb.clamp(100, 100_000), ..s.clone() };
         self.cache.set_limit(u64::from(s.cache_mb) << 20);
-        self.lib.set_setting("settings", &s).map_err(Into::into)
+        let before = self.settings().autoplay;
+        self.lib.set_setting("settings", &s)?;
+        if s.autoplay != before {
+            self.send(Command::Autoplay(s.autoplay));
+        }
+        Ok(())
     }
     pub fn clear_cache(&self) {
         self.cache.clear();

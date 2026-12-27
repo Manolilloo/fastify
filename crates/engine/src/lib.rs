@@ -10,6 +10,7 @@ pub mod home;
 pub mod importer;
 pub mod painter;
 pub mod queue;
+pub mod radio;
 mod recent;
 pub mod words;
 

@@ -61,6 +61,10 @@ pub enum Request {
         start: Option<usize>,
         from: Option<Origin>,
     },
+    /// Una canción suelta, y detrás música parecida.
+    PlayTrack {
+        track: Track,
+    },
     Enqueue {
         songs: Vec<i64>,
         next: bool,
@@ -296,6 +300,7 @@ impl App {
             Q::Queue => json(self.queue()),
             Q::Play { songs, start, from } => send(Command::Play { songs, start, from }),
             Q::PlayTracks { tracks, start, from } => send(Command::Play { songs: self.remember(&tracks)?, start, from }),
+            Q::PlayTrack { track } => json(self.play_track(&track)?),
             Q::Enqueue { songs, next } => {
                 self.enqueue(songs, next);
                 json(())

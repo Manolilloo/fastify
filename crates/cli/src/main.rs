@@ -27,9 +27,10 @@ fn main() {
         ["sonar", json, out, n] => play_list(json, out, n.parse().unwrap_or(100)),
         ["larga", json, minutes] => long_run(json, minutes.parse().unwrap_or(120.0)),
         ["salidas", folder] => outputs(folder),
+        ["despues", songs @ ..] => after(songs),
         _ => {
             eprintln!(
-                "Uso:\n  mp buscar <texto>\n  mp abrir <id de vídeo>\n  mp emparejar <lista.csv> <salida.json>\n  mp letras <emparejado.json> <salida.json>\n  mp sonar <emparejado.json> <salida.json> <cuántas>   mide cuánto tarda en sonar cada una\n  mp larga <emparejado.json> <minutos>                 suena sin parar y apunta cada corte\n  mp salidas <carpeta con música>                      pasa por todas las salidas de audio sin parar\nCon MP_SILENT=1 no sale sonido por los altavoces."
+                "Uso:\n  mp buscar <texto>\n  mp abrir <id de vídeo>\n  mp emparejar <lista.csv> <salida.json>\n  mp letras <emparejado.json> <salida.json>\n  mp sonar <emparejado.json> <salida.json> <cuántas>   mide cuánto tarda en sonar cada una\n  mp larga <emparejado.json> <minutos>                 suena sin parar y apunta cada corte\n  mp salidas <carpeta con música>                      pasa por todas las salidas de audio sin parar\n  mp despues <texto>...                                pone cada canción y dice qué sonaría después\nCon MP_SILENT=1 no sale sonido por los altavoces."
             );
             std::process::exit(2);
         }
@@ -233,6 +234,33 @@ fn long_run(json: &str, minutes: f64) -> R {
 }
 
 /// Cambia de salida con la música puesta y comprueba que el reloj no se para ni salta.
+/// Pone la primera canción que sale al buscar cada texto y dice qué sonaría después.
+fn after(songs: &[&str]) -> R {
+    let (tx, rx) = mpsc::channel();
+    let a = app(tx)?;
+    for text in songs {
+        let Some(t) = a.search(text, SearchKind::Songs)?.tracks.into_iter().next() else { continue };
+        println!("\n{} — {}", t.title, t.artist_line());
+        let start = Instant::now();
+        a.play_track(&t)?;
+        let mut sounds = false;
+        while a.queue().items.len() < 2 && start.elapsed() < Duration::from_secs(30) {
+            let _ = rx.recv_timeout(Duration::from_millis(100));
+            if !sounds && a.player().status == Status::Playing {
+                sounds = true;
+                println!("  suena a los {} ms", start.elapsed().as_millis());
+            }
+        }
+        println!("  cola a los {} ms", start.elapsed().as_millis());
+        for i in a.queue().items.iter().skip(1) {
+            println!("  {} — {}", i.song.title, i.song.artist_line());
+        }
+        a.send(mp_engine::Command::Stop);
+        std::thread::sleep(Duration::from_secs(8));
+    }
+    Ok(())
+}
+
 fn outputs(folder: &str) -> R {
     let (tx, _rx) = mpsc::channel();
     let a = app(tx)?;

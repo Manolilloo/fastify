@@ -7,6 +7,9 @@ use serde::{Deserialize, Serialize};
 pub struct Item {
     pub uid: u64,
     pub song: i64,
+    /// La ha puesto la app para que la música no se acabe.
+    #[serde(default)]
+    pub auto: bool,
 }
 
 /// De dónde se puso una tanda de canciones.
@@ -80,7 +83,7 @@ impl Queue {
             .iter()
             .map(|&song| {
                 self.last_uid += 1;
-                Item { uid: self.last_uid, song }
+                Item { uid: self.last_uid, song, auto: false }
             })
             .collect()
     }
@@ -109,14 +112,49 @@ impl Queue {
         self.from.as_ref().filter(|(_, a, b)| (*a..=*b).contains(&uid)).map(|f| &f.0)
     }
 
+    /// Al final, pero siempre antes que lo automático.
     pub fn append(&mut self, songs: &[i64]) {
         let new = self.make(songs);
+        let first = self.auto_at();
+        if self.shuffle {
+            let auto = self.items.get(first).map(|i| i.uid);
+            let o = self.original.iter().position(|u| Some(*u) == auto).unwrap_or(self.original.len());
+            self.original.splice(o..o, new.iter().map(|i| i.uid));
+        }
+        self.items.splice(first..first, new);
+        self.current = self.current.or((first < self.items.len()).then_some(first));
+    }
+
+    /// Dónde empieza lo automático que queda por sonar.
+    fn auto_at(&self) -> usize {
+        let next = self.current.map_or(0, |c| c + 1);
+        self.items.iter().skip(next).position(|i| i.auto).map_or(self.items.len(), |p| next + p)
+    }
+
+    /// Música parecida, detrás de todo.
+    pub fn extend_auto(&mut self, songs: &[i64]) {
+        let mut new = self.make(songs);
+        new.iter_mut().for_each(|i| i.auto = true);
         if self.shuffle {
             self.original.extend(new.iter().map(|i| i.uid));
         }
-        let first = self.items.len();
         self.items.extend(new);
-        self.current = self.current.or((first < self.items.len()).then_some(first));
+    }
+
+    /// Quita lo automático que aún no ha sonado.
+    pub fn drop_auto(&mut self) {
+        let next = self.current.map_or(0, |c| c + 1);
+        let mut n = 0;
+        self.items.retain(|i| {
+            n += 1;
+            n <= next || !i.auto
+        });
+        self.forget_missing();
+    }
+
+    /// Cuántas quedan detrás de la actual.
+    pub fn upcoming(&self) -> usize {
+        self.items.len() - self.current.map_or(0, |c| c + 1)
     }
 
     /// Justo detrás de la que suena.
@@ -151,7 +189,9 @@ impl Queue {
     pub fn move_to(&mut self, uid: u64, to: usize) {
         let Some(from) = self.items.iter().position(|x| x.uid == uid) else { return };
         let playing = self.current().map(|c| c.uid);
-        let it = self.items.remove(from);
+        let mut it = self.items.remove(from);
+        // Colocarla a mano es elegirla.
+        it.auto = false;
         self.items.insert(to.min(self.items.len()), it);
         self.current = playing.and_then(|u| self.items.iter().position(|x| x.uid == u));
     }
@@ -160,8 +200,12 @@ impl Queue {
     pub fn clear_upcoming(&mut self) {
         let keep = self.current.map_or(0, |c| c + 1);
         self.items.truncate(keep);
-        let items = &self.items;
-        self.original.retain(|u| items.iter().any(|i| i.uid == *u));
+        self.forget_missing();
+    }
+
+    fn forget_missing(&mut self) {
+        let left: std::collections::HashSet<u64> = self.items.iter().map(|i| i.uid).collect();
+        self.original.retain(|u| left.contains(u));
     }
 
     pub fn clear(&mut self) {
@@ -220,7 +264,7 @@ impl Queue {
         }
     }
 
-    /// La que suena se queda la primera y el resto se mezcla.
+    /// La que suena se queda la primera y el resto se mezcla. Lo automático sigue al final.
     fn mix(&mut self) {
         self.original = self.items.iter().map(|i| i.uid).collect();
         if let Some(c) = self.current {
@@ -231,6 +275,8 @@ impl Queue {
             let j = 1 + self.random(i);
             self.items.swap(i, j);
         }
+        let current = self.current.map(|c| self.items[c].uid);
+        self.items.sort_by_key(|i| i.auto && Some(i.uid) != current);
     }
 
     /// Entre 0 y n−1. xorshift: aquí no hace falta más.
@@ -337,6 +383,30 @@ mod tests {
         assert!(b.remove(uid(&b, 2)));
         assert_eq!((b.current(), b.items().len()), (None, 1));
         assert!(!b.jump(999));
+    }
+
+    #[test]
+    fn automatic_ones_go_last() {
+        let mut a = q(3, 1);
+        a.extend_auto(&[50, 51, 52]);
+        a.append(&[4]);
+        a.play_next(&[9]);
+        assert_eq!(songs(&a), [1, 2, 9, 3, 4, 50, 51, 52]);
+        assert_eq!(a.upcoming(), 6);
+        // Mezclar no las adelanta, y al volver cada una está en su sitio.
+        a.set_shuffle(true);
+        a.append(&[5]);
+        assert_eq!(songs(&a)[0], 2);
+        assert!(a.items()[..6].iter().all(|i| !i.auto) && a.items()[6..].iter().all(|i| i.auto));
+        a.set_shuffle(false);
+        assert_eq!(songs(&a), [1, 2, 9, 3, 4, 5, 50, 51, 52]);
+        // Lo que se coloca a mano deja de ser automático. Lo que ya ha sonado se queda.
+        a.move_to(uid(&a, 52), 2);
+        a.jump(uid(&a, 50));
+        a.drop_auto();
+        assert_eq!(songs(&a), [1, 2, 52, 9, 3, 4, 5, 50]);
+        // Una cola guardada por una versión anterior se sigue leyendo.
+        assert!(!serde_json::from_str::<Item>(r#"{"uid":1,"song":2}"#).unwrap().auto);
     }
 
     #[test]

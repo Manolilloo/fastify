@@ -5,6 +5,7 @@ pub mod files;
 pub mod home;
 mod imports;
 mod lyrics;
+mod pages;
 mod playlists;
 
 pub use downloads::{Download, DownloadState};
@@ -29,6 +30,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("names.sql"),
     include_str!("home.sql"),
     include_str!("index.sql"),
+    include_str!("pages.sql"),
 ];
 const BACKUPS: usize = 3;
 const DAY: i64 = 86_400;

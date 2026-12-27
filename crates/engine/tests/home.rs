@@ -31,6 +31,8 @@ fn asked(t: &T) -> usize {
 /// Hace como si las sugerencias tuvieran esas horas.
 fn age(d: &std::path::Path, hours: i64) {
     let l = mp_library::Library::open(d.join("b.db")).unwrap().0;
+    // Las respuestas de YouTube que se recuerdan también caducan.
+    ["a", "b"].iter().for_each(|i| l.keep_page(&format!("related:{i}"), &Value::Null).unwrap());
     let mut v: Value = l.setting("suggestions").unwrap();
     v["at"] = json!(v["at"].as_i64().unwrap() - hours * 3600);
     l.set_setting("suggestions", &v).unwrap();

@@ -1,8 +1,10 @@
 //! El motor: un hilo que recibe órdenes del usuario y avisos del sonido y la descarga, y decide qué hacer.
 
 use crate::{
+    app::Settings,
     event::{Event, PlayerState, Problem, Status},
     queue::{Item, Origin, Queue, Repeat},
+    radio,
 };
 use mp_audio::{
     AudioCache, CacheEvent,
@@ -58,15 +60,27 @@ pub enum Command {
     Device(Option<String>),
     /// Ha cambiado la ficha de una canción.
     Refresh(i64),
+    /// Seguir con música parecida cuando se acaba lo puesto.
+    Autoplay(bool),
 }
 
 enum Msg {
     Command(Command),
     Player(PlayerEvent),
     Cache(CacheEvent),
-    Replacement { song: i64, result: Result<Option<SourceRef>, SourceError> },
+    Replacement {
+        song: i64,
+        result: Result<Option<SourceRef>, SourceError>,
+    },
     Updated(Result<Option<String>, SourceError>),
-    Ask(Sender<(PlayerState, Queue)>),
+    /// Música parecida para esa tanda.
+    Similar {
+        asked: u64,
+        songs: Vec<i64>,
+        /// Se ha buscado sabiendo que no hay red.
+        offline: bool,
+    },
+    Ask(Sender<(PlayerState, Queue, bool)>),
     Quit,
 }
 
@@ -77,6 +91,8 @@ pub struct Timing {
     pub skipping: Duration,
     /// Cuánto se espera para preparar la siguiente.
     pub prepare: Duration,
+    /// Lo que tiene que llevar sonando una canción para buscarle parecidas: las que se pasan de largo no gastan nada.
+    pub similar: Duration,
     /// Entre reintentos de un fallo pasajero.
     pub retry: Duration,
     pub save: Duration,
@@ -92,6 +108,7 @@ impl Default for Timing {
         Self {
             skipping: Duration::from_millis(500),
             prepare: Duration::from_secs(3),
+            similar: Duration::from_secs(1),
             retry: Duration::from_secs(20),
             save: Duration::from_secs(1),
             save_playing: Duration::from_secs(15),
@@ -166,11 +183,12 @@ impl Engine {
         self.ask().map(|x| x.0).unwrap_or_default()
     }
 
-    pub fn queue(&self) -> Queue {
-        self.ask().map(|x| x.1).unwrap_or_default()
+    /// La cola, y si se está buscando música parecida para seguirla.
+    pub fn queue(&self) -> (Queue, bool) {
+        self.ask().map(|x| (x.1, x.2)).unwrap_or_default()
     }
 
-    fn ask(&self) -> Option<(PlayerState, Queue)> {
+    fn ask(&self) -> Option<(PlayerState, Queue, bool)> {
         let (tx, rx) = channel();
         self.tx.send(Msg::Ask(tx)).ok()?;
         rx.recv_timeout(Duration::from_secs(5)).ok()
@@ -261,13 +279,28 @@ struct Actor {
     save_at: Option<Instant>,
     check_at: Option<Instant>,
     shown: PlayerState,
-    shown_queue: (Vec<Item>, Option<usize>),
+    shown_queue: (Vec<Item>, Option<usize>, bool),
+    autoplay: bool,
+    /// Tanda de parecidas que se está buscando.
+    asking: Option<u64>,
+    asked: u64,
+    similar_at: Option<Instant>,
+    /// Pasar a la siguiente en cuanto llegue: la que había, por su `uid`, se ha acabado o se ha saltado.
+    go_on: Option<u64>,
+    /// La última que se cambió por otra al no haber red.
+    gave_way: Option<u64>,
+    /// Con esta cola no se ha encontrado nada con que seguir.
+    dry: bool,
+    /// Lo último escuchado de verdad, lo más nuevo al final: de ahí sale lo siguiente.
+    listened: Vec<i64>,
     current_song: Option<Song>,
     /// La cola que ya está guardada.
     saved: Option<Queue>,
 }
 
 const MAX_FAILURES: u32 = 4;
+/// Con menos canciones que estas por delante se buscan más.
+const FEW: usize = 4;
 const MAX_RETRIES: u32 = 30;
 
 impl Actor {
@@ -279,6 +312,7 @@ impl Actor {
         // Es posterior a la cola guardada, si habla de la misma canción.
         let later = lib.setting::<(Option<u64>, u32)>("position").filter(|p| p.0 == q.current().map(|i| i.uid));
         let resume_ms = later.map_or(resume_ms, |p| p.1);
+        let autoplay = lib.setting::<Settings>("settings").unwrap_or_default().autoplay;
         let volume = lib.setting("volume").unwrap_or(0.5f32).clamp(0.0, 1.0);
         let device = lib.setting::<Option<String>>("device").flatten();
         let check_at = (!d.timing.check.is_zero()).then(|| {
@@ -320,7 +354,15 @@ impl Actor {
             save_at: None,
             check_at,
             shown: PlayerState::default(),
-            shown_queue: (Vec::new(), None),
+            shown_queue: (Vec::new(), None, false),
+            autoplay,
+            asking: None,
+            asked: 0,
+            similar_at: None,
+            go_on: None,
+            gave_way: None,
+            dry: false,
+            listened: Vec::new(),
             current_song: None,
             saved: None,
             d,
@@ -331,7 +373,10 @@ impl Actor {
         self.apply_device(self.player.devices());
         self.publish();
         loop {
-            let due = [self.load_at, self.next_at, self.retry_at, self.save_at, self.check_at].into_iter().flatten().min();
+            let due = [self.load_at, self.next_at, self.retry_at, self.save_at, self.check_at, self.similar_at]
+                .into_iter()
+                .flatten()
+                .min();
             let msg = match due {
                 Some(t) => match rx.recv_timeout(t.saturating_duration_since(Instant::now())) {
                     Ok(m) => Some(m),
@@ -346,7 +391,7 @@ impl Actor {
             match msg {
                 Some(Msg::Quit) => break,
                 Some(Msg::Ask(tx)) => {
-                    let _ = tx.send((self.snapshot(), self.q.clone()));
+                    let _ = tx.send((self.snapshot(), self.q.clone(), self.asking.is_some()));
                     continue;
                 }
                 Some(Msg::Command(c)) => self.command(c),
@@ -354,9 +399,11 @@ impl Actor {
                 Some(Msg::Cache(e)) => self.cache_event(e),
                 Some(Msg::Replacement { song, result }) => self.replacement(song, result),
                 Some(Msg::Updated(r)) => self.tool_updated(r),
+                Some(Msg::Similar { asked, songs, offline }) => self.similar(asked, songs, offline),
                 None => {}
             }
             self.timers();
+            self.plan_similar();
             self.publish();
         }
         self.leave();
@@ -375,6 +422,9 @@ impl Actor {
             self.problem = None;
             self.tried.clear();
             self.load();
+        }
+        if due(&mut self.similar_at) {
+            self.ask_similar();
         }
         if due(&mut self.next_at) {
             self.prepare_next();
@@ -399,12 +449,19 @@ impl Actor {
             Command::Play { songs, start, from } => {
                 self.q.replace(&songs, start);
                 self.q.set_from(from);
+                self.new_queue();
                 self.failures = 0;
                 self.want = true;
                 self.go(0);
             }
-            Command::Append(s) => self.q.append(&s),
-            Command::PlayNext(s) => self.q.play_next(&s),
+            Command::Append(s) => {
+                self.q.append(&s);
+                self.dry = false;
+            }
+            Command::PlayNext(s) => {
+                self.q.play_next(&s);
+                self.dry = false;
+            }
             Command::Toggle => {
                 let c = if self.want { Command::Pause } else { Command::Resume };
                 self.command(c);
@@ -430,6 +487,8 @@ impl Actor {
                 self.failures = 0;
                 if self.q.advance(false).is_some() {
                     self.go(0);
+                } else {
+                    self.go_on();
                 }
             }
             Command::Previous => {
@@ -452,7 +511,20 @@ impl Actor {
                 self.player.volume(if m { 0.0 } else { self.volume });
             }
             Command::Shuffle(on) => self.q.set_shuffle(on),
-            Command::Repeat(r) => self.q.set_repeat(r),
+            Command::Repeat(r) => {
+                self.q.set_repeat(r);
+                // Se repite lo que ha puesto el usuario.
+                if r == Repeat::All {
+                    self.q.drop_auto();
+                }
+            }
+            Command::Autoplay(on) => {
+                self.autoplay = on;
+                self.new_queue();
+                if !on {
+                    self.q.drop_auto();
+                }
+            }
             Command::Jump(uid) => {
                 if self.q.jump(uid) {
                     self.failures = 0;
@@ -470,6 +542,7 @@ impl Actor {
             Command::Stop => {
                 self.unload();
                 self.q.clear();
+                self.new_queue();
                 self.want = false;
                 self.resume_ms = 0;
             }
@@ -517,6 +590,7 @@ impl Actor {
     fn go(&mut self, start_ms: u32) {
         self.unload();
         self.tried.clear();
+        self.dry = false;
         self.retried_broken = false;
         self.retries = 0;
         self.resume_ms = start_ms;
@@ -609,6 +683,8 @@ impl Actor {
         }
         let half = p.duration_ms.is_some_and(|d| d > 0 && heard >= f64::from(d) * 0.5);
         if heard >= 30_000.0 || half {
+            self.listened.retain(|s| *s != p.song.id);
+            self.listened.push(p.song.id);
             let _ = self.d.library.played(p.song.id, heard as u64, p.from.as_deref());
             (self.d.emit)(Event::Library);
         }
@@ -656,6 +732,113 @@ impl Actor {
         self.next = Some((self.token, it, source));
     }
 
+    // ---- música parecida ----
+
+    fn new_queue(&mut self) {
+        (self.asking, self.similar_at, self.go_on, self.dry) = (None, None, None, false);
+        self.listened.clear();
+    }
+
+    fn can_follow(&self) -> bool {
+        self.autoplay && !self.dry && self.q.repeat() == Repeat::Off && self.q.current().is_some()
+    }
+
+    /// Una automática que no arranca porque no hay red. No la ha elegido nadie: mejor otra que sí pueda sonar.
+    fn cut_off(&self) -> bool {
+        self.want
+            && self.stalled == Some(ErrorKind::Offline)
+            && self.now.as_ref().is_some_and(|p| !p.started)
+            && self.q.current().is_some_and(|i| i.auto && self.gave_way != Some(i.uid))
+    }
+
+    /// Si queda poco por sonar y la actual se está escuchando, apunta cuándo buscar más.
+    fn plan_similar(&mut self) {
+        let playing = self.now.as_ref().is_some_and(|p| p.started && p.clock.rate > 0.0);
+        let cut = self.cut_off();
+        if !self.can_follow() || self.asking.is_some() || !(cut || playing && self.q.upcoming() < FEW) {
+            self.similar_at = None;
+        } else if self.similar_at.is_none() {
+            let wait = if cut { self.d.timing.retry / 4 } else { self.d.timing.similar };
+            self.similar_at = Some(Instant::now() + wait);
+        }
+    }
+
+    /// De qué partir: de lo que está sonando y, si se ha puesto una lista o un álbum, de otra de ahí.
+    fn seeds(&self) -> Vec<i64> {
+        let Some(now) = self.q.current() else { return Vec::new() };
+        let mine: Vec<i64> = self.q.items().iter().filter(|i| !i.auto && i.uid != now.uid).map(|i| i.song).collect();
+        // Una automática que se acaba de poner no dice nada; una escuchada, sí.
+        let first = if now.auto { self.listened.last().copied().unwrap_or(now.song) } else { now.song };
+        let other = if mine.len() >= FEW { mine.get(mine.len() / 2).copied() } else { None };
+        // Si esa no tiene parecidas, la que se puso al principio.
+        let mut out = vec![first];
+        out.extend(other.or(mine.last().copied()).filter(|s| *s != first && (other.is_some() || now.auto)));
+        out
+    }
+
+    fn ask_similar(&mut self) {
+        if self.asking.is_some() {
+            return;
+        }
+        let offline = self.cut_off();
+        if offline {
+            self.gave_way = self.q.current().map(|i| i.uid);
+            self.go_on = self.gave_way;
+        }
+        self.asked += 1;
+        self.asking = Some(self.asked);
+        let (asked, seeds) = (self.asked, self.seeds());
+        let queue: Vec<i64> = self.q.items().iter().map(|i| i.song).collect();
+        let (cat, ids, lib, tx) = (self.d.catalog.clone(), self.ids.clone(), self.d.library.clone(), self.tx.clone());
+        let cache = self.d.cache.clone();
+        let run = move || {
+            let ready = |s: &Song| s.offline || s.sources.iter().any(|x| x.source == "local" || cache.is_cached(&x.id));
+            let songs = radio::follow(&*cat, &ids, &lib, &seeds, &queue, &ready, offline);
+            let _ = tx.send(Msg::Similar { asked, songs, offline });
+        };
+        if std::thread::Builder::new().name("parecidas".into()).spawn(run).is_err() {
+            self.asking = None;
+            self.dry = true;
+        }
+    }
+
+    /// Se ha acabado la cola: en cuanto haya con qué seguir, se sigue.
+    fn go_on(&mut self) {
+        if self.can_follow() {
+            self.go_on = self.q.current().map(|i| i.uid);
+            self.ask_similar();
+        }
+    }
+
+    fn similar(&mut self, asked: u64, songs: Vec<i64>, offline: bool) {
+        if self.asking != Some(asked) {
+            return;
+        }
+        self.asking = None;
+        if offline && (songs.is_empty() || self.now.as_ref().is_some_and(|p| p.started)) {
+            // Ha vuelto la red mientras tanto, o no hay nada a mano: se queda como estaba.
+            self.go_on = None;
+            return;
+        }
+        self.dry = songs.is_empty();
+        if self.can_follow() {
+            if offline {
+                self.q.drop_auto();
+            }
+            self.q.extend_auto(&songs);
+        }
+        self.save_soon();
+        let waiting = self.go_on.take().is_some_and(|u| self.q.current().is_some_and(|c| c.uid == u));
+        if waiting && self.q.advance(false).is_some() {
+            self.last_start = None;
+            self.go(0);
+        } else if waiting && self.now.is_none() {
+            // No hay con qué seguir: la cola se acaba aquí.
+            self.want = false;
+        }
+        self.plan_next();
+    }
+
     // ---- avisos del reproductor ----
 
     fn player_event(&mut self, e: PlayerEvent) {
@@ -689,6 +872,10 @@ impl Actor {
                 } else if self.q.advance(true).is_some() {
                     self.last_start = None;
                     self.go(0);
+                } else if self.can_follow() {
+                    self.unload();
+                    self.resume_ms = 0;
+                    self.go_on();
                 } else {
                     self.unload();
                     self.want = false;
@@ -1023,7 +1210,7 @@ impl Actor {
             muted: self.muted,
             shuffle: self.q.shuffle(),
             repeat: self.q.repeat(),
-            has_next: self.q.peek(false).is_some(),
+            has_next: self.q.peek(false).is_some() || self.can_follow(),
             device: self.device.clone(),
             device_missing: self.device.as_ref().is_some_and(|id| !self.devices.iter().any(|d| d.id == *id)),
             problem: self.problem.clone().or(stalled),
@@ -1032,8 +1219,9 @@ impl Actor {
 
     fn publish(&mut self) {
         let s = self.snapshot();
-        if self.shown_queue.1 != self.q.index() || self.shown_queue.0 != self.q.items() {
-            self.shown_queue = (self.q.items().to_vec(), self.q.index());
+        let asking = self.asking.is_some();
+        if self.shown_queue.1 != self.q.index() || self.shown_queue.0 != self.q.items() || self.shown_queue.2 != asking {
+            self.shown_queue = (self.q.items().to_vec(), self.q.index(), asking);
             (self.d.emit)(Event::Queue);
         }
         if s != self.shown {

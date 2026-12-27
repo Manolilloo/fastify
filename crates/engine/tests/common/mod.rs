@@ -154,7 +154,8 @@ impl Catalog for Net {
         self.related_calls.lock().unwrap().push(id.into());
         std::thread::sleep(*self.slow.lock().unwrap());
         self.check()?;
-        Ok(self.related.lock().unwrap().get(id).cloned().unwrap_or_default())
+        let r = self.related.lock().unwrap().get(id).cloned();
+        r.ok_or_else(|| SourceError::new(ErrorKind::Unavailable, "no tiene relacionadas"))
     }
     fn popular(&self) -> Result<Vec<Track>, SourceError> {
         self.check()?;
@@ -343,6 +344,7 @@ pub fn fast() -> Timing {
     Timing {
         skipping: ms(60),
         prepare: ms(30),
+        similar: ms(20),
         retry: ms(80),
         save: ms(20),
         save_playing: ms(100),
@@ -372,6 +374,8 @@ impl Rig {
         Self::with(dir, Arc::new(Library::in_memory().unwrap()), Arc::default(), fast())
     }
     pub fn with(dir: PathBuf, lib: Arc<Library>, net: Arc<Net>, timing: Timing) -> Self {
+        // Aquí se prueba la cola tal cual; seguir con música parecida se prueba en `radio.rs`.
+        lib.set_setting("settings", &serde_json::json!({"autoplay": false})).unwrap();
         let cache = Arc::new(
             AudioCache::new(dir.join("audio"), 1 << 30, net.clone(), net.clone()).unwrap().with_beat(Duration::from_millis(5)),
         );
