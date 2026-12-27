@@ -7,9 +7,11 @@ publish.workspace = true
 [features]
 default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]
+# La del instalador: busca las piezas junto al programa y guarda los datos en la carpeta del usuario.
+instalada = []
 
 [build-dependencies]
-tauri-build = "2"
+tauri-build = { version = "2", features = [] }
 
 [dependencies]
 mp-core.workspace = true

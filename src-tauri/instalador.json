@@ -1,0 +1,24 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "mainBinaryName": "Fastify",
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "Manolilloo",
+    "copyright": "Manolilloo, licencia MIT",
+    "shortDescription": "Reproductor de música",
+    "useLocalToolsDir": true,
+    "resources": {
+      "../herramientas/yt-dlp/yt-dlp.exe": "herramientas/yt-dlp/yt-dlp.exe",
+      "../herramientas/yt-dlp/_internal": "herramientas/yt-dlp/_internal",
+      "../herramientas/libmpv/libmpv-2.dll": "herramientas/libmpv/libmpv-2.dll",
+      "../LICENSE": "avisos/LICENCIA-Fastify.txt",
+      "../ui/src/fonts/OFL.txt": "avisos/OFL.txt",
+      "avisos/": "avisos/"
+    },
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
+      "nsis": { "installMode": "currentUser", "languages": ["Spanish"], "compression": "lzma" }
+    }
+  }
+}

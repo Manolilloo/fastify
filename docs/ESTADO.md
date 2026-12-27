@@ -23,6 +23,14 @@ La interfaz está en `ui/src`: `screens/` (una por pantalla), `frame/` (barra, p
 
 Medida en este PC con una biblioteca pequeña: 187-210 MB en Inicio, 226-242 con la letra puesta y 260-300 tras mucho uso. Al cambiar de pantalla muchas veces seguidas llega a 394 MB y luego baja sola. En pausa no pinta ningún fotograma. Con 12.000 canciones simuladas, la lista rueda a 6 ms por fotograma.
 
+## Instalador
+
+[instalador.ps1](../scripts/instalador.ps1) crea `Fastify_0.1.0_x64-setup.exe`, de unos 65 MB (unos 207 instalada). Se instala por usuario, sin permisos de administrador. Lleva yt-dlp y libmpv con sus licencias. El programa va en `%LOCALAPPDATA%\Fastify` y los datos en `%LOCALAPPDATA%\propio.musicplayer`, así que una versión nueva no los toca. La carpeta de datos no lleva el nombre de la app a propósito: si cambia, no se pierde nada.
+
+- **Probado:** lo empaquetado, copiado a otra carpeta y sin datos, se abre, encuentra sus piezas y pone una canción.
+- **Sin probar:** instalar, actualizar y desinstalar de verdad, y otro PC.
+- **Falta:** firma digital (Windows avisa al abrirlo) y actualizaciones automáticas, que necesitan un sitio público de donde bajarlas.
+
 ## Cifras medidas
 
 Lista de prueba: [100 canciones](../pruebas/lista-100.csv) sacadas de listas públicas (30 japonesas, 20 coreanas, 20 en español, 16 en inglés, 7 directos y 7 remixes). **No es la del usuario.**
@@ -164,7 +172,7 @@ Solo con piezas de mentira, en las pruebas automáticas: vídeo borrado y su rep
 - El 27-12-2026 a las 13:45 YouTube volvió a pedir calma con la red de prueba limitada a 300 KB/s. A los 6 minutos, a velocidad normal, bajó a la primera. La pausa de 5 minutos no se recuerda si se cierra la app. A las 15:50 pasó otra vez, al medir con 14 canciones nuevas seguidas; a las 16:39 ya iba bien.
 - Las canciones añadidas a una lista después de descargarla no se descargan solas: hay que volver a pulsar «Descargar todas».
 - Si yt-dlp caduca, las descargas esperan; lo actualiza la app al poner una canción o una vez al día.
-- En «sonando ahora» de Windows la app aún no sale con su nombre: hace falta el instalador (fase 6).
+- En «sonando ahora» de Windows, la app compilada desde el proyecto no sale con su nombre. La instalada debería: falta comprobarlo instalándola.
 
 ## Qué falta del usuario
 

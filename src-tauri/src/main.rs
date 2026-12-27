@@ -33,22 +33,33 @@ async fn api(app: State<'_, Shared>, request: serde_json::Value) -> Result<tauri
     tauri::async_runtime::spawn_blocking(run).await.unwrap_or_else(|e| Err(SourceError::new(ErrorKind::Fatal, e.to_string())))
 }
 
-/// Carpeta de trabajo: mientras no haya instalador, la del proyecto.
-fn home() -> PathBuf {
-    std::env::var_os("MP_HOME").map_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/..")), PathBuf::from)
+/// Las piezas que acompañan a la app, dónde guarda lo suyo y dónde pone las versiones nuevas de yt-dlp.
+/// Compilada desde el proyecto, todo vive en su carpeta.
+#[cfg(not(feature = "instalada"))]
+fn places(_: &AppHandle) -> tauri::Result<[PathBuf; 3]> {
+    let home =
+        std::env::var_os("MP_HOME").map_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/..")), PathBuf::from);
+    let tools = home.join("herramientas");
+    Ok([tools.clone(), home.join("datos"), tools.join("yt-dlp-app")])
 }
 
-fn paths() -> Paths {
-    let home = home();
-    let tools = home.join("herramientas");
-    Paths {
-        data: std::env::var_os("MP_DATA").map_or_else(|| home.join("datos"), PathBuf::from),
-        tools: tools.join("yt-dlp-app"),
-        ytdlp: [tools.join("yt-dlp/yt-dlp.exe")].into_iter().chain(mp_engine::system_ytdlp()).collect(),
-        libmpv: vec![tools.join("libmpv/libmpv-2.dll")],
+/// Instalada, las piezas van junto al programa y lo demás en la carpeta de datos del usuario: actualizar no lo toca.
+#[cfg(feature = "instalada")]
+fn places(h: &AppHandle) -> tauri::Result<[PathBuf; 3]> {
+    let own = h.path().app_local_data_dir()?;
+    Ok([h.path().resource_dir()?.join("herramientas"), own.join("datos"), own.join("yt-dlp")])
+}
+
+fn paths(h: &AppHandle) -> tauri::Result<Paths> {
+    let [with_app, data, updates] = places(h)?;
+    Ok(Paths {
+        data: std::env::var_os("MP_DATA").map_or(data, PathBuf::from),
+        tools: updates,
+        ytdlp: [with_app.join("yt-dlp/yt-dlp.exe")].into_iter().chain(mp_engine::system_ytdlp()).collect(),
+        libmpv: vec![with_app.join("libmpv/libmpv-2.dll")],
         silent: std::env::var_os("MP_SILENT").is_some(),
         no_update: std::env::var_os("MP_NO_UPDATE").is_some(),
-    }
+    })
 }
 
 /// Lo que hacen los botones de la ventana, que no lleva el marco de Windows.
@@ -150,6 +161,7 @@ fn open_window(h: &AppHandle) {
         let _ = w.set_focus();
         return;
     }
+    let Ok(paths) = paths(h) else { return };
     let made = WebviewWindowBuilder::new(h, "main", WebviewUrl::default())
         .title(name(h))
         .inner_size(1280.0, 800.0)
@@ -158,7 +170,7 @@ fn open_window(h: &AppHandle) {
         .background_color(Color(17, 17, 17, 255))
         // Sin esto la página no recibe los archivos que se sueltan en ella.
         .disable_drag_drop_handler()
-        .data_directory(paths().data.join("webview"))
+        .data_directory(paths.data.join("webview"))
         .build();
     if let Err(e) = made {
         eprintln!("no se puede abrir la ventana: {e}");
@@ -220,7 +232,7 @@ fn setup(h: &AppHandle, shared: &Shared) -> Result<(), Box<dyn std::error::Error
     });
     let shown = keys.and_then(Result::ok).map(|keys| Mutex::new(Shown { keys, card: None }));
     let (out, s) = (h.clone(), shared.clone());
-    let app = App::open(&paths(), move |e| {
+    let app = App::open(&paths(h)?, move |e| {
         if let (Event::Player { state }, Some(shown)) = (&e, &shown) {
             let mut w = shown.lock().unwrap_or_else(|e| e.into_inner());
             w.update(state, |id| s.get()?.file_cover(id).map(|c| c.0));
@@ -271,6 +283,12 @@ fn main() {
     // Con otros datos es otra app: puede estar abierta a la vez que la normal.
     if std::env::var_os("MP_DATA").is_some() {
         context.config_mut().identifier += ".prueba";
+    }
+    // El mismo nombre que lleva su acceso directo: así Windows sabe cómo se llama lo que suena.
+    #[cfg(feature = "instalada")]
+    unsafe {
+        let id = windows::core::HSTRING::from(&context.config().identifier);
+        let _ = windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID(&id);
     }
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|h, _, _| open_window(h)))

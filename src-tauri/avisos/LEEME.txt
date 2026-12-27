@@ -1,0 +1,16 @@
+Fastify es de Manolilloo, con licencia MIT (LICENCIA-Fastify.txt).
+
+La acompañan dos programas ajenos, sin modificar, en la carpeta «herramientas»:
+
+yt-dlp 2026.12.12
+  Se ejecuta aparte. El código es de dominio público (Unlicense); el ejecutable
+  incluye piezas con licencia GPL 3 o posterior (GPL-3.0.txt) y otras.
+  Programa y código fuente: https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12
+
+libmpv (compilación LGPL del 26-12-2026)
+  Licencia LGPL 2.1 o posterior (LGPL-2.1.txt). Se puede cambiar el archivo
+  herramientas\libmpv\libmpv-2.dll por otra versión compatible.
+  Compilación: https://github.com/zhongfly/mpv-winbuild/releases/tag/2026-12-26-b7b815eabe
+  Código fuente: https://github.com/mpv-player/mpv/commit/b7b815eabe
+
+Las fuentes Geist y Google Sans Flex tienen licencia SIL OFL 1.1 (OFL.txt).
