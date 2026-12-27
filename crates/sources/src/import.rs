@@ -176,7 +176,7 @@ fn parse_csv(text: &str, stem: &str) -> Result<Option<Vec<ParsedList>>, ImportEr
                 lists.len() - 1
             }
         };
-        if get(Col::Kind).is_some_and(|k| ["album", "artist", "playlist"].contains(&k.to_lowercase().as_str())) {
+        if get(Col::Kind).is_some_and(|k| ["album", "artist"].contains(&k.to_lowercase().as_str())) {
             continue;
         }
         let Some(title) = get(Col::Title) else {
