@@ -31,6 +31,15 @@ Para que eso sea posible:
 | Letras | LRCLIB; Lindera para leer japonés |
 | Actualizaciones | Tauri Updater |
 
+### Ajustes tras la fase 0
+
+Medido el 27-12-2026; las cifras están en [docs/ESTADO.md](docs/ESTADO.md).
+
+- **Caché de audio propia, por tramos.** Pidiendo la canción de una vez, YouTube la frena a 32 KB/s; por tramos, 1 MB llega en 0,1 s. Además permite aguantar cortes de red y no volver a bajar lo reciente.
+- **Sin Deno.** yt-dlp abre los enlaces sin motor de JavaScript y tarda 2,3 s en vez de 3,6 s. Si algún día falla, la app prueba la vía completa.
+- **Buscar primero por el código de grabación (ISRC)** cuando la lista importada lo trae.
+- **Ritmo limitado y parada automática.** Unas 300 búsquedas en 8 minutos bastaron para que Google frenara la conexión.
+
 ## Fases de lógica
 
 | Fase | Qué se construye | Terminada cuando |

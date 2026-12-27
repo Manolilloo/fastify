@@ -26,9 +26,10 @@ fn main() {
         ["letras", file, out] => lyrics_file(file, out),
         ["sonar", json, out, n] => play_list(json, out, n.parse().unwrap_or(100)),
         ["larga", json, minutes] => long_run(json, minutes.parse().unwrap_or(120.0)),
+        ["salidas", folder] => outputs(folder),
         _ => {
             eprintln!(
-                "Uso:\n  mp buscar <texto>\n  mp abrir <id de vídeo>\n  mp emparejar <lista.csv> <salida.json>\n  mp letras <lista.csv> <salida.json>\n  mp sonar <emparejado.json> <salida.json> <cuántas>   mide cuánto tarda en sonar cada una\n  mp larga <emparejado.json> <minutos>                 suena sin parar y apunta cada corte\nCon MP_SILENT=1 no sale sonido por los altavoces."
+                "Uso:\n  mp buscar <texto>\n  mp abrir <id de vídeo>\n  mp emparejar <lista.csv> <salida.json>\n  mp letras <lista.csv> <salida.json>\n  mp sonar <emparejado.json> <salida.json> <cuántas>   mide cuánto tarda en sonar cada una\n  mp larga <emparejado.json> <minutos>                 suena sin parar y apunta cada corte\n  mp salidas <carpeta con música>                      pasa por todas las salidas de audio sin parar\nCon MP_SILENT=1 no sale sonido por los altavoces."
             );
             std::process::exit(2);
         }
@@ -214,5 +215,27 @@ fn long_run(json: &str, minutes: f64) -> R {
         }
     }
     println!("{minutes} min: {songs} canciones, {cuts} cortes, {silent:?} sin sonido en total");
+    Ok(())
+}
+
+/// Cambia de salida con la música puesta y comprueba que el reloj no se para ni salta.
+fn outputs(folder: &str) -> R {
+    let (tx, _rx) = mpsc::channel();
+    let a = app(tx)?;
+    a.add_folder(&std::fs::canonicalize(folder)?.to_string_lossy())?;
+    let ids: Vec<i64> = a.songs("", false, 50, 0)?.iter().map(|s| s.id).collect();
+    a.set_repeat(mp_engine::queue::Repeat::All);
+    a.play(ids, Some(0));
+    std::thread::sleep(Duration::from_secs(1));
+    let all = a.devices().into_iter().map(|d| (Some(d.id), d.name));
+    for (id, name) in all.chain([(None, "predeterminado".to_string())]) {
+        let (uid, before, t) = (a.player().uid, a.clock().position(), Instant::now());
+        a.send(Command::Device(id));
+        std::thread::sleep(Duration::from_millis(2500));
+        let (s, c) = (a.player(), a.clock());
+        let lost = t.elapsed().as_millis() as f64 - (c.position() - before);
+        let moved = if s.uid == uid { format!("se retrasa {lost:.0} ms") } else { "ha cambiado de canción".into() };
+        println!("{name}: {:?}, {moved}", s.status);
+    }
     Ok(())
 }

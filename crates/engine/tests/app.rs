@@ -250,3 +250,27 @@ fn folders_settings_and_devices() {
     t.app.send(Command::Next);
     assert_eq!(t.app.player().status, Status::Stopped);
 }
+
+#[test]
+fn a_big_library_stays_quick() {
+    let t = T::new("grande");
+    let tracks: Vec<_> = (0..5000).map(|i| track(&format!("v{i}"), &format!("Canción número {i}"))).collect();
+    let ids = t.app.remember(&tracks).unwrap();
+    let list = t.app.create_playlist("Todas").unwrap();
+    t.app.add_to_playlist(list, &ids).unwrap();
+    let time = |what: &str, limit: u64, f: &dyn Fn() -> usize| {
+        let s = Instant::now();
+        let n = f();
+        let e = s.elapsed();
+        println!("{what}: {n} en {e:?}");
+        assert!(e < Duration::from_millis(limit), "{what} tarda {e:?}");
+    };
+    time("filtrar", 300, &|| t.app.songs("numero 49", false, 200, 0).unwrap().len());
+    time("abrir la lista entera", 1000, &|| t.app.playlist(list).unwrap().len());
+    t.app.play(ids, Some(4000));
+    time("ver la cola entera", 1500, &|| t.app.queue().items.len());
+    time("saltar", 300, &|| {
+        t.app.send(Command::Next);
+        t.app.player().uid.unwrap() as usize
+    });
+}
