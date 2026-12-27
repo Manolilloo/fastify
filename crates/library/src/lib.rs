@@ -108,7 +108,10 @@ pub(crate) fn song_at(r: &Row, o: usize) -> rusqlite::Result<Song> {
         .map(|(a, b, c)| (a, b, c != 0))
         .collect();
     // Primero lo que funciona; a igualdad, el archivo propio.
-    sources.sort_by_key(|(s, _, ok)| (!ok, s != "local"));
+    let unavailable = !sources.iter().any(|s| s.2);
+    // Si ninguna responde, se dejan todas: puede que alguna haya vuelto.
+    sources.retain(|s| s.2 || unavailable);
+    sources.sort_by_key(|(s, _, _)| s != "local");
     let album_id: Option<String> = r.get(o + 4)?;
     Ok(Song {
         id: r.get(o)?,
@@ -121,7 +124,7 @@ pub(crate) fn song_at(r: &Row, o: usize) -> rusqlite::Result<Song> {
         video: r.get(o + 8)?,
         liked: r.get(o + 9)?,
         saved: r.get(o + 10)?,
-        unavailable: !sources.iter().any(|s| s.2),
+        unavailable,
         sources: sources.into_iter().map(|(source, id, _)| SourceRef { source, id }).collect(),
     })
 }

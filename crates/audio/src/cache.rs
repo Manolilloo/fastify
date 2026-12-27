@@ -17,7 +17,6 @@ use std::{
     sync::{
         Arc, Condvar, Mutex, MutexGuard, Weak,
         atomic::{AtomicBool, AtomicU64, Ordering},
-        mpsc::Sender,
     },
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
@@ -48,6 +47,8 @@ pub enum CacheEvent {
     },
 }
 
+type Listener = Box<dyn Fn(CacheEvent) + Send>;
+
 pub struct AudioCache {
     inner: Arc<Inner>,
 }
@@ -60,7 +61,7 @@ struct Inner {
     active: Mutex<HashMap<String, Weak<Download>>>,
     /// La siguiente canción, que se baja aunque nadie la lea todavía.
     held: Mutex<Option<Arc<Download>>>,
-    events: Mutex<Option<Sender<CacheEvent>>>,
+    events: Mutex<Option<Listener>>,
     /// Unidad de espera entre reintentos; las pruebas la acortan.
     beat: Duration,
 }
@@ -83,6 +84,7 @@ struct State {
     complete: bool,
     failed: Option<SourceError>,
     abandoned: bool,
+    stalled: Option<ErrorKind>,
     path: PathBuf,
 }
 
@@ -119,8 +121,8 @@ impl AudioCache {
         self
     }
 
-    pub fn on_event(&self, tx: Sender<CacheEvent>) {
-        *lock(&self.inner.events) = Some(tx);
+    pub fn on_event(&self, f: impl Fn(CacheEvent) + Send + 'static) {
+        *lock(&self.inner.events) = Some(Box::new(f));
     }
 
     /// Empieza a bajar una canción sin que nadie la lea aún, y suelta la que hubiera preparada.
@@ -147,6 +149,18 @@ impl AudioCache {
     pub fn error(&self, id: &str) -> Option<SourceError> {
         let d = lock(&self.inner.active).get(id)?.upgrade()?;
         lock(&d.state).failed.clone()
+    }
+
+    /// La descarga de esta canción está parada, reintentando.
+    pub fn stalled(&self, id: &str) -> Option<ErrorKind> {
+        let d = lock(&self.inner.active).get(id)?.upgrade()?;
+        lock(&d.state).stalled
+    }
+
+    /// Tira lo guardado de una canción: el archivo está dañado.
+    pub fn forget(&self, id: &str) {
+        lock(&self.inner.active).remove(id);
+        let _ = fs::remove_file(self.inner.file(id));
     }
 
     pub fn used_bytes(&self) -> u64 {
@@ -205,8 +219,8 @@ impl Inner {
     }
 
     fn emit(&self, e: CacheEvent) {
-        if let Some(tx) = &*lock(&self.events) {
-            let _ = tx.send(e);
+        if let Some(f) = &*lock(&self.events) {
+            f(e);
         }
     }
 
@@ -266,13 +280,13 @@ impl Inner {
                 let _ = fs::remove_file(&lock(&d.state).path);
             }
             Err(error) => {
+                // Primero el aviso: quien esté leyendo falla en cuanto se apunta, y así ya se sabe por qué.
+                self.emit(CacheEvent::Failed { id: d.id.clone(), error: error.clone() });
                 {
                     let mut s = lock(&d.state);
-                    s.failed = Some(error.clone());
+                    s.failed = Some(error);
                     let _ = fs::remove_file(&s.path);
                 }
-                d.changed.notify_all();
-                self.emit(CacheEvent::Failed { id: d.id.clone(), error });
             }
         }
         d.changed.notify_all();
@@ -307,6 +321,7 @@ impl Inner {
                 Ok(done) => {
                     failures = 0;
                     if std::mem::take(&mut stalled) {
+                        lock(&d.state).stalled = None;
                         self.emit(CacheEvent::Resumed { id: d.id.clone() });
                     }
                     if done {
@@ -336,6 +351,7 @@ impl Inner {
                     if give_up {
                         return Err(e);
                     }
+                    lock(&d.state).stalled = Some(e.kind);
                     if !std::mem::replace(&mut stalled, true) {
                         self.emit(CacheEvent::Stalled { id: d.id.clone(), kind: e.kind });
                     }

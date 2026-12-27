@@ -65,9 +65,13 @@ pub enum PlayerEvent {
     /// Esperando datos.
     Buffering(bool),
     Devices(Vec<Device>),
-    /// El motor de sonido ha muerto: no se puede seguir con él.
-    Dead,
+    /// No hay motor de sonido con el que seguir.
+    Dead {
+        message: String,
+    },
 }
+
+pub type Listener = Box<dyn Fn(PlayerEvent) + Send + Sync>;
 
 pub trait Player: Send + Sync {
     /// Corta lo que suene y empieza esta.
@@ -83,4 +87,28 @@ pub trait Player: Send + Sync {
     /// `None` sigue al dispositivo predeterminado de Windows.
     fn set_device(&self, id: Option<&str>);
     fn clock(&self) -> Clock;
+}
+
+/// Ocupa el sitio del reproductor cuando falta libmpv: la biblioteca y las letras siguen funcionando.
+pub struct NoPlayer {
+    pub message: String,
+    pub events: Listener,
+}
+
+impl Player for NoPlayer {
+    fn load(&self, _: &Media, _: u32, _: bool) {
+        (self.events)(PlayerEvent::Dead { message: self.message.clone() });
+    }
+    fn prepare(&self, _: Option<&Media>) {}
+    fn pause(&self, _: bool) {}
+    fn seek(&self, _: u32) {}
+    fn volume(&self, _: f32) {}
+    fn stop(&self) {}
+    fn devices(&self) -> Vec<Device> {
+        Vec::new()
+    }
+    fn set_device(&self, _: Option<&str>) {}
+    fn clock(&self) -> Clock {
+        Clock::default()
+    }
 }

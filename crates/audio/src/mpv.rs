@@ -3,7 +3,7 @@
 
 use crate::{
     cache::{AudioCache, Canceller},
-    player::{Clock, Device, Media, MediaKind, Player, PlayerEvent},
+    player::{Clock, Device, Listener, Media, MediaKind, Player, PlayerEvent},
 };
 use mp_core::{ErrorKind, SourceError};
 use std::{
@@ -16,7 +16,6 @@ use std::{
     sync::{
         Arc, Mutex, MutexGuard,
         atomic::{AtomicBool, Ordering},
-        mpsc::Sender,
     },
     thread::JoinHandle,
 };
@@ -128,7 +127,7 @@ pub struct Mpv {
 
 impl Mpv {
     /// `silent` descarta el sonido sin tocar ningún dispositivo: para pruebas.
-    pub fn new(dll: &Path, cache: Arc<AudioCache>, events: Sender<PlayerEvent>, silent: bool) -> Result<Self, SourceError> {
+    pub fn new(dll: &Path, cache: Arc<AudioCache>, events: Listener, silent: bool) -> Result<Self, SourceError> {
         let missing = |m: String| SourceError::new(ErrorKind::Missing, m);
         // SAFETY: la ruta la pone la app y apunta a la libmpv que comprobó el instalador.
         let api = unsafe { Api::load(dll) }.map_err(|e| missing(format!("no se puede cargar {}: {e}", dll.display())))?;
@@ -354,7 +353,7 @@ impl Player for Mpv {
     }
 }
 
-fn pump(s: &Shared, out: &Sender<PlayerEvent>) {
+fn pump(s: &Shared, out: &Listener) {
     let mut entries: HashMap<i64, u64> = HashMap::new();
     let mut current: Option<u64> = None;
     let mut buffering = false;
@@ -370,7 +369,7 @@ fn pump(s: &Shared, out: &Sender<PlayerEvent>) {
         let mut force = false;
         match e.id {
             EV_SHUTDOWN => {
-                let _ = out.send(PlayerEvent::Dead);
+                out(PlayerEvent::Dead { message: "el motor de sonido se ha cerrado".into() });
                 return;
             }
             EV_START_FILE => {
@@ -389,7 +388,7 @@ fn pump(s: &Shared, out: &Sender<PlayerEvent>) {
                 current = token;
                 if let Some(token) = token {
                     let duration_ms = s.number("duration").filter(|d| *d > 0.0).map(|d| (d * 1000.0) as u32);
-                    let _ = out.send(PlayerEvent::Started { token, duration_ms });
+                    out(PlayerEvent::Started { token, duration_ms });
                 }
                 force = true;
             }
@@ -411,7 +410,7 @@ fn pump(s: &Shared, out: &Sender<PlayerEvent>) {
                         _ => None,
                     };
                     if let Some(ev) = ev {
-                        let _ = out.send(ev);
+                        out(ev);
                     }
                 }
                 force = true;
@@ -425,7 +424,7 @@ fn pump(s: &Shared, out: &Sender<PlayerEvent>) {
                         s.command(&["ao-reload"]);
                     }
                     devices = now.clone();
-                    let _ = out.send(PlayerEvent::Devices(now));
+                    out(PlayerEvent::Devices(now));
                 }
             }
             _ => {}
@@ -433,7 +432,7 @@ fn pump(s: &Shared, out: &Sender<PlayerEvent>) {
         let b = current.is_some() && s.flag("paused-for-cache");
         if b != buffering {
             buffering = b;
-            let _ = out.send(PlayerEvent::Buffering(b));
+            out(PlayerEvent::Buffering(b));
         }
         let now = if current.is_some() { s.sample() } else { Clock { at_ms: Clock::now_ms(), ..Default::default() } };
         let mut last = lock(&s.clock);
@@ -442,7 +441,7 @@ fn pump(s: &Shared, out: &Sender<PlayerEvent>) {
         if force || now.rate != last.rate || drift > 25.0 {
             *last = now;
             drop(last);
-            let _ = out.send(PlayerEvent::Clock(now));
+            out(PlayerEvent::Clock(now));
         }
     }
 }
@@ -455,7 +454,7 @@ impl<T: Read + Seek + Send> Source for T {}
 struct Stream {
     source: Mutex<Box<dyn Source>>,
     size: Box<dyn Fn() -> i64 + Send + Sync>,
-    cancel: Option<Canceller>,
+    cancel: Vec<Canceller>,
     token: u64,
     shared: *const Shared,
 }
@@ -480,26 +479,24 @@ unsafe extern "C" fn open_stream(user: *mut c_void, uri: *mut c_char, info: *mut
         let Some(kind) = lock(&s.media).get(&token).cloned() else { return ERR_LOADING };
         let stream = match kind {
             MediaKind::Cached(id) => {
-                let r = s.cache.open(&id);
-                let cancel = r.canceller();
-                let sized = s.cache.open(&id);
-                // El tamaño puede tardar: se cancela igual que una lectura.
-                let stop = sized.canceller();
+                let (r, sized) = (s.cache.open(&id), s.cache.open(&id));
                 Stream {
+                    // Preguntar el tamaño también puede tener que esperar, así que se cancela igual.
+                    cancel: vec![r.canceller(), sized.canceller()],
                     source: Mutex::new(Box::new(r)),
-                    size: Box::new(move || {
-                        let _keep = &stop;
-                        sized.size().map_or(ERR_UNSUPPORTED, |s| s as i64)
-                    }),
-                    cancel: Some(cancel),
+                    size: Box::new(move || sized.size().map_or(ERR_UNSUPPORTED, |s| s as i64)),
                     token,
                     shared,
                 }
             }
             MediaKind::File(p) => match File::open(&p).and_then(|f| Ok((f.metadata()?.len(), f))) {
-                Ok((n, f)) => {
-                    Stream { source: Mutex::new(Box::new(f)), size: Box::new(move || n as i64), cancel: None, token, shared }
-                }
+                Ok((n, f)) => Stream {
+                    source: Mutex::new(Box::new(f)),
+                    size: Box::new(move || n as i64),
+                    cancel: Vec::new(),
+                    token,
+                    shared,
+                },
                 Err(e) => {
                     lock(&s.broken).insert(token, format!("no se puede abrir el archivo: {e}"));
                     return ERR_LOADING;
@@ -542,7 +539,7 @@ unsafe extern "C" fn close_stream(cookie: *mut c_void) {
     drop(unsafe { Box::from_raw(cookie.cast::<Stream>()) });
 }
 unsafe extern "C" fn cancel_stream(cookie: *mut c_void) {
-    if let Some(c) = &unsafe { &*cookie.cast::<Stream>() }.cancel {
+    for c in &unsafe { &*cookie.cast::<Stream>() }.cancel {
         c.cancel();
     }
 }

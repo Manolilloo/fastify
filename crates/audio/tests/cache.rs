@@ -125,7 +125,9 @@ fn dir(name: &str) -> PathBuf {
 fn cache(name: &str, s: &Arc<Server>, max: u64) -> (AudioCache, mpsc::Receiver<CacheEvent>) {
     let c = AudioCache::new(dir(name), max, s.clone(), s.clone()).unwrap().with_beat(Duration::from_millis(10));
     let (tx, rx) = mpsc::channel();
-    c.on_event(tx);
+    c.on_event(move |e| {
+        let _ = tx.send(e);
+    });
     (c, rx)
 }
 fn all(c: &AudioCache, id: &str) -> Vec<u8> {
