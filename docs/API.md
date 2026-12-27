@@ -216,6 +216,7 @@ Para escuchar sin conexión. Van aparte de la caché: nada de aquí se borra sin
 ## Archivos propios
 
 `folders`, `add_folder { path }` (devuelve `{ added, updated, removed, unreadable, total }`) y `remove_folder { path }`.
+Los `.mka`, `.webm`, `.ac3`, `.eac3`, `.ec3` y `.thd` entran con el nombre del archivo y sin duración: no se saben leer sus etiquetas.
 La portada incrustada de una canción propia está en `http://cover.localhost/<id>`.
 
 ## Letras
@@ -264,9 +265,35 @@ Diez bandas, ±12 dB. Todas las órdenes devuelven la misma vista, así que no h
 - Apagado, el ecualizador no está en la cadena de sonido.
 - Es el mismo para todas las salidas de audio.
 
+## Cómo suena, y Dolby Atmos
+
+`sound` devuelve `{ playing, spatial }`. Solo dice lo comprobado.
+
+| `playing` (`null` si no suena nada) | Qué es |
+|---|---|
+| `codec` | `opus`, `flac`, `eac3`, `truehd`… |
+| `channels`, `layout` | Los del archivo: 2 y `stereo`, 6 y `5.1`… |
+| `atmos` | El propio archivo lleva la marca de Dolby Atmos |
+| `direct` | Va sin tocar a un equipo que lo descodifica: ni ecualizador ni volumen ni silencio de la app |
+| `out_channels` | Canales que se entregan a Windows, o `null` si no hay salida o va directo |
+
+`spatial` es lo que Windows aplica a la salida elegida: `off`, `atmos_headphones`, `atmos_home_theater`, `atmos_speakers`, `dts`, `windows_sonic`, `other` (uno que no conocemos) o `unknown` (no lo ha dicho).
+No hay aviso cuando se cambia en Windows: pedirlo al abrir la pantalla.
+
+Lo que se puede decir, y lo que no:
+
+| Situación | Verdad |
+|---|---|
+| `atmos: false` y `spatial: atmos_*` | «Windows aplica Dolby Atmos a tu salida.» La canción **no** es Atmos. Es siempre el caso de YouTube Music, que da estéreo |
+| `atmos: true`, `direct: false` | «El archivo lleva Dolby Atmos y suena en `layout`.» Las alturas no se separan: van dentro de esos canales |
+| `atmos: true`, `direct: true` | «Dolby Atmos, sin tocar hacia tu equipo.» Desactivar volumen y ecualizador |
+| `atmos: false`, `spatial: off` | No nombrar Atmos |
+
+**`atmos_direct`** (ajuste, apagado de serie): manda sin tocar los archivos propios con Dolby Atmos (E-AC-3 y TrueHD) a un receptor, tele o barra. Vale desde la siguiente canción. Mientras suenan, los demás programas se quedan sin esa salida. Si el equipo no lo acepta, la canción suena normal y con su ecualizador. Con auriculares no sirve de nada.
+
 ## Ajustes
 
-`settings`, `set_settings { settings: { cache_mb, close_to_tray, prefetch_lyrics, autoplay } }`, `clear_cache` e `info` (versiones, tamaño de la caché, si YouTube nos ha frenado y cómo se abrió la biblioteca).
+`settings`, `set_settings { settings: { cache_mb, close_to_tray, prefetch_lyrics, autoplay, atmos_direct } }`, `clear_cache` e `info` (versiones, tamaño de la caché, si YouTube nos ha frenado y cómo se abrió la biblioteca).
 
 ## Eventos
 
@@ -276,6 +303,7 @@ Todos llegan por el canal `mp`, con `type`. Perder uno no rompe nada: se puede v
 |---|---|---|
 | `player` | `state` | Cambia algo de lo que suena |
 | `queue` | | Cambia la cola: pedirla con `queue` |
+| `sound` | | Cambian los canales, el Dolby Atmos o la forma de salir: pedirlo con `sound` |
 | `devices` | `devices` | Se enchufa o desenchufa una salida |
 | `notice` | `code`: `skipped` `replaced` `tool_updated` `download_lost` (se bajará otra vez), `title`, `message` | Algo que contar sin parar la música |
 | `library` | | Cambian canciones, listas o historial |

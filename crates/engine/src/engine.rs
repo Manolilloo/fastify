@@ -9,7 +9,7 @@ use crate::{
 use mp_audio::{
     AudioCache, CacheEvent,
     eq::Gains,
-    player::{Clock, Device, Listener, Media, MediaKind, Player, PlayerEvent},
+    player::{Clock, Device, Listener, Media, MediaKind, Player, PlayerEvent, Sound},
 };
 use mp_core::{
     ErrorKind, SourceError, SourceRef,
@@ -172,6 +172,14 @@ impl Engine {
     pub fn equalizer(&self) -> impl Fn(Option<Gains>) + Send + Sync + use<> {
         let p = self.player.clone();
         move |g| p.equalizer(g)
+    }
+
+    /// Mandar sin tocar los archivos propios con Dolby Atmos.
+    pub fn direct(&self, on: bool) {
+        self.player.direct(on);
+    }
+    pub fn sound(&self) -> Option<Sound> {
+        self.player.sound()
     }
 
     pub fn send(&self, c: Command) {
@@ -911,6 +919,7 @@ impl Actor {
                 }
             }
             PlayerEvent::Devices(d) => self.apply_device(d),
+            PlayerEvent::Sound => (self.d.emit)(Event::Sound),
             PlayerEvent::Dead { message } => {
                 self.now = None;
                 self.want = false;

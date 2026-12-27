@@ -64,6 +64,8 @@ pub enum Event {
     Devices {
         devices: Vec<Device>,
     },
+    /// Han cambiado los canales, el Dolby Atmos o la forma de salir: se pide con `sound`.
+    Sound,
     /// Algo que conviene contar, aunque la app siga: una canción saltada, un repuesto encontrado.
     Notice {
         code: &'static str,

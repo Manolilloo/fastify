@@ -2335,6 +2335,7 @@ dependencies = [
  "mp-core",
  "mp-sources",
  "serde",
+ "windows 0.101.0",
 ]
 
 [[package]]

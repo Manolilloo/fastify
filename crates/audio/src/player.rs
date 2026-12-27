@@ -49,6 +49,22 @@ pub struct Device {
     pub name: String,
 }
 
+/// Qué lleva de verdad lo que suena y cómo sale.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct Sound {
+    /// `opus`, `flac`, `eac3`…
+    pub codec: String,
+    /// Canales del archivo y su disposición: `stereo`, `5.1`, `7.1`.
+    pub channels: u32,
+    pub layout: String,
+    /// El propio archivo dice que lleva Dolby Atmos.
+    pub atmos: bool,
+    /// Va sin tocar hacia un equipo que lo descodifica: ni ecualizador ni volumen.
+    pub direct: bool,
+    /// Canales que se entregan a Windows. `None` si no hay salida o si va directo.
+    pub out_channels: Option<u32>,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum PlayerEvent {
     /// Ha empezado a sonar esta, sea por orden nuestra o por encadenar la siguiente.
@@ -69,6 +85,8 @@ pub enum PlayerEvent {
     /// Esperando datos.
     Buffering(bool),
     Devices(Vec<Device>),
+    /// Ha cambiado lo que dice `sound`.
+    Sound,
     /// No hay motor de sonido con el que seguir.
     Dead {
         message: String,
@@ -92,6 +110,12 @@ pub trait Player: Send + Sync {
     fn set_device(&self, id: Option<&str>);
     /// `None` lo quita del todo. Entra, cambia y sale sin cortes.
     fn equalizer(&self, _: Option<Gains>) {}
+    /// Mandar sin tocar los archivos propios con Dolby Atmos, desde la próxima canción. Si el equipo no puede, suenan normal.
+    fn direct(&self, _: bool) {}
+    /// `None` si no suena nada.
+    fn sound(&self) -> Option<Sound> {
+        None
+    }
     fn clock(&self) -> Clock;
 }
 

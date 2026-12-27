@@ -4,7 +4,7 @@
 use mp_audio::{
     AudioCache,
     eq::Gains,
-    player::{Clock, Device, Listener, Media, MediaKind, Player, PlayerEvent},
+    player::{Clock, Device, Listener, Media, MediaKind, Player, PlayerEvent, Sound},
 };
 use mp_core::{ArtistRef, ErrorKind, SourceError, SourceRef, Track};
 use mp_engine::{Command, Deps, Engine, Event, PlayerState, Status, Timing};
@@ -197,6 +197,8 @@ struct St {
     paused: bool,
     volume: f32,
     eq: Option<Gains>,
+    direct: bool,
+    sound: Option<Sound>,
     device: Option<String>,
     devices: Vec<Device>,
     clock: Clock,
@@ -282,6 +284,12 @@ impl Player for FakePlayer {
     fn equalizer(&self, g: Option<Gains>) {
         self.inner.st.lock().unwrap().eq = g;
     }
+    fn direct(&self, on: bool) {
+        self.inner.st.lock().unwrap().direct = on;
+    }
+    fn sound(&self) -> Option<Sound> {
+        self.inner.st.lock().unwrap().sound.clone()
+    }
     fn volume(&self, v: f32) {
         self.inner.st.lock().unwrap().volume = v;
     }
@@ -326,6 +334,14 @@ impl FakePlayer {
     }
     pub fn eq_now(&self) -> Option<Gains> {
         self.inner.st.lock().unwrap().eq
+    }
+    pub fn direct_now(&self) -> bool {
+        self.inner.st.lock().unwrap().direct
+    }
+    /// Cambia lo que lleva la canción, con su aviso.
+    pub fn sounds(&self, s: Sound) {
+        self.inner.st.lock().unwrap().sound = Some(s);
+        (self.inner.events)(PlayerEvent::Sound);
     }
     pub fn volume_now(&self) -> f32 {
         self.inner.st.lock().unwrap().volume

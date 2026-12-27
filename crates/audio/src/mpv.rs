@@ -4,7 +4,7 @@
 use crate::{
     cache::{AudioCache, Canceller},
     eq::{self, Gains},
-    player::{Clock, Device, Listener, Media, MediaKind, Player, PlayerEvent},
+    player::{Clock, Device, Listener, Media, MediaKind, Player, PlayerEvent, Sound},
 };
 use mp_core::{ErrorKind, SourceError};
 use std::{
@@ -71,11 +71,17 @@ const EV_SEEK: c_int = 20;
 const EV_RESTART: c_int = 21;
 const EV_PROPERTY: c_int = 22;
 const EV_HOOK: c_int = 25;
+/// Antes de abrir una canción.
+const BEFORE: u64 = 0;
+/// Con ella abierta, pero sin descodificar.
+const OPENED: u64 = 1;
+/// Lo que se espera a saber qué lleva un archivo.
+const PROBE: Duration = Duration::from_secs(2);
 const END_EOF: c_int = 0;
 const END_ERROR: c_int = 4;
-/// Entre paso y paso del ecualizador.
-/// Pasos que se espera recién puestos.
+/// Pasos que se espera con el ecualizador recién puesto.
 const EQ_SETTLE: u32 = 50;
+/// Entre paso y paso del ecualizador.
 const EQ_PACE: Duration = Duration::from_millis(5);
 
 macro_rules! api {
@@ -124,6 +130,8 @@ struct Shared {
     next: Mutex<Option<u64>>,
     quit: AtomicBool,
     eq: Mutex<Equalizer>,
+    /// Los archivos con Dolby Atmos, sin tocar hacia el equipo.
+    direct: AtomicBool,
     /// Un filtro más, al final: para medir.
     #[cfg(test)]
     tail: Mutex<Option<String>>,
@@ -139,6 +147,8 @@ struct Equalizer {
     cut: bool,
     /// Con qué valores se puso la cadena: con ellos vuelve si mpv la rehace por su cuenta.
     base: Option<Gains>,
+    /// Lo que suena va directo al equipo: sin filtros, que no lo entenderían.
+    bypass: bool,
     /// Pasos que faltan para empezar a moverlos.
     wait: u32,
     /// Hay un hilo moviéndolos.
@@ -249,6 +259,7 @@ impl Mpv {
                 next: Mutex::default(),
                 quit: AtomicBool::new(false),
                 eq: Mutex::default(),
+                direct: AtomicBool::new(false),
                 #[cfg(test)]
                 tail: Mutex::default(),
             })
@@ -264,7 +275,8 @@ impl Mpv {
                 return Err(missing("libmpv no arranca".into()));
             }
             // Justo antes de abrir cada canción, con la anterior ya fuera: su cadena nace con los valores de ahora.
-            (s.api.hook_add)(s.handle, 0, c("on_load").as_ptr(), 0);
+            (s.api.hook_add)(s.handle, BEFORE, c("on_load").as_ptr(), 0);
+            (s.api.hook_add)(s.handle, OPENED, c("on_preloaded").as_ptr(), 0);
             for (i, (name, f)) in
                 [("pause", FORMAT_FLAG), ("paused-for-cache", FORMAT_FLAG), ("audio-device-list", 0)].into_iter().enumerate()
             {
@@ -340,11 +352,102 @@ impl Shared {
         lock(&self.media).insert(m.token, m.kind.clone());
         format!("mp://{}", m.token)
     }
+    /// Lo que suena, según el archivo abierto y la salida que hay de verdad.
+    fn sound(&self) -> Option<Sound> {
+        let track = |k: &str| self.string(&format!("current-tracks/audio/{k}"));
+        let direct = self.goes_direct();
+        let silent = self.string("current-ao").as_deref() == Some("null");
+        Some(Sound {
+            codec: track("codec")?,
+            channels: self.number("current-tracks/audio/demux-channel-count").unwrap_or(0.0) as u32,
+            layout: track("demux-channels").unwrap_or_default(),
+            atmos: track("codec-profile").is_some_and(|p| is_atmos(&p)),
+            direct,
+            out_channels: self.number("audio-out-params/channel-count").map(|n| n as u32).filter(|_| !direct && !silent),
+        })
+    }
+    fn goes_direct(&self) -> bool {
+        self.string("audio-out-params/format").is_some_and(|f| f.starts_with("spdif"))
+    }
+
+    /// Vuelve a leer desde donde está sonando.
+    fn again(&self) {
+        let at = self.number("time-pos").unwrap_or(0.0).max(0.0);
+        self.command(&["seek", &format!("{at:.3}"), "absolute+exact"]);
+    }
+    /// Con la canción abierta y antes de descodificar: es cuando se decide si va sin tocar.
+    fn opened(&self) {
+        if !self.direct.load(Ordering::Acquire) {
+            return;
+        }
+        let token = self.string("path").and_then(|p| p.strip_prefix("mp://")?.parse::<u64>().ok());
+        let file = match token.and_then(|t| lock(&self.media).get(&t).cloned()) {
+            Some(MediaKind::File(p)) => p,
+            _ => return,
+        };
+        // La portada de dentro del archivo también cuenta como pista: hay que buscar la de sonido.
+        let track = |i: u32, k: &str| self.string(&format!("track-list/{i}/{k}"));
+        let count = self.number("track-list/count").unwrap_or(0.0) as u32;
+        let codec = (0..count).find(|&i| track(i, "type").as_deref() == Some("audio")).and_then(|i| track(i, "codec"));
+        if !matches!(codec.as_deref(), Some("eac3" | "truehd")) || !self.profile(&file).is_some_and(|p| is_atmos(&p)) {
+            return;
+        }
+        let mut e = lock(&self.eq);
+        e.bypass = true;
+        self.chain(&mut e);
+        // Solo para este archivo. Si el equipo no lo acepta, `reconfigured` lo devuelve a lo normal.
+        self.set("file-local-options/audio-spdif", "eac3,truehd");
+    }
+
+    /// Un `.m4a` o un `.mka` no dicen si llevan Atmos hasta que se descodifica un trozo. Se hace aparte y sin sonido:
+    /// cambiar de idea con la canción ya empezada se comería el principio.
+    fn profile(&self, file: &str) -> Option<String> {
+        // SAFETY: otra libmpv, solo para esto: se crea, se usa y se destruye aquí.
+        unsafe {
+            let h = (self.api.create)();
+            if h.is_null() {
+                return None;
+            }
+            for (k, v) in
+                [("config", "no"), ("load-scripts", "no"), ("ytdl", "no"), ("vid", "no"), ("ao", "null"), ("volume", "0")]
+            {
+                (self.api.set_option)(h, c(k).as_ptr(), c(v).as_ptr());
+            }
+            let mut found = None;
+            if (self.api.initialize)(h) >= 0 {
+                let args = [c("loadfile"), c(file)];
+                let mut p = [args[0].as_ptr(), args[1].as_ptr(), ptr::null()];
+                (self.api.command)(h, p.as_mut_ptr());
+                let from = std::time::Instant::now();
+                while from.elapsed() < PROBE && !self.quit.load(Ordering::Acquire) {
+                    let id = (*(self.api.wait_event)(h, 0.1)).id;
+                    if id == EV_RESTART {
+                        let s = (self.api.get_string)(h, c("current-tracks/audio/codec-profile").as_ptr());
+                        if !s.is_null() {
+                            found = Some(CStr::from_ptr(s).to_string_lossy().into_owned());
+                            (self.api.free)(s.cast());
+                        }
+                    }
+                    if matches!(id, EV_RESTART | EV_END_FILE | EV_SHUTDOWN) {
+                        break;
+                    }
+                }
+            }
+            (self.api.destroy)(h);
+            found
+        }
+    }
+
     fn sample(&self) -> Clock {
         let playing = !self.flag("pause") && !self.flag("paused-for-cache") && !self.flag("core-idle");
         let position = self.number("audio-pts").or_else(|| self.number("time-pos")).unwrap_or(0.0).max(0.0);
         Clock { position_ms: position * 1000.0, at_ms: Clock::now_ms(), rate: if playing { 1.0 } else { 0.0 } }
     }
+}
+
+/// Lo pone FFmpeg al leer la marca del propio archivo: «Dolby TrueHD + Dolby Atmos», «Dolby Digital Plus + Dolby Atmos».
+fn is_atmos(profile: &str) -> bool {
+    profile.contains("Dolby Atmos")
 }
 
 /// `[{"name":"wasapi/{…}","description":"Altavoces"}]`, sin traer un lector de JSON solo para esto.
@@ -376,6 +479,11 @@ fn parse_devices(json: &str) -> Vec<Device> {
 // El ecualizador. Con su cerrojo cogido se habla con mpv: así ninguna canción empieza con valores a medio poner.
 impl Shared {
     fn chain(&self, e: &mut Equalizer) {
+        if e.bypass {
+            (e.cut, e.base) = (false, None);
+            self.set("af", "");
+            return;
+        }
         e.cut |= e.now.is_some();
         let parts = [e.cut.then(|| eq::CUT.to_string()), e.now.map(|g| g.chain())];
         let af: Vec<String> = parts.into_iter().flatten().collect();
@@ -410,8 +518,8 @@ impl Shared {
     /// Un paso. `false`: ya ha llegado.
     fn move_eq(&self) -> bool {
         let mut e = lock(&self.eq);
-        if self.flag("idle-active") {
-            // No suena nada: se pone directamente.
+        if e.bypass || self.flag("idle-active") {
+            // No suena nada, o nada que se pueda cambiar: se pone directamente.
             e.now = e.target;
             e.cut = false;
             self.chain(&mut e);
@@ -454,6 +562,25 @@ impl Shared {
     /// mpv ha rehecho la salida o los filtros. Si la cadena sigue viva, repetir los valores no cambia nada.
     fn reconfigured(&self) {
         let mut e = lock(&self.eq);
+        let spdif = |k: &str| self.string(k).map(|f| f.starts_with("spdif"));
+        match (spdif("audio-params/format"), spdif("audio-out-params/format")) {
+            // El equipo no lo acepta. mpv vuelve entonces a descodificar, pero se queda esperando: un salto al mismo sitio
+            // lo pone en marcha.
+            (Some(true), None) => {
+                e.bypass = false;
+                self.chain(&mut e);
+                self.again();
+                return;
+            }
+            // Ha cambiado de salida y esta sí lo acepta, o al revés.
+            (Some(now), Some(_)) if now != e.bypass => {
+                e.bypass = now;
+                self.chain(&mut e);
+                return;
+            }
+            _ if e.bypass => return,
+            _ => {}
+        }
         if let Some(g) = e.now.filter(|_| e.now != e.base)
             && !self.send(&g, &g)
         {
@@ -529,6 +656,12 @@ impl Player for Mpv {
             *lock(&self.eq_thread) = Some(t);
         }
     }
+    fn direct(&self, on: bool) {
+        self.shared.direct.store(on, Ordering::Release);
+    }
+    fn sound(&self) -> Option<Sound> {
+        self.shared.sound()
+    }
     fn clock(&self) -> Clock {
         *lock(&self.shared.clock)
     }
@@ -539,6 +672,7 @@ fn pump(s: &Shared, out: &Listener) {
     let mut current: Option<u64> = None;
     let mut buffering = false;
     let mut devices = Vec::new();
+    let mut sound = None;
     loop {
         let playing = lock(&s.clock).rate > 0.0;
         // En pausa no hay nada que mirar: se duerme hasta el próximo aviso.
@@ -599,11 +733,24 @@ fn pump(s: &Shared, out: &Listener) {
             EV_HOOK => {
                 // SAFETY: el dato de este aviso es un HookEvent; mpv espera a que se le conteste.
                 let id = unsafe { (*e.data.cast::<HookEvent>()).id };
-                s.refresh();
+                if e.userdata == OPENED {
+                    s.opened();
+                } else {
+                    lock(&s.eq).bypass = false;
+                    s.refresh();
+                }
                 // SAFETY: se contesta una vez a cada aviso.
                 unsafe { (s.api.hook_continue)(s.handle, id) };
             }
-            EV_AUDIO_RECONFIG => s.reconfigured(),
+            EV_AUDIO_RECONFIG => {
+                s.reconfigured();
+                let now = s.sound();
+                // A medio cambiar aún no hay salida: el aviso bueno es el siguiente.
+                if now != sound {
+                    sound = now;
+                    out(PlayerEvent::Sound);
+                }
+            }
             EV_SEEK | EV_RESTART => force = true,
             EV_PROPERTY if e.userdata == 3 => {
                 let now = s.devices();
@@ -739,6 +886,9 @@ unsafe extern "C" fn cancel_stream(cookie: *mut c_void) {
     }
 }
 
+#[cfg(test)]
+#[path = "atmos_measure.rs"]
+mod atmos;
 #[cfg(test)]
 #[path = "eq_measure.rs"]
 mod measure;

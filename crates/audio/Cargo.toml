@@ -9,6 +9,7 @@ mp-core.workspace = true
 mp-sources.workspace = true
 serde.workspace = true
 libloading = "0.9"
+windows = { version = "0.101.0", features = ["Media_Audio", "Media_Devices"] }
 
 [lints]
 workspace = true

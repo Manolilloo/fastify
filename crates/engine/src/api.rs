@@ -274,6 +274,8 @@ pub enum Request {
     DeleteEqualizerPreset {
         id: String,
     },
+    /// Qué lleva lo que suena y cómo sale.
+    Sound,
     // Ajustes
     Settings,
     SetSettings {
@@ -426,6 +428,7 @@ impl App {
             Q::SaveEqualizerPreset { name, id } => json(self.equalizer().save_preset(&name, id.as_deref())?),
             Q::RenameEqualizerPreset { id, name } => json(self.equalizer().rename_preset(&id, &name)?),
             Q::DeleteEqualizerPreset { id } => json(self.equalizer().delete_preset(&id)?),
+            Q::Sound => json(self.sound()),
             Q::Settings => json(self.settings()),
             Q::SetSettings { settings } => json(self.set_settings(&settings)?),
             Q::ClearCache => {

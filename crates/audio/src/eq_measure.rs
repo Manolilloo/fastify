@@ -50,17 +50,17 @@ impl Resolver for Nobody {
 }
 
 /// `None` si en este PC no está libmpv: la app la trae, el repositorio no.
-fn dll() -> Option<PathBuf> {
+pub fn dll() -> Option<PathBuf> {
     let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../herramientas/libmpv/libmpv-2.dll");
     p.exists().then_some(p)
 }
-fn dir(name: &str) -> PathBuf {
+pub fn dir(name: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("mp-eq-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d
 }
-fn open(d: &Path, out: Output) -> (Mpv, Receiver<PlayerEvent>) {
+pub fn open(d: &Path, out: Output) -> (Mpv, Receiver<PlayerEvent>) {
     let (tx, rx) = channel();
     let cache = AudioCache::new(d.join("audio"), 1 << 20, Arc::new(FakeHttp::default()), Arc::new(Nobody)).unwrap();
     let m = Mpv::new(&dll().unwrap(), Arc::new(cache), Box::new(move |e| drop(tx.send(e))), out).unwrap();
@@ -70,7 +70,7 @@ fn open(d: &Path, out: Output) -> (Mpv, Receiver<PlayerEvent>) {
 }
 
 /// WAV estéreo de 32 bits en coma flotante.
-fn write(p: &Path, s: impl IntoIterator<Item = f64>) -> String {
+pub fn write(p: &Path, s: impl IntoIterator<Item = f64>) -> String {
     let data: Vec<u8> = s.into_iter().flat_map(|x| [(x as f32).to_le_bytes(); 2].concat()).collect();
     let mut b = Vec::with_capacity(data.len() + 44);
     b.extend(b"RIFF");
@@ -117,7 +117,7 @@ fn through(d: &Path, name: &str, g: Option<Gains>, s: impl IntoIterator<Item = f
     drop(m);
     read(&to)
 }
-fn sine(f: f64, amp: f64, secs: f64) -> impl Iterator<Item = f64> {
+pub fn sine(f: f64, amp: f64, secs: f64) -> impl Iterator<Item = f64> {
     (0..(secs * RATE) as usize).map(move |i| amp * (2.0 * PI * f * i as f64 / RATE).sin())
 }
 /// Amplitud de un tono dentro de un trozo.

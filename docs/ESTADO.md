@@ -64,6 +64,41 @@ Probado y descartado: dejar yt-dlp en espera (ahorra 0,25 s por canción y cuest
 
 Se mide con [medidas.rs](../crates/cli/examples/medidas.rs), [biblioteca-grande.py](../pruebas/biblioteca-grande.py) y [arranque.mjs](../pruebas/ventana/arranque.mjs), siempre sobre una copia de los datos.
 
+## Ecualizador: el sonido
+
+Medido con tonos generados que pasan por la libmpv de la app ([eq_measure.rs](../crates/audio/src/eq_measure.rs)).
+
+| Qué | Resultado |
+|---|---|
+| Cada banda a +12 y a −12 dB | error menor de 0,1 dB en las diez |
+| Todo al máximo, con un tono de 20 Hz a 20 kHz a tope | llega a 1,001 de 1: baja sola 18,4 dB |
+| Arrastrar deprisa, encender y apagar con música puesta | 0 muestras perdidas de 336.000 y sin chasquidos |
+| Apagado | sale idéntico, muestra a muestra, y el filtro no está en la cadena |
+| Procesador, sonando (sin contar la interfaz) | 0,5–0,9 % de un núcleo apagado, 1,4–1,6 % encendido |
+| Memoria | unos 3 MB más encendido |
+
+El filtro empieza de cero en cada canción: tarda unas centésimas en asentarse. Solo podría notarse con graves muy subidos en discos sin pausas.
+No hay un ajuste distinto por salida de audio.
+
+## Dolby Atmos
+
+| Qué | Estado |
+|---|---|
+| YouTube Music | Da estéreo. No hay Atmos que sacar |
+| Dolby Atmos de Windows | Probado en este PC: los A50 lo tienen activo, Windows acepta 7.1 en modo compartido y la app le entrega los ocho canales. Con una salida estéreo se mezcla a dos |
+| Saber si Windows lo aplica, y cuál | Con la función oficial [`ActiveSpatialAudioFormat`](https://learn.microsoft.com/uwp/api/windows.media.audio.spatialaudiodeviceconfiguration.activespatialaudioformat). Probado |
+| Saber si un archivo lo lleva | E-AC-3 en `.eac3`, `.m4a` y `.mka`: probado con tonos propios a los que se puso la marca. TrueHD: el mismo camino, sin probar |
+| Mandarlo sin tocar | La salida recibe intactas las 33 tramas de 33. Apagado de serie |
+| Volver a lo normal si el equipo no lo acepta | Probado con una salida de este PC. La vuelta propia de libmpv se queda muda: la arregla la app |
+
+**Sin probar, por falta de equipo o de permiso:**
+
+- Que un receptor o barra encienda «Dolby Atmos» con `atmos_direct`.
+- Un archivo comercial con Atmos, en E-AC-3 o TrueHD.
+- Activar o quitar Dolby Atmos en Windows con música puesta. Si Windows cambia el formato de la salida, libmpv la rehace y se salta un cuarto de segundo (0,25-0,28 s, forzándolo en los A50).
+
+Sin receptor, un archivo Atmos suena en sus 5.1 o 7.1 canales. Las alturas van dentro de ellos: separarlas necesita un descodificador de Dolby.
+
 ## Pantalla de Inicio
 
 La lógica está hecha y probada en la app real; el diseño la usa con una sola llamada, [`home`](API.md#inicio).

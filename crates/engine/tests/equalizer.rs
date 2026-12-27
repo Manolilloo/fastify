@@ -87,3 +87,41 @@ fn own_presets_and_what_survives() {
     // El número no se reutiliza.
     assert_ne!(call(&t, "save_equalizer_preset", json!({"name": "Coche"}))["preset"], json!(id));
 }
+
+#[test]
+fn sound_says_only_what_is_known() {
+    let d = dir("sonido");
+    let t = open(&d, Default::default());
+    let v = t.app.call(json!({"cmd": "sound"})).unwrap();
+    assert!(v["playing"].is_null() && v["spatial"].is_string());
+    let six = mp_audio::player::Sound {
+        codec: "eac3".into(),
+        channels: 6,
+        layout: "5.1".into(),
+        atmos: true,
+        direct: false,
+        out_channels: Some(2),
+    };
+    t.player.sounds(six);
+    let v = t.app.call(json!({"cmd": "sound"})).unwrap();
+    let want = json!({"codec": "eac3", "channels": 6, "layout": "5.1", "atmos": true, "direct": false, "out_channels": 2});
+    assert_eq!(v["playing"], want);
+    let told = || t.events.lock().unwrap().iter().any(|e| matches!(e, mp_engine::event::Event::Sound));
+    let from = std::time::Instant::now();
+    while !told() {
+        assert!(from.elapsed() < Duration::from_secs(5), "no avisa");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+
+    // Mandarlo sin tocar: apagado de serie, y se recuerda.
+    assert!(!t.player.direct_now());
+    let mut s = t.app.call(json!({"cmd": "settings"})).unwrap();
+    assert_eq!(s["atmos_direct"], false);
+    s["atmos_direct"] = true.into();
+    call(&t, "set_settings", json!({"settings": s}));
+    assert!(t.player.direct_now());
+    let net = t.net.clone();
+    t.app.close();
+    drop(t);
+    assert!(open(&d, net).player.direct_now());
+}

@@ -17,7 +17,8 @@ use crate::{
 use mp_audio::{
     AudioCache, Mpv,
     mpv::Output,
-    player::{Clock, Device, Listener, NoPlayer, Player},
+    player::{Clock, Device, Listener, NoPlayer, Player, Sound},
+    spatial::{Spatial, spatial},
 };
 use mp_core::{ErrorKind, SourceError, Track};
 
@@ -78,11 +79,21 @@ pub struct Settings {
     pub prefetch_lyrics: bool,
     /// Al acabarse lo puesto, seguir con música parecida.
     pub autoplay: bool,
+    /// Mandar sin tocar los archivos propios con Dolby Atmos, a un receptor o barra que lo entienda.
+    pub atmos_direct: bool,
 }
 impl Default for Settings {
     fn default() -> Self {
-        Self { cache_mb: 1024, close_to_tray: true, prefetch_lyrics: true, autoplay: true }
+        Self { cache_mb: 1024, close_to_tray: true, prefetch_lyrics: true, autoplay: true, atmos_direct: false }
     }
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct SoundView {
+    /// `None` si no suena nada.
+    pub playing: Option<Sound>,
+    /// Lo que Windows aplica a la salida elegida, suene algo o no.
+    pub spatial: Spatial,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -317,6 +328,7 @@ impl App {
             .clone();
         let home = Home::new(lib.clone(), p.slow_catalog.clone(), emit.clone());
         let song_pages = SongPages::new(lib.clone(), p.catalog.clone(), emit.clone());
+        engine.direct(lib.setting::<Settings>("settings").unwrap_or_default().atmos_direct);
         let equalizer = Equalizer::new(lib.clone(), Box::new(engine.equalizer()));
         let importer = Importer::new(lib.clone(), p.slow_catalog, blocked, emit.clone(), retry);
         let app = Self {
@@ -732,6 +744,15 @@ impl App {
         &self.equalizer
     }
 
+    // ---- cómo suena ----
+
+    /// Qué lleva lo que suena, cómo sale y si Windows le pone sonido espacial. Solo lo comprobado.
+    pub fn sound(&self) -> SoundView {
+        let p = self.engine.state();
+        let device = p.device.filter(|_| !p.device_missing);
+        SoundView { playing: self.engine.sound(), spatial: spatial(device.as_deref()) }
+    }
+
     // ---- ajustes ----
 
     pub fn settings(&self) -> Settings {
@@ -740,11 +761,12 @@ impl App {
     pub fn set_settings(&self, s: &Settings) -> Result<()> {
         let s = Settings { cache_mb: s.cache_mb.clamp(100, 100_000), ..s.clone() };
         self.cache.set_limit(u64::from(s.cache_mb) << 20);
-        let before = self.settings().autoplay;
+        let before = self.settings();
         self.lib.set_setting("settings", &s)?;
-        if s.autoplay != before {
+        if s.autoplay != before.autoplay {
             self.send(Command::Autoplay(s.autoplay));
         }
+        self.engine.direct(s.atmos_direct);
         Ok(())
     }
     pub fn clear_cache(&self) {

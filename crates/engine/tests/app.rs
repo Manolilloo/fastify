@@ -234,8 +234,8 @@ fn folders_settings_and_devices() {
     assert_eq!(t.app.folders().len(), 1);
     t.app.remove_folder(d.to_str().unwrap()).unwrap();
     assert!(t.app.folders().is_empty());
-    t.app.set_settings(&Settings { cache_mb: 1, close_to_tray: false, prefetch_lyrics: false, autoplay: true }).unwrap();
-    assert_eq!(t.app.settings(), Settings { cache_mb: 100, close_to_tray: false, prefetch_lyrics: false, autoplay: true });
+    t.app.set_settings(&Settings { cache_mb: 1, close_to_tray: false, prefetch_lyrics: false, autoplay: true, atmos_direct: false }).unwrap();
+    assert_eq!(t.app.settings(), Settings { cache_mb: 100, close_to_tray: false, prefetch_lyrics: false, autoplay: true, atmos_direct: false });
     t.app.set_device_delay(Some("cascos"), 180).unwrap();
     assert_eq!((t.app.device_delay(Some("cascos")), t.app.device_delay(None)), (180, 0));
     // Mandar órdenes con la app cerrada no la rompe.
