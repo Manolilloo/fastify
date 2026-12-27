@@ -205,11 +205,6 @@ impl Mpv {
         Ok(Self { shared, thread: Some(thread) })
     }
 
-    /// Salida de audio en uso: `wasapi`, o `null` si no hay ninguna.
-    pub fn output(&self) -> Option<String> {
-        self.shared.string("current-ao")
-    }
-
     pub fn version(&self) -> Option<String> {
         self.shared.string("mpv-version")
     }

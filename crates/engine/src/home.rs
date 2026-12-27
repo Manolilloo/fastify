@@ -83,10 +83,6 @@ fn now() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs() as i64
 }
 
-fn db(e: mp_library::DbError) -> SourceError {
-    SourceError::new(ErrorKind::Fatal, e.0)
-}
-
 impl Home {
     pub fn new(lib: Arc<Library>, catalog: Arc<dyn Catalog>, emit: Arc<dyn Fn(Event) + Send + Sync>) -> Self {
         Self(Arc::new(Inner { lib, catalog, emit, busy: AtomicBool::new(false), failed: Mutex::new(None) }))
@@ -104,9 +100,9 @@ impl Home {
             s.color = s.track.cover.as_deref().and_then(|c| me.lib.color(c).ok().flatten());
         }
         Ok(HomeView {
-            searches: me.lib.searches(12).map_err(db)?,
-            heard: me.lib.heard(20).map_err(db)?,
-            most_heard: me.lib.most_heard(30, 12).map_err(db)?,
+            searches: me.lib.searches(12)?,
+            heard: me.lib.heard(20)?,
+            most_heard: me.lib.most_heard(30, 12)?,
             suggested_at: (saved.at > 0).then_some(saved.at),
             refreshing: me.busy.load(Ordering::SeqCst),
             suggestions,
@@ -115,7 +111,7 @@ impl Home {
 
     /// Olvida las sugerencias: salen de lo escuchado, y eso se acaba de borrar.
     pub fn forget(&self) -> Result<(), SourceError> {
-        self.0.lib.set_setting(KEY, &Saved::default()).map_err(db)
+        self.0.lib.set_setting(KEY, &Saved::default()).map_err(Into::into)
     }
 
     fn refresh_if_due(&self, saved: &Saved) -> Result<(), SourceError> {
@@ -123,7 +119,7 @@ impl Home {
         // Un reloj atrasado no deja las sugerencias congeladas.
         let age = now() - saved.at;
         let due = !(0..EVERY).contains(&age)
-            || (age >= EARLY && saved.seeds.len() < SEEDS && me.lib.seeds(SEEDS as u32).map_err(db)?.len() > saved.seeds.len());
+            || (age >= EARLY && saved.seeds.len() < SEEDS && me.lib.seeds(SEEDS as u32)?.len() > saved.seeds.len());
         let waiting = me.failed.lock().unwrap_or_else(|e| e.into_inner()).is_some_and(|t| t.elapsed() < RETRY);
         if !due || waiting || me.busy.swap(true, Ordering::SeqCst) {
             return Ok(());
@@ -150,7 +146,7 @@ impl Home {
 impl Inner {
     fn refresh(&self, old: &Saved) -> Result<(), SourceError> {
         // Se turnan: primero las que no se usaron la última vez.
-        let mut seeds = self.lib.seeds(SEEDS as u32 * 3).map_err(db)?;
+        let mut seeds = self.lib.seeds(SEEDS as u32 * 3)?;
         seeds.sort_by_key(|s| old.seeds.contains(&s.id));
         seeds.truncate(SEEDS);
         let mut groups: Vec<(Option<Because>, Vec<Track>)> = Vec::new();
@@ -167,7 +163,7 @@ impl Inner {
                 Err(e) => return Err(e),
             }
         }
-        let known = self.lib.known_names().map_err(db)?;
+        let known = self.lib.known_names()?;
         for (_, tracks) in &mut groups {
             tracks.retain(|t| !self.lib.knows_video(&t.source.id).unwrap_or(false));
         }
@@ -184,7 +180,7 @@ impl Inner {
         let mut shown = old.shown.clone();
         shown.extend(items.iter().map(|s| track_key(&s.track)));
         shown.drain(..shown.len().saturating_sub(REMEMBER));
-        self.lib.set_setting(KEY, &Saved { at: now(), seeds: used, items, shown }).map_err(db)
+        self.lib.set_setting(KEY, &Saved { at: now(), seeds: used, items, shown }).map_err(Into::into)
     }
 }
 

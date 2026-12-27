@@ -12,7 +12,7 @@ pub use imports::{ImportProgress, PendingEntry, ReviewItem};
 pub use lyrics::StoredLyrics;
 pub use playlists::{Playlist, PlaylistEntry};
 
-use mp_core::{AlbumRef, ArtistRef, SourceRef, Track, text::fold};
+use mp_core::{AlbumRef, ArtistRef, ErrorKind, SourceError, SourceRef, Track, text::fold};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{
@@ -42,6 +42,11 @@ impl fmt::Display for DbError {
     }
 }
 impl std::error::Error for DbError {}
+impl From<DbError> for SourceError {
+    fn from(e: DbError) -> Self {
+        Self::new(ErrorKind::Fatal, e.0)
+    }
+}
 impl From<rusqlite::Error> for DbError {
     fn from(e: rusqlite::Error) -> Self {
         Self(e.to_string())

@@ -110,9 +110,6 @@ pub struct Downloads {
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
-fn db(e: DbError) -> SourceError {
-    SourceError::new(ErrorKind::Fatal, e.0)
-}
 fn hash(p: &Path) -> io::Result<String> {
     let mut h = Sha256::new();
     io::copy(&mut File::open(p)?, &mut h)?;
@@ -137,8 +134,8 @@ impl Downloads {
         let lib = &self.inner.d.library;
         let (mut new, mut need) = (Vec::new(), 0);
         for id in songs {
-            let Some(s) = lib.song(*id).map_err(db)? else { continue };
-            let known = lib.download(*id).map_err(db)?.is_some_and(|d| d.state != DownloadState::Failed);
+            let Some(s) = lib.song(*id)? else { continue };
+            let known = lib.download(*id)?.is_some_and(|d| d.state != DownloadState::Failed);
             let own = s.sources.iter().any(|s| s.source == "local" && Path::new(&s.id).is_file());
             if !known && !own && !new.contains(id) {
                 new.push(*id);
@@ -148,8 +145,7 @@ impl Downloads {
         let free = (self.inner.d.free)(&self.inner.dir);
         // Lo que ya está en la cola también va a ocupar.
         let queued: u64 = lib
-            .downloads()
-            .map_err(db)?
+            .downloads()?
             .iter()
             .filter(|(d, _)| d.state == DownloadState::Queued)
             .map(|(d, s)| {
@@ -158,7 +154,7 @@ impl Downloads {
             .sum();
         let fits = free.is_none_or(|f| need + queued + MARGIN <= f);
         let already = songs.len() as u32 - new.len() as u32;
-        let added = if fits || force { lib.queue_downloads(&new).map_err(db)? } else { 0 };
+        let added = if fits || force { lib.queue_downloads(&new)? } else { 0 };
         if added > 0 {
             self.wake(false);
             self.inner.changed();
@@ -167,7 +163,7 @@ impl Downloads {
     }
 
     pub fn view(&self) -> Result<DownloadsView, SourceError> {
-        let rows = self.inner.d.library.downloads().map_err(db)?;
+        let rows = self.inner.d.library.downloads()?;
         Ok(DownloadsView {
             paused: self.inner.paused(),
             problem: lock(&self.inner.problem).clone(),
@@ -184,7 +180,7 @@ impl Downloads {
     }
 
     pub fn pause(&self, on: bool) -> Result<(), SourceError> {
-        self.inner.d.library.set_setting("downloads_paused", &on).map_err(db)?;
+        self.inner.d.library.set_setting("downloads_paused", &on)?;
         self.wake(true);
         self.inner.changed();
         Ok(())
@@ -201,9 +197,9 @@ impl Downloads {
     }
 
     fn remove(&self, songs: Option<&[i64]>, done: bool) -> Result<(), SourceError> {
-        for (d, s) in self.inner.d.library.downloads().map_err(db)? {
+        for (d, s) in self.inner.d.library.downloads()? {
             if (d.state == DownloadState::Done) == done && songs.is_none_or(|l| l.contains(&s.id)) {
-                self.inner.d.library.remove_download(d.id).map_err(db)?;
+                self.inner.d.library.remove_download(d.id)?;
                 self.inner.erase(&d);
             }
         }
@@ -288,7 +284,7 @@ impl From<SourceError> for Stop {
 }
 impl From<DbError> for Stop {
     fn from(e: DbError) -> Self {
-        Self::Failed(db(e))
+        Self::Failed(e.into())
     }
 }
 

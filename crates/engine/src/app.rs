@@ -19,7 +19,7 @@ use mp_audio::{
 use mp_core::{ErrorKind, SourceError, Track};
 
 use mp_library::{
-    DbError, ImportProgress, Library, Opened, Playlist, PlaylistEntry, ReviewItem, Song, files, files::ScanResult, home::Heard,
+    ImportProgress, Library, Opened, Playlist, PlaylistEntry, ReviewItem, Song, files, files::ScanResult, home::Heard,
 };
 use mp_lyrics::lrclib::{Candidate, LrcLib};
 use mp_sources::{
@@ -44,9 +44,6 @@ use std::{
 /// Todo error sale con una clase que la interfaz sabe tratar y un texto para enseñar.
 pub type Result<T> = std::result::Result<T, SourceError>;
 
-fn db(e: DbError) -> SourceError {
-    SourceError::new(ErrorKind::Fatal, e.0)
-}
 fn bad(m: impl Into<String>) -> SourceError {
     SourceError::new(ErrorKind::Fatal, m)
 }
@@ -176,7 +173,7 @@ impl App {
     /// La app de verdad.
     pub fn open(p: &Paths, emit: impl Fn(Event) + Send + Sync + 'static) -> Result<Self> {
         std::fs::create_dir_all(&p.data).map_err(|e| bad(format!("no se puede crear {}: {e}", p.data.display())))?;
-        let (library, opened) = Library::open(p.data.join("biblioteca.db")).map_err(db)?;
+        let (library, opened) = Library::open(p.data.join("biblioteca.db"))?;
         let http: Arc<dyn Http> = Arc::new(RealHttp::default());
         let gate: Arc<Gate> = Arc::default();
         let yt = YouTube::new(http.clone(), gate.clone());
@@ -362,18 +359,18 @@ impl App {
         }
     }
     pub fn heard(&self, limit: u32) -> Result<Vec<Heard>> {
-        let h = self.lib.heard(limit).map_err(db)?;
+        let h = self.lib.heard(limit)?;
         self.paint_heard(&h);
         Ok(h)
     }
     pub fn searched(&self, query: &str, track: Option<&Track>) -> Result<()> {
-        let song = track.map(|t| self.lib.upsert(t)).transpose().map_err(db)?;
-        self.lib.searched(query, song).map_err(db)?;
+        let song = track.map(|t| self.lib.upsert(t)).transpose()?;
+        self.lib.searched(query, song)?;
         (self.emit)(Event::Home);
         Ok(())
     }
     pub fn forget_search(&self, id: Option<i64>) -> Result<()> {
-        self.lib.forget_search(id).map_err(db)?;
+        self.lib.forget_search(id)?;
         (self.emit)(Event::Home);
         Ok(())
     }
@@ -403,7 +400,7 @@ impl App {
 
     /// Da de alta fichas encontradas fuera y devuelve sus números.
     pub fn remember(&self, tracks: &[Track]) -> Result<Vec<i64>> {
-        tracks.iter().map(|t| self.lib.upsert(t).map_err(db)).collect()
+        tracks.iter().map(|t| self.lib.upsert(t).map_err(Into::into)).collect()
     }
 
     // ---- sonar ----
@@ -442,24 +439,24 @@ impl App {
     // ---- biblioteca ----
 
     pub fn songs(&self, text: &str, liked: bool, limit: u32, offset: u32) -> Result<Vec<Song>> {
-        self.lib.songs(text, liked, limit, offset).map_err(db)
+        self.lib.songs(text, liked, limit, offset).map_err(Into::into)
     }
     pub fn song(&self, id: i64) -> Result<Option<Song>> {
-        self.lib.song(id).map_err(db)
+        self.lib.song(id).map_err(Into::into)
     }
     pub fn like(&self, id: i64, on: bool) -> Result<()> {
-        self.lib.like(id, on).map_err(db)?;
+        self.lib.like(id, on)?;
         self.song_changed(id);
         Ok(())
     }
     pub fn save(&self, id: i64, on: bool) -> Result<()> {
-        self.lib.save(id, on).map_err(db)?;
+        self.lib.save(id, on)?;
         self.song_changed(id);
         Ok(())
     }
     /// `field`: `title`, `artists` o `album`. Vacío quita la corrección.
     pub fn correct(&self, id: i64, field: &str, value: &str) -> Result<()> {
-        self.lib.correct(id, field, value).map_err(db)?;
+        self.lib.correct(id, field, value)?;
         self.song_changed(id);
         Ok(())
     }
@@ -468,10 +465,10 @@ impl App {
         self.changed();
     }
     pub fn recent(&self, limit: u32) -> Result<Vec<Song>> {
-        self.lib.recent(limit).map_err(db)
+        self.lib.recent(limit).map_err(Into::into)
     }
     pub fn clear_history(&self) -> Result<()> {
-        self.lib.clear_history().map_err(db)?;
+        self.lib.clear_history()?;
         self.home.forget()?;
         self.changed();
         Ok(())
@@ -484,38 +481,38 @@ impl App {
     // ---- listas ----
 
     pub fn playlists(&self) -> Result<Vec<Playlist>> {
-        self.lib.playlists().map_err(db)
+        self.lib.playlists().map_err(Into::into)
     }
     pub fn playlist(&self, id: i64) -> Result<Vec<PlaylistEntry>> {
-        self.lib.playlist(id).map_err(db)
+        self.lib.playlist(id).map_err(Into::into)
     }
     pub fn create_playlist(&self, name: &str) -> Result<i64> {
-        let id = self.lib.create_playlist(name, None).map_err(db)?;
+        let id = self.lib.create_playlist(name, None)?;
         self.changed();
         Ok(id)
     }
     pub fn rename_playlist(&self, id: i64, name: &str) -> Result<()> {
-        self.lib.rename_playlist(id, name).map_err(db)?;
+        self.lib.rename_playlist(id, name)?;
         self.changed();
         Ok(())
     }
     pub fn delete_playlist(&self, id: i64) -> Result<()> {
-        self.lib.delete_playlist(id).map_err(db)?;
+        self.lib.delete_playlist(id)?;
         self.changed();
         Ok(())
     }
     pub fn add_to_playlist(&self, id: i64, songs: &[i64]) -> Result<()> {
-        self.lib.add_to_playlist(id, songs).map_err(db)?;
+        self.lib.add_to_playlist(id, songs)?;
         self.changed();
         Ok(())
     }
     pub fn remove_from_playlist(&self, item: i64) -> Result<()> {
-        self.lib.remove_from_playlist(item).map_err(db)?;
+        self.lib.remove_from_playlist(item)?;
         self.changed();
         Ok(())
     }
     pub fn move_in_playlist(&self, item: i64, to: usize) -> Result<()> {
-        self.lib.move_in_playlist(item, to).map_err(db)?;
+        self.lib.move_in_playlist(item, to)?;
         self.changed();
         Ok(())
     }
@@ -527,8 +524,8 @@ impl App {
         let lists = parse_file(name, bytes).map_err(|e| bad(e.0))?;
         let mut out = Vec::new();
         for l in lists {
-            let id = self.lib.create_playlist(&l.name, None).map_err(db)?;
-            self.lib.queue_import(id, &l.entries).map_err(db)?;
+            let id = self.lib.create_playlist(&l.name, None)?;
+            self.lib.queue_import(id, &l.entries)?;
             out.push(Imported { playlist: id, name: l.name, total: l.entries.len(), skipped: l.skipped });
         }
         self.importer.wake();
@@ -547,31 +544,31 @@ impl App {
         };
         let p = self.catalog.playlist(&list)?;
         let songs = self.remember(&p.tracks)?;
-        let id = self.lib.create_playlist(&p.title, Some(link)).map_err(db)?;
-        self.lib.add_to_playlist(id, &songs).map_err(db)?;
+        let id = self.lib.create_playlist(&p.title, Some(link))?;
+        self.lib.add_to_playlist(id, &songs)?;
         self.changed();
         Ok(Imported { playlist: id, name: p.title, total: songs.len(), skipped: p.unavailable })
     }
 
     pub fn import_progress(&self, playlist: i64) -> Result<Option<ImportProgress>> {
-        self.lib.import_progress(playlist).map_err(db)
+        self.lib.import_progress(playlist).map_err(Into::into)
     }
     pub fn cancel_import(&self, playlist: i64) -> Result<()> {
-        self.lib.cancel_import(playlist).map_err(db)?;
+        self.lib.cancel_import(playlist)?;
         (self.emit)(Event::Import { playlist });
         Ok(())
     }
     pub fn review(&self) -> Result<Vec<ReviewItem>> {
-        self.lib.review().map_err(db)
+        self.lib.review().map_err(Into::into)
     }
     /// La canción buena para una dudosa: una candidata u otra que se haya buscado aparte.
     pub fn accept_review(&self, item: i64, track: &Track) -> Result<()> {
-        self.lib.accept_import(item, track).map_err(db)?;
+        self.lib.accept_import(item, track)?;
         self.changed();
         Ok(())
     }
     pub fn dismiss_review(&self, item: i64) -> Result<()> {
-        self.lib.dismiss_import(item).map_err(db)?;
+        self.lib.dismiss_import(item)?;
         self.changed();
         Ok(())
     }
@@ -613,18 +610,18 @@ impl App {
         let mut f = self.folders();
         if !f.iter().any(|x| x == dir) {
             f.push(dir.into());
-            self.lib.set_setting("folders", &f).map_err(db)?;
+            self.lib.set_setting("folders", &f)?;
         }
         let _one = self.scanning.lock().unwrap_or_else(|e| e.into_inner());
-        let r = self.lib.scan(path, &mut |_, _| {}).map_err(db)?;
+        let r = self.lib.scan(path, &mut |_, _| {})?;
         self.changed();
         Ok(r)
     }
     pub fn remove_folder(&self, dir: &str) -> Result<()> {
         let mut f = self.folders();
         f.retain(|x| x != dir);
-        self.lib.set_setting("folders", &f).map_err(db)?;
-        self.lib.forget_folder(Path::new(dir)).map_err(db)?;
+        self.lib.set_setting("folders", &f)?;
+        self.lib.forget_folder(Path::new(dir))?;
         self.changed();
         Ok(())
     }
@@ -679,7 +676,7 @@ impl App {
         self.lib.setting(&format!("delay:{}", device.unwrap_or("auto"))).unwrap_or(0)
     }
     pub fn set_device_delay(&self, device: Option<&str>, ms: i32) -> Result<()> {
-        self.lib.set_setting(&format!("delay:{}", device.unwrap_or("auto")), &ms.clamp(-5000, 5000)).map_err(db)
+        self.lib.set_setting(&format!("delay:{}", device.unwrap_or("auto")), &ms.clamp(-5000, 5000)).map_err(Into::into)
     }
 
     // ---- ajustes ----
@@ -690,7 +687,7 @@ impl App {
     pub fn set_settings(&self, s: &Settings) -> Result<()> {
         let s = Settings { cache_mb: s.cache_mb.clamp(100, 100_000), ..s.clone() };
         self.cache.set_limit(u64::from(s.cache_mb) << 20);
-        self.lib.set_setting("settings", &s).map_err(db)
+        self.lib.set_setting("settings", &s).map_err(Into::into)
     }
     pub fn clear_cache(&self) {
         self.cache.clear();

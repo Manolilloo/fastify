@@ -2,7 +2,7 @@
 
 use crate::engine::wanted;
 use mp_core::{ErrorKind, SourceError};
-use mp_library::{DbError, Library, Song, StoredLyrics, files};
+use mp_library::{Library, Song, StoredLyrics, files};
 use mp_lyrics::{
     Line, Lyrics, Sync,
     format::{parse_lrc, parse_lyricsfile, to_lrc},
@@ -62,10 +62,6 @@ impl Drop for Turn<'_> {
     }
 }
 
-fn db(e: DbError) -> SourceError {
-    SourceError::new(ErrorKind::Fatal, e.0)
-}
-
 impl Words {
     pub fn new(lib: Arc<Library>, lrclib: LrcLib, catalog: Arc<dyn Catalog>) -> Self {
         Self { lib, lrclib, catalog, busy: Mutex::default(), free: Condvar::new() }
@@ -73,12 +69,12 @@ impl Words {
 
     fn known(&self, song: i64) -> Result<Option<StoredLyrics>, SourceError> {
         let now = mp_audio::player::Clock::now_ms() as i64 / 1000;
-        let s = self.lib.lyrics(song).map_err(db)?;
+        let s = self.lib.lyrics(song)?;
         Ok(s.filter(|s| s.chosen || s.lyrics.is_some() || now - s.fetched_at < TRY_AGAIN))
     }
 
     fn song(&self, id: i64) -> Result<Song, SourceError> {
-        self.lib.song(id).map_err(db)?.ok_or_else(|| SourceError::new(ErrorKind::Fatal, "no existe esa canción"))
+        self.lib.song(id)?.ok_or_else(|| SourceError::new(ErrorKind::Fatal, "no existe esa canción"))
     }
 
     /// La letra, buscándola si hace falta.
@@ -107,7 +103,7 @@ impl Words {
         let song = self.song(id)?;
         for s in song.sources.iter().filter(|s| s.source == "local") {
             if let Some(l) = files::lyrics_text(Path::new(&s.id)).map(|t| read_text(&t)).filter(|l| !l.lines.is_empty()) {
-                return self.lib.set_lyrics(id, "archivo", None, Some(&l), false).map_err(db);
+                return self.lib.set_lyrics(id, "archivo", None, Some(&l), false).map_err(Into::into);
             }
         }
         let found = self.find(&song, true)?;
@@ -115,20 +111,20 @@ impl Words {
             Some(c) => self.lib.set_lyrics(id, "lrclib", Some(&c.id), Some(&c.lyrics), false),
             None => self.lib.set_lyrics(id, "ninguna", None, None, false),
         }
-        .map_err(db)
+        .map_err(Into::into)
     }
 
     /// `strict`: si no se puede preguntar el nombre original, falla en vez de dar la canción por «sin letra».
     fn find(&self, song: &Song, strict: bool) -> Result<Vec<Candidate>, SourceError> {
         let artist = song.artists.first();
-        let aliases = artist.map(|a| self.lib.aliases(a)).transpose().map_err(db)?.unwrap_or_default();
+        let aliases = artist.map(|a| self.lib.aliases(a)).transpose()?.unwrap_or_default();
         let video = song.sources.iter().find(|s| s.source == "youtube").map(|s| s.id.as_str());
         self.lrclib.find_with(&wanted(song), &aliases, &mut |lang| {
             let Some(id) = video else { return Ok(None) };
             match self.catalog.names(id, lang) {
                 Ok(n) => {
                     if let (Some(a), Some(name)) = (artist, n.as_ref().and_then(|n| n.artists.first())) {
-                        self.lib.add_alias(a, name).map_err(db)?;
+                        self.lib.add_alias(a, name)?;
                     }
                     Ok(n)
                 }
@@ -139,12 +135,12 @@ impl Words {
     }
 
     fn view(&self, id: i64) -> Result<LyricsView, SourceError> {
-        let offset_ms = self.lib.lyrics_offset(id).map_err(db)?;
-        let stored = self.lib.lyrics(id).map_err(db)?;
+        let offset_ms = self.lib.lyrics_offset(id)?;
+        let stored = self.lib.lyrics(id)?;
         let Some((s, l)) = stored.and_then(|mut s| s.lyrics.take().map(|l| (s, l))) else {
             return Ok(LyricsView { song: id, offset_ms, ..Default::default() });
         };
-        let fixes = self.lib.reading_fixes(id).map_err(db)?;
+        let fixes = self.lib.reading_fixes(id)?;
         let lines =
             l.lines.into_iter().map(|line| ViewLine { reading: read_line(&line.text, l.language.as_deref(), &fixes), line });
         Ok(LyricsView {
@@ -177,34 +173,34 @@ impl Words {
     }
 
     pub fn choose(&self, id: i64, c: &Candidate) -> Result<LyricsView, SourceError> {
-        self.lib.set_lyrics(id, "lrclib", Some(&c.id), Some(&c.lyrics), true).map_err(db)?;
+        self.lib.set_lyrics(id, "lrclib", Some(&c.id), Some(&c.lyrics), true)?;
         self.view(id)
     }
 
     /// Letra escrita o pegada por el usuario, en LRC o sin tiempos. Vacía: que no salga ninguna.
     pub fn write(&self, id: i64, text: &str) -> Result<LyricsView, SourceError> {
         let l = Some(read_text(text)).filter(|l| !l.lines.is_empty());
-        self.lib.set_lyrics(id, "mano", None, l.as_ref(), true).map_err(db)?;
+        self.lib.set_lyrics(id, "mano", None, l.as_ref(), true)?;
         self.view(id)
     }
 
     /// La letra actual en LRC, para corregirla.
     pub fn text(&self, id: i64) -> Result<String, SourceError> {
-        Ok(self.lib.lyrics(id).map_err(db)?.and_then(|s| s.lyrics).map(|l| to_lrc(&l)).unwrap_or_default())
+        Ok(self.lib.lyrics(id)?.and_then(|s| s.lyrics).map(|l| to_lrc(&l)).unwrap_or_default())
     }
 
     /// Vuelve a la automática y la busca de nuevo.
     pub fn reset(&self, id: i64) -> Result<LyricsView, SourceError> {
-        self.lib.forget_lyrics(id).map_err(db)?;
+        self.lib.forget_lyrics(id)?;
         self.get(id)
     }
 
     pub fn offset(&self, id: i64, ms: i32) -> Result<(), SourceError> {
-        self.lib.set_lyrics_offset(id, ms.clamp(-60_000, 60_000)).map_err(db)
+        self.lib.set_lyrics_offset(id, ms.clamp(-60_000, 60_000)).map_err(Into::into)
     }
 
     pub fn fix_reading(&self, id: i64, text: &str, reading: &str) -> Result<LyricsView, SourceError> {
-        self.lib.fix_reading(id, text, reading).map_err(db)?;
+        self.lib.fix_reading(id, text, reading)?;
         self.view(id)
     }
 }
