@@ -40,11 +40,32 @@ Lista de prueba: [100 canciones](../pruebas/lista-100.csv) sacadas de listas pú
 | CPU en pausa | 0,00 % de un núcleo en la bandeja, 0,2–0,8 % con ventana | menos de 1 % |
 | CPU sonando | 0,3–1,4 % en la bandeja, 1,6 % con ventana | |
 
+## Antes y después de optimizar
+
+Con 8.000 canciones y 30.000 escuchas inventadas, alternando la versión de partida y la nueva. Son medianas; el PC tenía otros programas trabajando.
+
+| Qué | Antes | Después |
+|---|---|---|
+| Abrir el Inicio, en la ventana | 469 ms | 17 ms |
+| Añadir una carpeta de 1.500 canciones | 2,6 s | 0,2 s |
+| Ver una cola de 8.000 (sin contar la ventana) | 72 ms | 29 ms |
+| Ver la biblioteca entera (sin contar la ventana) | 58 ms | 23 ms |
+| Pantalla de información, desde la segunda vez | 312 ms | 0,1 ms |
+| Verse la app al abrirla | 526–545 ms | 528–567 ms, igual |
+| Desde que se pulsa hasta que suena (5 canciones por versión) | 2,1 s | 2,3 s, dentro de lo que varía |
+| Memoria con ventana, sonando | 104 MB | 102 MB, igual |
+
+Además: una letra difícil de encontrar no hace esperar a la siguiente; volver a una canción saltada, a una búsqueda, a un álbum o a un artista no gasta otra petición a YouTube; y la cola solo se escribe en disco cuando cambia. Esto está comprobado con pruebas automáticas, no cronometrado con YouTube.
+
+Probado y descartado: dejar yt-dlp en espera (ahorra 0,25 s por canción y cuesta 45 MB de memoria) y abrir la lógica a la vez que la ventana (casi todo el arranque es de WebView2).
+
+Se mide con [medidas.rs](../crates/cli/examples/medidas.rs), [biblioteca-grande.py](../pruebas/biblioteca-grande.py) y [arranque.mjs](../pruebas/ventana/arranque.mjs), siempre sobre una copia de los datos.
+
 ## Pantalla de Inicio
 
 La lógica está hecha y probada en la app real; el diseño la usa con una sola llamada, [`home`](API.md#inicio).
 
-- Responde en 2 ms con pocos datos. Con 8.000 canciones y 30.000 escuchas, sus consultas suman unos 25 ms.
+- Responde en 3 ms con pocos datos y en 17 ms con 8.000 canciones y 30.000 escuchas, medido en la ventana.
 - Recién instalada, sugiere lo más escuchado en España. Con tres canciones con «me gusta» (coreana, española y japonesa) salieron 30 sugerencias, 10 por cada una, todas con su motivo y su color.
 - Las sugerencias son la radio que YouTube Music da de cada canción: 4 peticiones cada 8 horas como mucho. Tardan unos 20 segundos, por detrás, y mientras se ven las anteriores. La primera vez no hay anteriores: unos 8 segundos.
 - Las canciones propias del disco no dan sugerencias, porque no tienen vídeo de YouTube del que partir.
@@ -88,7 +109,7 @@ Solo con piezas de mentira, en las pruebas automáticas: vídeo borrado y su rep
 - De las 10 canciones que salían sin letra segura en la lista de prueba, ninguna era por ese motivo: buscadas con su nombre original tampoco están en LRCLIB. Al repasarlas aparecieron otras 3 que fallaban por tener el título doble («Tunnel (터널)»), ya arregladas.
 - Algunos kanji raros salen sin lectura, o con una que no es la de la canción; se corrigen a mano.
 - Al cambiar de salida de audio la canción salta entre 0,2 y 0,7 s.
-- El 27-12-2026 a las 13:45 YouTube volvió a pedir calma con la red de prueba limitada a 300 KB/s. A los 6 minutos, a velocidad normal, bajó a la primera. La pausa de 5 minutos no se recuerda si se cierra la app.
+- El 27-12-2026 a las 13:45 YouTube volvió a pedir calma con la red de prueba limitada a 300 KB/s. A los 6 minutos, a velocidad normal, bajó a la primera. La pausa de 5 minutos no se recuerda si se cierra la app. A las 15:50 pasó otra vez, al medir con 14 canciones nuevas seguidas; a las 16:39 ya iba bien.
 - Las canciones añadidas a una lista después de descargarla no se descargan solas: hay que volver a pulsar «Descargar todas».
 - Si yt-dlp caduca, las descargas esperan; lo actualiza la app al poner una canción o una vez al día.
 - En «sonando ahora» de Windows la app aún no sale con su nombre: hace falta el instalador (fase 6).

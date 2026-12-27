@@ -65,6 +65,8 @@ Las canciones, álbumes, listas y sugerencias llevan `color`: `"#rrggbb"`, con c
 | `online_playlist` | `link` | `{ id, title, tracks, unavailable }` |
 | `remember` | `tracks` | Números de canción, en el mismo orden |
 
+`search`, `album` y `artist` recuerdan 10 minutos lo último que han dado: repetir la misma petición contesta al momento, sin ir a YouTube. Los fallos no se recuerdan.
+
 Una **ficha** (`Track`) viene de fuera y no tiene número. Una **canción** (`Song`) ya está en la biblioteca, tiene `id` y puede tener varias fuentes. `remember` convierte una en otra; no la guarda en «Biblioteca».
 
 ## Sonar
