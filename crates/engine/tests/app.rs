@@ -177,6 +177,26 @@ fn lyrics_under_the_original_name() {
     assert_eq!(*t.net.native_calls.lock().unwrap(), n);
 }
 
+/// Una letra difícil de encontrar no hace esperar a la de la canción siguiente, ni se busca dos veces.
+#[test]
+fn slow_lyrics_do_not_hold_back_others() {
+    let t = T::new("letras-lentas");
+    let good = String::from_utf8(lrc_reply("[00:01.00]una\n[00:05.00]dos")).unwrap().replace("Canción a", "Fácil");
+    t.web.set("track_name=F", Fake::Reply(200, format!("[{good}]").into_bytes()));
+    t.web.set("/api/search", Fake::Reply(200, b"[]".to_vec()));
+    let ids = t.app.remember(&[track("a", "Difícil"), track("b", "Fácil")]).unwrap();
+    *t.net.slow.lock().unwrap() = Duration::from_millis(400);
+    std::thread::scope(|s| {
+        let two: Vec<_> = (0..2).map(|_| s.spawn(|| t.app.lyrics(ids[0]).unwrap())).collect();
+        t.until("que empiece", |_| *t.net.native_calls.lock().unwrap() > 0);
+        assert_eq!(t.app.lyrics(ids[1]).unwrap().lines.len(), 2);
+        assert!(two.iter().all(|h| !h.is_finished()), "la fácil ha esperado a la difícil");
+        two.into_iter().for_each(|h| assert!(h.join().unwrap().lines.is_empty()));
+    });
+    // Sin nombre en otro idioma, se pregunta en japonés y en coreano: una vez cada uno.
+    assert_eq!(*t.net.native_calls.lock().unwrap(), 2);
+}
+
 #[test]
 fn lyrics_missing_or_offline() {
     let t = T::new("sin-letra");

@@ -12,8 +12,9 @@ use mp_lyrics::{
 use mp_sources::Catalog;
 use serde::Serialize;
 use std::{
+    collections::HashSet,
     path::Path,
-    sync::{Arc, Mutex},
+    sync::{Arc, Condvar, Mutex},
 };
 
 /// Si no había letra, se vuelve a mirar a las dos semanas.
@@ -46,8 +47,19 @@ pub struct Words {
     lib: Arc<Library>,
     lrclib: LrcLib,
     catalog: Arc<dyn Catalog>,
-    /// De una en una: si la piden a la vez la interfaz y la precarga, se busca una sola vez.
-    busy: Mutex<()>,
+    /// Las que se están buscando: si la misma la piden a la vez la interfaz y la precarga, se busca una sola vez.
+    busy: Mutex<HashSet<i64>>,
+    free: Condvar,
+}
+
+/// Mientras vive, nadie más busca la letra de esa canción. Las demás no esperan.
+struct Turn<'a>(&'a Words, i64);
+
+impl Drop for Turn<'_> {
+    fn drop(&mut self) {
+        self.0.busy.lock().unwrap_or_else(|e| e.into_inner()).remove(&self.1);
+        self.0.free.notify_all();
+    }
 }
 
 fn db(e: DbError) -> SourceError {
@@ -56,7 +68,7 @@ fn db(e: DbError) -> SourceError {
 
 impl Words {
     pub fn new(lib: Arc<Library>, lrclib: LrcLib, catalog: Arc<dyn Catalog>) -> Self {
-        Self { lib, lrclib, catalog, busy: Mutex::default() }
+        Self { lib, lrclib, catalog, busy: Mutex::default(), free: Condvar::new() }
     }
 
     fn known(&self, song: i64) -> Result<Option<StoredLyrics>, SourceError> {
@@ -72,12 +84,18 @@ impl Words {
     /// La letra, buscándola si hace falta.
     pub fn get(&self, id: i64) -> Result<LyricsView, SourceError> {
         if self.known(id)?.is_none() {
-            let _one = self.busy.lock().unwrap_or_else(|e| e.into_inner());
+            let _turn = self.turn(id);
             if self.known(id)?.is_none() {
                 self.fetch(id)?;
             }
         }
         self.view(id)
+    }
+
+    fn turn(&self, id: i64) -> Turn<'_> {
+        let busy = self.busy.lock().unwrap_or_else(|e| e.into_inner());
+        self.free.wait_while(busy, |b| b.contains(&id)).unwrap_or_else(|e| e.into_inner()).insert(id);
+        Turn(self, id)
     }
 
     /// ¿Hay que salir a buscarla?

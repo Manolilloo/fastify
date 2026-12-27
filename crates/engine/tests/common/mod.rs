@@ -141,6 +141,7 @@ impl Catalog for Net {
     }
     fn names(&self, _: &str, _: &str) -> Result<Option<Names>, SourceError> {
         *self.native_calls.lock().unwrap() += 1;
+        std::thread::sleep(*self.slow.lock().unwrap());
         self.check()?;
         Ok(self.native.lock().unwrap().clone().map(|a| Names { title: "Canción a".into(), artists: vec![a] }))
     }
