@@ -1,13 +1,28 @@
 // La ventana de verdad: sus botones y su versión pequeña. Fuera de la app (en un navegador) no hacen nada.
 import { invoke } from "@tauri-apps/api/core";
+import { calm } from "./motion";
 import { ui } from "./nav.svelte";
 
 export const win = (action: "minimize" | "maximize" | "close" | "drag") => { invoke("window", { action }).catch(() => {}); };
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+let busy = false;
 /** «square» y «thin» la reducen y la dejan siempre encima; vacío la devuelve a su sitio. */
 export async function setMini(shape: typeof ui.mini) {
-  ui.music = false;
-  ui.queue = false;
+  if (busy || shape === ui.mini) return;
+  busy = true;
+  // La ventana cambia de tamaño de golpe: se hace con todo fundido, para no ver la app aplastada.
+  const fade = (a: number, b: number, ms: number) => document.body.animate([{ opacity: a }, { opacity: b }], { duration: calm() ? 60 : ms, easing: "ease-out", fill: "forwards" });
+  const out = fade(1, 0, 120);
+  await wait(calm() ? 60 : 130);
+  [ui.music, ui.queue] = [false, false];
+  const w = innerWidth;
   await invoke("mini", { shape: shape || null }).catch(() => {});
   ui.mini = shape;
+  for (let i = 0; i < 12 && innerWidth === w; i++) await wait(16);
+  await wait(50);
+  const back = fade(0, 1, 220);
+  out.cancel();
+  setTimeout(() => back.cancel(), 240);
+  busy = false;
 }
 export const pickFolder = () => invoke<string | null>("pick_folder").catch(() => null);

@@ -18,8 +18,22 @@
   let high = $state(60), a = $state(0), b = $state(24), focus = $state(0);
   let lifted = $state<string | number | null>(null), lift = $state(0), moving = $state(false);
   /** Mientras se arrastra, la fila «held» se ve en el puesto «to». Los nodos no se cambian de sitio: el navegador soltaría el ratón. */
+  let calm = 0;
   let held = $state(-1), to = $state(0), landing = 0;
-  $effect(() => { rows; untrack(() => { [held, lifted] = [-1, null]; clearTimeout(landing); }); });
+  // Los mismos datos otra vez, o con más al final (llega música parecida), no sueltan la fila que se está arrastrando.
+  let keys: R["key"][] = [];
+  $effect.pre(() => {
+    const now = rows.map((r) => r.key);
+    untrack(() => {
+      const same = now.length >= keys.length && keys.every((k, i) => k === now[i]), one = Math.abs(now.length - keys.length) === 1 && keys.length > 0;
+      keys = now;
+      if (same) return;
+      [held, lifted] = [-1, null];
+      clearTimeout(landing);
+      // Si entra o sale una, las demás se corren a su sitio.
+      if (one) { moving = true; settle(); }
+    });
+  });
   const seat = (k: number) => (held < 0 ? k : k === held ? to : k > held && k <= to ? k - 1 : k < held && k >= to ? k + 1 : k);
   const shown = $derived.by(() => {
     const l = Array.from({ length: Math.max(0, Math.min(b, list.length) - a) }, (_, k) => a + k);
@@ -56,7 +70,6 @@
 
   const start = (i: number) => (onplay ? onplay(i) : play(list.map((r) => r.t), i, from));
   const shift = (x: number, y: number) => { const l = [...list], [r] = l.splice(x, 1); l.splice(y, 0, r); list = l; };
-  let calm = 0;
   const settle = () => { clearTimeout(calm); calm = window.setTimeout(() => (moving = false), 260); };
 
   async function key(e: KeyboardEvent, i: number) {

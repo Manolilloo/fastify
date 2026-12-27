@@ -12,6 +12,7 @@
   import { play, playOne, shownLists, songMenu, songPlace, toSong, toTrack } from "../lib/actions.svelte";
   import { albumCard, artistCard, listCard, publicCard, type CardProps } from "../lib/cards";
   import { find, finder } from "../lib/finder.svelte";
+  import { rise } from "../lib/motion";
   import { getView, go, ui, type Place } from "../lib/nav.svelte";
   import { toast } from "../lib/toast.svelte";
   import type { Home, Imported, Item, Problem, Search } from "../lib/types";
@@ -153,7 +154,7 @@
         {#if seen.list}<Btn i="suma" onclick={keep}>Guardar como lista</Btn>{:else}<Btn i="puntos" onclick={(e) => songMenu(t, e)}>Más opciones</Btn>{/if}
       </div>
     </div>
-    {#if seen.list}<section class="sec"><Rows rows={rows(seen.tracks)} from={{ name: seen.title }} /></section>{/if}
+    {#if seen.list}<section class="sec" {@attach rise}><Rows rows={rows(seen.tracks)} from={{ name: seen.title }} /></section>{/if}
   {:else}<Empty i="enlace" title="No se puede abrir ese enlace">{spotify ? "Spotify no deja leer sus enlaces. Busca la canción por su nombre, o trae la lista desde un archivo." : (bad?.message ?? "Tiene que ser de una canción o de una lista pública de YouTube.")}{#snippet actions()}<Btn onclick={() => go("import")}>Traer una lista</Btn>{/snippet}</Empty>{/if}
 {:else}
   <Tabs tabs={TABS} value={tab} label="Qué buscar" onpick={pick} />

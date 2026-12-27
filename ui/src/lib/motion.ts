@@ -1,4 +1,5 @@
 // Movimiento: un solo reloj. En pausa y sin nada moviéndose no se pide ni un fotograma.
+import { untrack } from "svelte";
 import { app, position } from "./api.svelte";
 import { prefs } from "./prefs.svelte";
 
@@ -65,8 +66,12 @@ export class Spring {
 }
 export const calm = () => prefs.motion === "sutil";
 export const EASE = "cubic-bezier(.16,1,.3,1)";
+/** La misma llegada suave, para lo que anima Svelte. */
+export const EASING = (x: number) => 1 - (1 - x) ** 4;
 /** Entrada corta; con movimiento sutil, solo se funde. */
 export function enter(el: Element, from: Keyframe = { opacity: 0, transform: "translateY(10px)" }, ms = 240, delay = 0) {
   return el.animate([calm() ? { opacity: 0 } : from, { opacity: 1, transform: "none" }], { duration: calm() ? 90 : ms, delay: calm() ? 0 : delay, easing: EASE, fill: "backwards" });
 }
+/** Para `{@attach}`: lo que llega con la pantalla ya abierta entra, no aparece de golpe. */
+export const rise = (el: HTMLElement) => untrack(() => { enter(el, { opacity: 0, transform: "translateY(.75rem)" }, 380); });
 export const smooth = (): ScrollBehavior => (calm() ? "auto" : "smooth");

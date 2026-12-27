@@ -28,7 +28,8 @@
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <div class={["fila", { suena: on, connum: num, nodisp: off }]} role="button" tabindex="-1" data-vuela data-lugar={songPlace(t)} bind:this={el}
   onclick={() => (onopen ? onopen() : toSong(t, el))} oncontextmenu={menu} {...rest}>
-  {#if grip}<span class="asa" aria-hidden="true"><Ic n="asa" /></span>{/if}
+  <!-- Al soltar lo arrastrado llega un clic: no es para la fila. -->
+  {#if grip}<span class="asa" aria-hidden="true" onclick={(e) => e.stopPropagation()}><Ic n="asa" /></span>{/if}
   {#if num}<span class="ord">{num}</span>{/if}
   <i class="port frente">
     <Cover src={coverOf(t)} name={t.title} />

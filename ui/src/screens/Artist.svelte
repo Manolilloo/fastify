@@ -3,6 +3,7 @@
   import { tick } from "svelte";
   import { api, app, call, coverOf, keyOf, many, sentence, sized } from "../lib/api.svelte";
   import { albumGroup, groupMenu, library, play } from "../lib/actions.svelte";
+  import { rise } from "../lib/motion";
   import { go, placeKey, settle, type Place } from "../lib/nav.svelte";
   import type { AlbumHit, ArtistPage, Item, Problem, Results, Song, Track } from "../lib/types";
   import Btn from "../parts/Btn.svelte";
@@ -76,6 +77,6 @@
   {#if d.page}
     {@render discs("Álbumes", d.page.albums)}
     {@render discs("Sencillos", d.page.singles)}
-    {#if d.mine.length}<section class="sec"><h2>En tu biblioteca</h2><Rows rows={row(d.mine)} from={{ name }} /></section>{/if}
+    {#if d.mine.length}<section class="sec" {@attach rise}><h2>En tu biblioteca</h2><Rows rows={row(d.mine)} from={{ name }} /></section>{/if}
   {/if}
 {/if}

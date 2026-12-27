@@ -1,6 +1,8 @@
 <!-- Inicio: un mosaico con lo último, lo buscado, lo recomendado y lo tuyo. Cada parte llena filas enteras, haya mucho o poco. -->
 <script lang="ts">
   import { tick } from "svelte";
+  import { flip } from "svelte/animate";
+  import { calm, EASING, rise } from "../lib/motion";
   import { ago, api, app, coverOf, lang, many, offline, since, sized } from "../lib/api.svelte";
   import { groupMenu, play, toArtist } from "../lib/actions.svelte";
   import { albumCard, groupCard, heardCard, songCard, type CardProps } from "../lib/cards";
@@ -86,11 +88,11 @@
   <Empty i="biblio" title="Aquí vivirá tu música">Escribe arriba lo primero que te apetezca oír. También puedes traer tus listas de Spotify o de YouTube, o abrir una carpeta del ordenador.
     {#snippet actions()}<Btn i="baja" kind="pri" onclick={() => go("import")}>Traer mis listas</Btn><AddFolder>Elegir una carpeta</AddFolder>{/snippet}</Empty>
 {:else}
-  <section class="mosaico" style:--c={used} aria-label="Lo último">{#each mosaic as { key, ...x }, i (key)}<div class={{ grande: i < big }}><Card {...x} over sharp={i < big} /></div>{/each}</section>
+  <section class="mosaico" style:--c={used} aria-label="Lo último" {@attach rise}>{#each mosaic as { key, ...x }, i (key)}<div class={{ grande: i < big }} animate:flip={{ duration: calm() ? 0 : 520, easing: EASING }}><Card {...x} over sharp={i < big} /></div>{/each}</section>
 {/if}
 {#if h}
   {#if h.searches.length && see("buscado")}
-    <section class="sec">
+    <section class="sec" {@attach rise}>
       <div class="cabe2"><h2>Buscado hace poco</h2></div>
       <div class={["buscados", { anchas: few }]} style:--b={few ? wide : b}>
         {#each h.searches.slice(0, few ? Math.floor(h.searches.length / wide) * wide : b) as s (s.id)}
@@ -101,7 +103,7 @@
   {/if}
   {#each groups as g, i (g.kind + g.title)}
     {#if flat(g)}{const l = $derived(tracks(g))}
-      <section class="sec"><div class="cabe2">{@render why(g)}<Btn i="play" kind="sutil" onclick={() => play(l, 0, { name: g.title })}>Ponerlo todo</Btn></div>{@render columns(l)}</section>
+      <section class="sec" {@attach rise}><div class="cabe2">{@render why(g)}<Btn i="play" kind="sutil" onclick={() => play(l, 0, { name: g.title })}>Ponerlo todo</Btn></div>{@render columns(l)}</section>
     {:else}
       <Shelf>{#snippet head()}{@render why(g)}{/snippet}{#each g.items as x, k (k)}{const { key: _, ...card } = $derived(groupCard(x))}<Card {...card} />{/each}</Shelf>
     {/if}
@@ -116,6 +118,6 @@
 
 {#snippet most()}
   {#if h!.most_heard.length >= Math.max(3, col) && see("mas")}
-    <section class="sec"><div class="cabe2"><h2>Lo que más pones</h2><Btn i="play" kind="sutil" onclick={() => play(h!.most_heard, 0, { name: "Lo que más pones" }, { whole: true })}>Ponerlo todo</Btn></div>{@render columns(h!.most_heard, true)}</section>
+    <section class="sec" {@attach rise}><div class="cabe2"><h2>Lo que más pones</h2><Btn i="play" kind="sutil" onclick={() => play(h!.most_heard, 0, { name: "Lo que más pones" }, { whole: true })}>Ponerlo todo</Btn></div>{@render columns(h!.most_heard, true)}</section>
   {/if}
 {/snippet}

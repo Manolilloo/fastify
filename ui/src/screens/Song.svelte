@@ -4,6 +4,7 @@
   import { api, app, call, coverOf, isLiked, keyOf, lang, many, now, playing, same, time } from "../lib/api.svelte";
   import { download, enqueue, like, playOne, songMenu, toAlbum, toArtist, toTrack } from "../lib/actions.svelte";
   import { albumCard, songCard, type CardProps } from "../lib/cards";
+  import { rise } from "../lib/motion";
   import { settle, type Place } from "../lib/nav.svelte";
   import type { Item, Song, SongPage } from "../lib/types";
   import Bi from "../parts/Bi.svelte";
@@ -64,9 +65,9 @@
   {:else if !d || d.loading}<section class="sec"><Skeleton n={4} /></section>{/if}
   {#if d}
     <div class="parejas" style:--col={cols}>
-      {#if d.artist_songs.length}<section class="sec"><h2>Más de <button class="enl" lang={lang(who)} onclick={() => toArtist(t.artists[0])}>{who}</button></h2><Rows rows={rows(d.artist_songs.slice(0, 6))} onplay={(i) => playOne(d!.artist_songs[i])} /></section>{/if}
+      {#if d.artist_songs.length}<section class="sec" {@attach rise}><h2>Más de <button class="enl" lang={lang(who)} onclick={() => toArtist(t.artists[0])}>{who}</button></h2><Rows rows={rows(d.artist_songs.slice(0, 6))} onplay={(i) => playOne(d!.artist_songs[i])} /></section>{/if}
       {#if d.album && d.album_tracks.length > 1}{const g = $derived({ name: d.album.title, origin: d.album.id ? { type: "album" as const, id: d.album.id } : undefined })}
-        <section class="sec"><h2>Del álbum <button class="enl" lang={lang(d.album.title)} onclick={() => toAlbum(t)}>{d.album.title}</button></h2><Rows rows={rows(d.album_tracks)} num from={g} /></section>{/if}
+        <section class="sec" {@attach rise}><h2>Del álbum <button class="enl" lang={lang(d.album.title)} onclick={() => toAlbum(t)}>{d.album.title}</button></h2><Rows rows={rows(d.album_tracks)} num from={g} /></section>{/if}
     </div>
     {#if d.artist_albums.length}<Shelf>{#snippet head()}<h2>Discos de {who}</h2>{/snippet}{@render cards(d!.artist_albums.map((a) => albumCard(a, a.year ?? a.kind)))}</Shelf>{/if}
   {/if}

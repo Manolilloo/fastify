@@ -16,7 +16,7 @@
   // svelte-ignore state_referenced_locally
   const o = place.hint.item as Outside, mix = !!o.tracks;
   // svelte-ignore state_referenced_locally
-  let d = $state.raw((place.data ?? (mix ? { tracks: o.tracks, saved: null } : undefined)) as { tracks: Item[]; saved: number | null; cover?: string | null } | undefined);
+  let d = $state.raw((place.data ?? (mix ? { tracks: o.tracks, saved: null } : undefined)) as { tracks: Item[]; saved: number | null; unavailable?: number; cover?: string | null } | undefined);
   let bad = $state("");
   async function load() {
     bad = "";
@@ -34,7 +34,7 @@
 </script>
 
 <Header title={o.title} cover={o.cover ?? sized(d?.cover ?? null, true)} covers={o.covers} kind="list">
-  {#snippet meta()}<span>{o.by}</span>{#if d}<span>{many(d.tracks.length)}</span><span>{hours(d.tracks.reduce((n, t) => n + (t.duration_ms ?? 0), 0))}</span>{/if}{/snippet}
+  {#snippet meta()}<span>{o.by}</span>{#if d}<span>{many(d.tracks.length)}</span><span>{hours(d.tracks.reduce((n, t) => n + (t.duration_ms ?? 0), 0))}</span>{#if d.unavailable}<span>{many(d.unavailable, "ya no está", "ya no están")}</span>{/if}{/if}{/snippet}
 </Header>
 {#if d}
   <Songs {rows} from={{ name: o.title }} own={mix ? "Su orden" : "Como en YouTube"}>

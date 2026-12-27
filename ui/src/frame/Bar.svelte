@@ -2,7 +2,7 @@
 <script lang="ts">
   import { api, app, artists, duration, isLiked, now, playing, time } from "../lib/api.svelte";
   import { like, songMenu } from "../lib/actions.svelte";
-  import { onframe } from "../lib/motion";
+  import { onframe, rise } from "../lib/motion";
   import { ui } from "../lib/nav.svelte";
   import { cycleRepeat, next, previous, setVolume, toggleMute, toggleShuffle } from "../lib/player";
   import { dragBar } from "../lib/stage.svelte";
@@ -42,7 +42,7 @@
   </div>
   <div class="hueco" id="huecoBarra" bind:this={slot}></div>
   <button id="abre" class="quien" title={ui.music ? "Cerrar el modo cine (Esc)" : "Abrir el modo cine (Ctrl+↑)"} onclick={() => (ui.music = !ui.music)}>
-    <b class="corta">{t?.title ?? "Nada sonando"}</b>
+    {#key t?.id}<b class="corta" {@attach rise}>{t?.title ?? "Nada sonando"}</b>{/key}
     <span class={["corta", { av: word }]}>{word || (t ? artists(t) : "Elige algo y empieza")}</span>
   </button>
   <div class="mandos">

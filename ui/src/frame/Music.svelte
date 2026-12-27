@@ -23,6 +23,24 @@
   // Al cambiar de tamaño la letra, la portada va a su sitio nuevo y lo demás entra detrás.
   $effect(() => { mode; untrack(() => requestAnimationFrame(() => { measure(); if (stage.seen) for (const e of [head, all]) if (e?.offsetWidth) enter(e, { opacity: 0, transform: "translateY(26px)" }, 560, 90); })); });
 
+  // La letra que se va se funde en una copia quieta y la que llega entra: al cambiar de canción nada parpadea.
+  $effect.pre(() => {
+    lyric.verses;
+    untrack(() => {
+      if (!stage.seen || mode !== "toda") return;
+      if (roll?.children.length) {
+        const g = all.cloneNode(true) as HTMLElement;
+        g.querySelector("#alritmo-c")?.remove();
+        g.firstElementChild!.classList.add("quieta");
+        g.inert = true;
+        g.style.pointerEvents = "none";
+        all.after(g);
+        g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: calm() ? 90 : 220, easing: "ease-out", fill: "forwards" }).finished.finally(() => g.remove());
+      }
+      if (lyric.verses.length) enter(all, { opacity: 0, transform: "translateY(1.25rem)" }, 520, 60);
+    });
+  });
+
   /* qué línea toca y cuánto se ha cantado de ella */
   $effect(() => { app.player?.clock; words.view; words.delay; mode; return onframe((p) => {
     follow(p);
@@ -86,7 +104,7 @@
   <Bi i="abajo" t="Cerrar el modo cine (Esc)" id="cerrarcine" onclick={() => (ui.music = false)} />
   {#if t}
     {#key t.id}
-      <div class="titular" bind:this={head} in:fade={{ duration: calm() ? 90 : 360, delay: 80 }}>
+      <div class="titular" bind:this={head} in:fade={{ duration: calm() ? 90 : 360, delay: 80 }} out:fade={{ duration: calm() ? 90 : 160 }}>
         <h1 class={{ largo: t.title.length > 54 }} lang={lang(t.title)}>{t.title}</h1>
         <p class="de">{#each t.artists as a, i}{i ? ", " : ""}<button class="enl" lang={lang(a.name)} onclick={() => toArtist(a)}>{a.name}</button>{/each}</p>
       </div>
