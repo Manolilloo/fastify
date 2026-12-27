@@ -4,6 +4,7 @@
 use crate::{
     downloads::{self, Asked, Downloads, DownloadsView, Free},
     engine::{Command, Deps, Engine, Timing},
+    equalizer::Equalizer,
     event::{Event, PlayerState, Status},
     home::{Home, HomeView},
     importer::Importer,
@@ -15,6 +16,7 @@ use crate::{
 };
 use mp_audio::{
     AudioCache, Mpv,
+    mpv::Output,
     player::{Clock, Device, Listener, NoPlayer, Player},
 };
 use mp_core::{ErrorKind, SourceError, Track};
@@ -158,6 +160,7 @@ pub struct App {
     words: Arc<Words>,
     importer: Importer,
     downloads: Arc<Downloads>,
+    equalizer: Equalizer,
     home: Home,
     song_pages: SongPages,
     painter: Arc<Painter>,
@@ -233,7 +236,7 @@ impl App {
         };
         let events = Arc::new(events);
         let e = events.clone();
-        Mpv::new(dll, cache, Box::new(move |x| e(x)), p.silent)
+        Mpv::new(dll, cache, Box::new(move |x| e(x)), if p.silent { Output::Silent } else { Output::Windows })
             .map_err(|e| (e.to_string(), Box::new(move |x| events(x)) as Listener))
     }
 
@@ -314,6 +317,7 @@ impl App {
             .clone();
         let home = Home::new(lib.clone(), p.slow_catalog.clone(), emit.clone());
         let song_pages = SongPages::new(lib.clone(), p.catalog.clone(), emit.clone());
+        let equalizer = Equalizer::new(lib.clone(), Box::new(engine.equalizer()));
         let importer = Importer::new(lib.clone(), p.slow_catalog, blocked, emit.clone(), retry);
         let app = Self {
             lib,
@@ -323,6 +327,7 @@ impl App {
             words,
             importer,
             downloads,
+            equalizer,
             home,
             song_pages,
             painter,
@@ -343,6 +348,7 @@ impl App {
 
     /// Guarda la sesión y para el sonido.
     pub fn close(&self) {
+        self.equalizer.close();
         self.downloads.close();
         self.engine.close();
     }
@@ -718,6 +724,12 @@ impl App {
     }
     pub fn set_device_delay(&self, device: Option<&str>, ms: i32) -> Result<()> {
         self.lib.set_setting(&format!("delay:{}", device.unwrap_or("auto")), &ms.clamp(-5000, 5000)).map_err(Into::into)
+    }
+
+    // ---- ecualizador ----
+
+    pub fn equalizer(&self) -> &Equalizer {
+        &self.equalizer
     }
 
     // ---- ajustes ----

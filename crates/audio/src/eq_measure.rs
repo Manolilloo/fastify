@@ -1,0 +1,360 @@
+//! El ecualizador de verdad: tonos generados que pasan por libmpv y se miden en el WAV que sale.
+
+use super::*;
+use crate::eq::{Gains, peak, response};
+use mp_sources::{Playable, Resolver, http::FakeHttp};
+use std::{
+    f64::consts::PI,
+    path::PathBuf,
+    sync::mpsc::{Receiver, channel},
+    time::Instant,
+};
+
+const RATE: f64 = 48_000.0;
+/// El centro de cada banda, con un número entero de vueltas en los 2 s que se miden.
+const TONES: [f64; 10] = [31.0, 62.5, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0];
+
+/// Entrega un archivo al ritmo al que sonaría, de poco en poco y con medio segundo de ventaja.
+pub struct Paced {
+    file: File,
+    rate: u32,
+    given: u64,
+    start: Instant,
+}
+impl Paced {
+    pub fn new(p: &str, rate: u32) -> Self {
+        Self { file: File::open(p).unwrap(), rate, given: 0, start: Instant::now() }
+    }
+}
+impl Read for Paced {
+    fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> {
+        let due = Duration::from_secs_f64((self.given as f64 / f64::from(self.rate) - 0.5).max(0.0));
+        std::thread::sleep(due.saturating_sub(self.start.elapsed()));
+        let few = b.len().min(self.rate as usize / 100);
+        let n = self.file.read(&mut b[..few])?;
+        self.given += n as u64;
+        Ok(n)
+    }
+}
+impl Seek for Paced {
+    fn seek(&mut self, p: SeekFrom) -> std::io::Result<u64> {
+        self.file.seek(p)
+    }
+}
+
+struct Nobody;
+impl Resolver for Nobody {
+    fn resolve(&self, _: &str) -> Result<Playable, SourceError> {
+        unreachable!()
+    }
+}
+
+/// `None` si en este PC no está libmpv: la app la trae, el repositorio no.
+fn dll() -> Option<PathBuf> {
+    let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../herramientas/libmpv/libmpv-2.dll");
+    p.exists().then_some(p)
+}
+fn dir(name: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("mp-eq-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+fn open(d: &Path, out: Output) -> (Mpv, Receiver<PlayerEvent>) {
+    let (tx, rx) = channel();
+    let cache = AudioCache::new(d.join("audio"), 1 << 20, Arc::new(FakeHttp::default()), Arc::new(Nobody)).unwrap();
+    let m = Mpv::new(&dll().unwrap(), Arc::new(cache), Box::new(move |e| drop(tx.send(e))), out).unwrap();
+    // Aquí el archivo llega despacio a propósito: que no se pare a llenar el colchón.
+    m.shared.set("cache-pause", "no");
+    (m, rx)
+}
+
+/// WAV estéreo de 32 bits en coma flotante.
+fn write(p: &Path, s: impl IntoIterator<Item = f64>) -> String {
+    let data: Vec<u8> = s.into_iter().flat_map(|x| [(x as f32).to_le_bytes(); 2].concat()).collect();
+    let mut b = Vec::with_capacity(data.len() + 44);
+    b.extend(b"RIFF");
+    b.extend((data.len() as u32 + 36).to_le_bytes());
+    b.extend(b"WAVEfmt \x10\0\0\0\x03\0\x02\0");
+    b.extend((RATE as u32).to_le_bytes());
+    b.extend((RATE as u32 * 8).to_le_bytes());
+    b.extend(b"\x08\0\x20\0data");
+    b.extend((data.len() as u32).to_le_bytes());
+    b.extend(data);
+    std::fs::write(p, b).unwrap();
+    p.to_string_lossy().into()
+}
+/// El canal izquierdo de lo que ha sacado mpv.
+fn read(p: &str) -> Vec<f64> {
+    let b = std::fs::read(p).unwrap();
+    let at = b.windows(4).position(|w| w == b"data").unwrap() + 8;
+    let kind = u16::from_le_bytes([b[20], b[21]]);
+    let bits = u16::from_le_bytes([b[34], b[35]]);
+    assert!((kind == 3 || kind == 0xfffe) && bits == 32, "formato {kind}, {bits} bits");
+    b[at..].as_chunks::<8>().0.iter().map(|c| f64::from(f32::from_le_bytes([c[0], c[1], c[2], c[3]]))).collect()
+}
+fn wait(rx: &Receiver<PlayerEvent>, last: u64) {
+    let end = Instant::now() + Duration::from_secs(30);
+    loop {
+        match rx.recv_timeout(end - Instant::now()).expect("no termina") {
+            PlayerEvent::Finished { token } if token == last => return,
+            PlayerEvent::Failed { message, .. } => panic!("{message}"),
+            _ => {}
+        }
+    }
+}
+/// Pasa ese sonido por el ecualizador, puesto desde antes.
+fn through(d: &Path, name: &str, g: Option<Gains>, s: impl IntoIterator<Item = f64>) -> Vec<f64> {
+    let (from, to) =
+        (write(&d.join(format!("{name}.wav")), s), d.join(format!("{name}-sale.wav")).to_string_lossy().into_owned());
+    let (m, rx) = open(d, Output::File(to.clone()));
+    m.equalizer(g);
+    while lock(&m.shared.eq).moving {
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    m.load(&Media { token: 1, kind: MediaKind::File(from) }, 0, false);
+    wait(&rx, 1);
+    drop(m);
+    read(&to)
+}
+fn sine(f: f64, amp: f64, secs: f64) -> impl Iterator<Item = f64> {
+    (0..(secs * RATE) as usize).map(move |i| amp * (2.0 * PI * f * i as f64 / RATE).sin())
+}
+/// Amplitud de un tono dentro de un trozo.
+fn tone(s: &[f64], f: f64) -> f64 {
+    let (mut re, mut im) = (0.0, 0.0);
+    for (i, x) in s.iter().enumerate() {
+        let (sin, cos) = (2.0 * PI * f * i as f64 / RATE).sin_cos();
+        (re, im) = (re + x * cos, im + x * sin);
+    }
+    2.0 * re.hypot(im) / s.len() as f64
+}
+fn top(s: &[f64]) -> f64 {
+    s.iter().fold(0.0, |a, x| a.max(x.abs()))
+}
+/// Lo que no es el tono: un corte o un chasquido asoma aquí, y un cambio suave de volumen casi no.
+fn click(s: &[f64], f: f64) -> f64 {
+    let c = 2.0 * (2.0 * PI * f / RATE).cos();
+    top(&s.windows(3).map(|w| w[2] - c * w[1] + w[0]).collect::<Vec<_>>())
+}
+
+#[test]
+fn every_band_does_what_it_says() {
+    if dll().is_none() {
+        return;
+    }
+    let d = dir("bandas");
+    // Todos los tonos a la vez, cada uno en un número entero de vueltas: no se estorban al medir.
+    let mix = || (0..(4.0 * RATE) as usize).map(|i| TONES.iter().map(|f| 0.03 * (2.0 * PI * f * i as f64 / RATE).sin()).sum());
+    let flat = through(&d, "plano", None, mix());
+    assert_eq!(flat.len(), (4.0 * RATE) as usize);
+    // Apagado sale lo mismo que entra, muestra a muestra.
+    assert!(flat.iter().zip(mix()).all(|(a, b): (&f64, f64)| *a == f64::from(b as f32)));
+    for i in 0..10 {
+        for gain in [12.0, -12.0] {
+            let mut bands = [0.0; 10];
+            bands[i] = gain;
+            let g = Gains::new(0.0, bands);
+            let s = through(&d, "banda", Some(g), mix());
+            let s = &s[RATE as usize..3 * RATE as usize];
+            for (k, f) in TONES.iter().enumerate() {
+                let got = 20.0 * (tone(s, *f) / 0.03).log10() - g.volume;
+                let want = response(&bands, RATE, *f);
+                assert!((got - want).abs() < 0.1, "banda {i} a {gain}: en {f} Hz da {got:.2} y no {want:.2}");
+                if k == i {
+                    assert!((got - gain).abs() < 0.1, "{f} Hz: {got:.2} dB");
+                }
+                if k.abs_diff(i) >= 3 {
+                    assert!(got.abs() < 0.6, "la banda {i} mueve {f} Hz {got:.2} dB");
+                }
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn never_louder_than_the_original() {
+    if dll().is_none() {
+        return;
+    }
+    let d = dir("saturar");
+    let saw: [f64; 10] = std::array::from_fn(|i| if i % 2 == 0 { 12.0 } else { -12.0 });
+    for (name, bands) in [("todo", [12.0; 10]), ("dientes", saw)] {
+        let g = Gains::new(12.0, bands);
+        assert!(peak(&g.bands) + g.volume < 1e-9);
+        // Un barrido de 20 Hz a 20 kHz a tope de volumen: pasa por el punto que más sube.
+        let (k, secs) = (1000f64.ln(), 6.0);
+        let sweep = (0..(secs * RATE) as usize).map(|i| {
+            let t = i as f64 / RATE;
+            (2.0 * PI * 20.0 * secs / k * ((t / secs * k).exp() - 1.0)).sin()
+        });
+        let s = through(&d, name, Some(g), sweep);
+        let t = top(&s);
+        println!("{name}: volumen {:.1} dB, el barrido llega a {t:.3}", g.volume);
+        assert!(t <= 1.01 && t > 0.9, "{name}: {t}");
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn changes_on_the_fly_leave_no_gap_and_no_click() {
+    if dll().is_none() {
+        return;
+    }
+    let d = dir("marcha");
+    let f = 220.0;
+    let secs = 7.0;
+    let from = write(&d.join("tono.wav"), sine(f, 0.5, secs));
+    let to = d.join("sale.wav").to_string_lossy().into_owned();
+    let (m, rx) = open(&d, Output::File(to.clone()));
+    // El archivo llega en trozos de 5 ms, que es como los pide la salida de verdad (lo mide la prueba de abajo).
+    m.shared.set("demuxer-lavf-o", "max_size=1920");
+    m.load(&Media { token: 1, kind: MediaKind::Paced(from, RATE as u32 * 8) }, 0, false);
+    let nap = |ms| std::thread::sleep(Duration::from_millis(ms));
+    let alone = |i: usize, g| {
+        let mut b = [0.0; 10];
+        b[i] = g;
+        Gains::new(0.0, b)
+    };
+    nap(1000);
+    m.equalizer(Some(alone(3, 9.0)));
+    nap(800);
+    // Un control arrastrado deprisa, arriba y abajo.
+    for i in 0..120 {
+        m.equalizer(Some(alone(3, 12.0 * (f64::from(i) * 0.4).sin())));
+        nap(12);
+    }
+    // Encender y apagar sin dejarle acabar.
+    for i in 0..10 {
+        m.equalizer((i % 2 == 0).then(|| alone(2, -12.0)));
+        nap(90);
+    }
+    m.equalizer(None);
+    nap(1200);
+    let af = m.shared.string("af").unwrap();
+    assert!(!af.contains("equalizer") && !af.contains("volume"), "apagado, fuera de la cadena: {af}");
+    wait(&rx, 1);
+    drop(m);
+    let s = read(&to);
+    println!("muestras {} de {}; chasquido {:.4}", s.len(), secs * RATE, click(&s, f));
+    assert_eq!(s.len(), (secs * RATE) as usize, "no falta ni sobra una muestra");
+    assert!(click(&s, f) < 0.012, "{}", click(&s, f));
+    let level: Vec<f64> = s.chunks_exact(4800).map(|c| 20.0 * (tone(c, f) / 0.5).log10()).collect();
+    println!("nivel cada 100 ms: {level:.1?}");
+    let end = &s[s.len() - 24_000..];
+    assert!((tone(end, f) - 0.5).abs() < 0.001);
+    let _ = std::fs::remove_dir_all(d);
+}
+
+/// Los marcos largos de un FLAC no juntan pasos. Con los altavoces de verdad y el volumen a cero: a mano.
+#[test]
+#[ignore = "abre la salida de audio de este PC"]
+fn long_frames_do_not_make_big_steps() {
+    if dll().is_none() {
+        return;
+    }
+    let d = dir("pasos");
+    let from = write(&d.join("tono.wav"), sine(1000.0, 0.5, 5.0));
+    let (m, rx) = open(&d, Output::Windows);
+    m.volume(0.0);
+    let log = d.join("niveles.txt").to_string_lossy().replace('\\', "/").replace(':', "\\\\:");
+    *lock(&m.shared.tail) = Some(format!(
+        "@log:lavfi=[asetnsamples=n=240,astats=metadata=1:reset=1:length=0.01,ametadata=mode=print:key=lavfi.astats.1.RMS_level:file={log}]"
+    ));
+    m.load(&Media { token: 1, kind: MediaKind::File(from) }, 0, false);
+    std::thread::sleep(Duration::from_millis(1000));
+    let mut b = [0.0; 10];
+    b[5] = -12.0;
+    m.equalizer(Some(Gains::new(0.0, b)));
+    wait(&rx, 1);
+    drop(m);
+    let text = std::fs::read_to_string(d.join("niveles.txt")).unwrap();
+    let level: Vec<f64> = text.lines().filter_map(|l| l.strip_prefix("lavfi.astats.1.RMS_level=")?.parse().ok()).collect();
+    let steps: Vec<f64> = level.windows(2).map(|w| (w[1] - w[0]).abs()).collect();
+    println!(
+        "{} trozos; el paso mayor, {:.3} dB; de {:.1} a {:.1} dB",
+        level.len(),
+        top(&steps),
+        level[0],
+        level[level.len() - 20]
+    );
+    assert!(top(&steps) < 0.6);
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn next_song_and_seek_keep_it() {
+    if dll().is_none() {
+        return;
+    }
+    let d = dir("siguiente");
+    let f = 250.0;
+    let one = write(&d.join("una.wav"), sine(f, 0.4, 2.0));
+    let two = write(&d.join("dos.wav"), sine(f, 0.4, 2.0));
+    let to = d.join("sale.wav").to_string_lossy().into_owned();
+    let (m, rx) = open(&d, Output::File(to.clone()));
+    m.shared.set("demuxer-lavf-o", "max_size=1920");
+    let paced = |token, p: &str| Media { token, kind: MediaKind::Paced(p.into(), RATE as u32 * 8) };
+    m.load(&paced(1, &one), 0, false);
+    m.prepare(Some(&paced(2, &two)));
+    std::thread::sleep(Duration::from_millis(300));
+    // Se cambia con la primera en marcha: la segunda tiene que nacer ya así.
+    let mut b = [0.0; 10];
+    b[3] = -12.0;
+    m.equalizer(Some(Gains::new(-3.0, b)));
+    wait(&rx, 1);
+    std::thread::sleep(Duration::from_millis(500));
+    m.seek(200);
+    wait(&rx, 2);
+    drop(m);
+    let s = read(&to);
+    let want = 0.4 * 10f64.powf(-15.0 / 20.0);
+    // Desde del cambio hasta el final, también al pasar de una a otra y tras saltar.
+    let after = &s[(1.8 * RATE) as usize..];
+    let worst = after.chunks_exact(1920).map(|c| tone(c, f)).fold(0.0, f64::max);
+    println!("entre canciones: {:.4} como mucho, y toca {want:.4}; tope {:.4}", worst, top(after));
+    // El filtro arranca de cero en cada canción: unos milisegundos sin atenuar del todo, sin chasquido.
+    assert!((worst - want).abs() < 0.015 && click(after, f) < 0.012, "{worst} {}", click(after, f));
+    let _ = std::fs::remove_dir_all(d);
+}
+
+/// Lo que cuesta, sin sonido y a su ritmo.
+#[test]
+#[ignore = "tarda, y solo da cifras"]
+fn cost() {
+    if dll().is_none() {
+        return;
+    }
+    let d = dir("coste");
+    let from = write(&d.join("tono.wav"), sine(1000.0, 0.5, 70.0));
+    let bands = std::array::from_fn(|i| if i % 2 == 0 { 6.0 } else { -6.0 });
+    for (name, g) in [("sin", None), ("con", Some(Gains::new(0.0, bands))), ("apagado después", None)] {
+        let (m, _rx) = open(&d, Output::Windows);
+        m.volume(0.0);
+        if name.starts_with("apagado") {
+            m.equalizer(Some(Gains::new(0.0, bands)));
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        m.equalizer(g);
+        m.load(&Media { token: 1, kind: MediaKind::File(from.clone()) }, 0, false);
+        std::thread::sleep(Duration::from_secs(3));
+        let (a, t) = (cpu(), Instant::now());
+        std::thread::sleep(Duration::from_secs(20));
+        println!("{name}: {:.3} % de un núcleo", (cpu() - a) / t.elapsed().as_secs_f64() * 100.0);
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+/// Segundos de procesador gastados por este proceso.
+fn cpu() -> f64 {
+    let ask = format!(
+        "$p=Get-Process -Id {}; [string]::Format([cultureinfo]::InvariantCulture,'{{0}} {{1}}',$p.CPU,$p.PrivateMemorySize64/1MB)",
+        std::process::id()
+    );
+    let o = std::process::Command::new("powershell").args(["-NoProfile", "-Command", &ask]).output().unwrap();
+    let s = String::from_utf8_lossy(&o.stdout).trim().to_string();
+    let mut v = s.split(' ').map(|x| x.parse::<f64>().unwrap());
+    let c = v.next().unwrap();
+    println!("  memoria {:.1} MB", v.next().unwrap());
+    c
+}

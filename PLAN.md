@@ -71,7 +71,7 @@ Medido el 27-12-2026; las cifras están en [docs/ESTADO.md](docs/ESTADO.md).
 
 ## Fuera de la primera versión
 
-Traducción automática, visualizador, ecualizador, sincronizar con el móvil, plugins externos y editor de tiempos.
+Traducción automática, visualizador, sincronizar con el móvil, plugins externos y editor de tiempos.
 
 ## Por decidir
 

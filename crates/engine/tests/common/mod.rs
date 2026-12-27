@@ -3,6 +3,7 @@
 
 use mp_audio::{
     AudioCache,
+    eq::Gains,
     player::{Clock, Device, Listener, Media, MediaKind, Player, PlayerEvent},
 };
 use mp_core::{ArtistRef, ErrorKind, SourceError, SourceRef, Track};
@@ -195,6 +196,7 @@ struct St {
     next: Option<Media>,
     paused: bool,
     volume: f32,
+    eq: Option<Gains>,
     device: Option<String>,
     devices: Vec<Device>,
     clock: Clock,
@@ -277,6 +279,9 @@ impl Player for FakePlayer {
         drop(s);
         (self.inner.events)(PlayerEvent::Clock(c));
     }
+    fn equalizer(&self, g: Option<Gains>) {
+        self.inner.st.lock().unwrap().eq = g;
+    }
     fn volume(&self, v: f32) {
         self.inner.st.lock().unwrap().volume = v;
     }
@@ -318,6 +323,9 @@ impl FakePlayer {
     }
     pub fn log(&self) -> Vec<String> {
         self.inner.st.lock().unwrap().log.clone()
+    }
+    pub fn eq_now(&self) -> Option<Gains> {
+        self.inner.st.lock().unwrap().eq
     }
     pub fn volume_now(&self) -> f32 {
         self.inner.st.lock().unwrap().volume

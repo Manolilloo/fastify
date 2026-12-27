@@ -237,6 +237,33 @@ Cada línea es `{ start_ms, end_ms, text, words: [{ text, start_ms, end_ms }], e
 
 Momento de una línea en la canción: `start_ms + offset_ms + retraso del dispositivo`.
 
+## Ecualizador
+
+Diez bandas, ±12 dB. Todas las órdenes devuelven la misma vista, así que no hace falta volver a pedirla.
+
+| Orden | Datos |
+|---|---|
+| `equalizer` | |
+| `set_equalizer` | Solo lo que cambia: `enabled`, `preset` (su `id`), `preamp`, `bands` (las diez) |
+| `save_equalizer_preset` | `name`: guarda lo que hay puesto. Con `id`, encima de uno suyo |
+| `rename_equalizer_preset` | `id`, `name` |
+| `delete_equalizer_preset` | `id`. Lo que suena no cambia |
+
+| Campo de la vista | Qué es |
+|---|---|
+| `enabled` | Encendido. Se puede elegir y mover con él apagado: no suena hasta encenderlo |
+| `bands`, `preamp` | Lo que ha puesto el usuario, en dB |
+| `preset` | El `id` del preajuste que coincide con lo puesto, o `null` si lo ha tocado a mano |
+| `gain` | Lo que cambia de verdad el volumen, en dB: `preamp`, o menos si así se pasaría del máximo |
+| `frequencies`, `range` | El centro de cada banda en Hz (31,25 a 16.000) y el tope, 12 |
+| `presets` | `[{ id, name, preamp, bands, custom }]`: 11 de serie y detrás los suyos (`custom: true`) |
+
+- **Se puede llamar a `set_equalizer` en cada movimiento del ratón.** Se oye en unas dos décimas y llega al valor sin saltos: 12 dB tardan medio segundo. Se guarda solo cuando deja de moverse.
+- **No satura:** el volumen baja lo que suba la curva entera, que puede ser más que la banda más alta porque las vecinas se suman. Por eso `preamp` hacia arriba solo se nota si la curva baja. Conviene enseñar `gain` para que se entienda.
+- Los nombres no se repiten, sin distinguir mayúsculas. Los de serie no se cambian ni se borran. Los errores traen un `message` listo para enseñar.
+- Apagado, el ecualizador no está en la cadena de sonido.
+- Es el mismo para todas las salidas de audio.
+
 ## Ajustes
 
 `settings`, `set_settings { settings: { cache_mb, close_to_tray, prefetch_lyrics, autoplay } }`, `clear_cache` e `info` (versiones, tamaño de la caché, si YouTube nos ha frenado y cómo se abrió la biblioteca).

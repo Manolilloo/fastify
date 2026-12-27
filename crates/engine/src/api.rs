@@ -3,6 +3,7 @@
 use crate::{
     app::{App, Settings},
     engine::Command,
+    equalizer::Change,
     queue::{Origin, Repeat},
 };
 use mp_core::{ErrorKind, SourceError, Track};
@@ -253,6 +254,26 @@ pub enum Request {
         device: Option<String>,
         ms: i32,
     },
+    // Ecualizador
+    Equalizer,
+    /// Solo lo que cambia.
+    SetEqualizer {
+        enabled: Option<bool>,
+        preset: Option<String>,
+        preamp: Option<f64>,
+        bands: Option<[f64; 10]>,
+    },
+    SaveEqualizerPreset {
+        name: String,
+        id: Option<String>,
+    },
+    RenameEqualizerPreset {
+        id: String,
+        name: String,
+    },
+    DeleteEqualizerPreset {
+        id: String,
+    },
     // Ajustes
     Settings,
     SetSettings {
@@ -398,6 +419,13 @@ impl App {
             Q::DeviceDelay { device } => json(self.device_delay(device.as_deref())),
             Q::SetDeviceDelay { device, ms } => json(self.set_device_delay(device.as_deref(), ms)?),
 
+            Q::Equalizer => json(self.equalizer().view()),
+            Q::SetEqualizer { enabled, preset, preamp, bands } => {
+                json(self.equalizer().change(Change { enabled, preset, preamp, bands })?)
+            }
+            Q::SaveEqualizerPreset { name, id } => json(self.equalizer().save_preset(&name, id.as_deref())?),
+            Q::RenameEqualizerPreset { id, name } => json(self.equalizer().rename_preset(&id, &name)?),
+            Q::DeleteEqualizerPreset { id } => json(self.equalizer().delete_preset(&id)?),
             Q::Settings => json(self.settings()),
             Q::SetSettings { settings } => json(self.set_settings(&settings)?),
             Q::ClearCache => {

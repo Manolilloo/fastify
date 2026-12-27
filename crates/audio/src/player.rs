@@ -1,5 +1,6 @@
 //! Contrato del reproductor. La cola y las letras solo conocen esto, no libmpv.
 
+use crate::eq::Gains;
 use serde::{Deserialize, Serialize};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -15,6 +16,9 @@ pub enum MediaKind {
     /// Identificador en la caché de audio.
     Cached(String),
     File(String),
+    /// Un archivo a este ritmo, en bytes por segundo: como si sonara de verdad.
+    #[cfg(test)]
+    Paced(String, u32),
 }
 
 /// Ancla del reloj. La interfaz calcula la posición sola: `position_ms + (ahora − at_ms) × rate`.
@@ -86,6 +90,8 @@ pub trait Player: Send + Sync {
     fn devices(&self) -> Vec<Device>;
     /// `None` sigue al dispositivo predeterminado de Windows.
     fn set_device(&self, id: Option<&str>);
+    /// `None` lo quita del todo. Entra, cambia y sale sin cortes.
+    fn equalizer(&self, _: Option<Gains>) {}
     fn clock(&self) -> Clock;
 }
 

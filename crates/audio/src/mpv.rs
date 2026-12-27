@@ -3,6 +3,7 @@
 
 use crate::{
     cache::{AudioCache, Canceller},
+    eq::{self, Gains},
     player::{Clock, Device, Listener, Media, MediaKind, Player, PlayerEvent},
 };
 use mp_core::{ErrorKind, SourceError};
@@ -18,6 +19,7 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
     thread::JoinHandle,
+    time::Duration,
 };
 
 type Handle = *mut c_void;
@@ -40,6 +42,11 @@ struct Event {
     data: *mut c_void,
 }
 #[repr(C)]
+struct HookEvent {
+    name: *const c_char,
+    id: u64,
+}
+#[repr(C)]
 struct StartFile {
     entry: i64,
 }
@@ -59,11 +66,17 @@ const EV_SHUTDOWN: c_int = 1;
 const EV_START_FILE: c_int = 6;
 const EV_END_FILE: c_int = 7;
 const EV_FILE_LOADED: c_int = 8;
+const EV_AUDIO_RECONFIG: c_int = 18;
 const EV_SEEK: c_int = 20;
 const EV_RESTART: c_int = 21;
 const EV_PROPERTY: c_int = 22;
+const EV_HOOK: c_int = 25;
 const END_EOF: c_int = 0;
 const END_ERROR: c_int = 4;
+/// Entre paso y paso del ecualizador.
+/// Pasos que se espera recién puestos.
+const EQ_SETTLE: u32 = 50;
+const EQ_PACE: Duration = Duration::from_millis(5);
 
 macro_rules! api {
     ($($field:ident = $name:literal : fn($($t:ty),*) $(-> $r:ty)?;)*) => {
@@ -91,6 +104,8 @@ api! {
     command = "mpv_command": fn(Handle, *mut *const c_char) -> c_int;
     observe = "mpv_observe_property": fn(Handle, u64, *const c_char, c_int) -> c_int;
     wait_event = "mpv_wait_event": fn(Handle, f64) -> *mut Event;
+    hook_add = "mpv_hook_add": fn(Handle, u64, *const c_char, c_int) -> c_int;
+    hook_continue = "mpv_hook_continue": fn(Handle, u64) -> c_int;
     wakeup = "mpv_wakeup": fn(Handle);
     error_string = "mpv_error_string": fn(c_int) -> *const c_char;
     add_protocol = "mpv_stream_cb_add_ro": fn(Handle, *const c_char, *mut c_void, OpenFn) -> c_int;
@@ -108,6 +123,26 @@ struct Shared {
     /// Lo que quiere el usuario, para reponerlo si hace falta.
     next: Mutex<Option<u64>>,
     quit: AtomicBool,
+    eq: Mutex<Equalizer>,
+    /// Un filtro más, al final: para medir.
+    #[cfg(test)]
+    tail: Mutex<Option<String>>,
+}
+
+/// Dónde están los filtros y a dónde van.
+#[derive(Default)]
+struct Equalizer {
+    /// `None`: fuera de la cadena.
+    now: Option<Gains>,
+    target: Option<Gains>,
+    /// El que parte el sonido en trozos está puesto. Guarda unas muestras: solo se quita donde ya hay un corte.
+    cut: bool,
+    /// Con qué valores se puso la cadena: con ellos vuelve si mpv la rehace por su cuenta.
+    base: Option<Gains>,
+    /// Pasos que faltan para empezar a moverlos.
+    wait: u32,
+    /// Hay un hilo moviéndolos.
+    moving: bool,
 }
 // SAFETY: la API de libmpv se puede llamar desde cualquier hilo; `wait_event` solo lo llama uno.
 unsafe impl Send for Shared {}
@@ -120,14 +155,39 @@ fn c(s: &str) -> CString {
     CString::new(s.replace('\0', "")).unwrap_or_default()
 }
 
+/// A dónde va el sonido.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Output {
+    /// Por Windows, en modo compartido.
+    Windows,
+    /// Se descarta sin tocar ningún dispositivo.
+    Silent,
+    /// A un WAV, tan deprisa como se pueda. Para medir.
+    File(String),
+}
+
+impl Output {
+    fn driver(&self) -> &str {
+        match self {
+            Self::Windows => "wasapi",
+            Self::Silent => "null",
+            Self::File(_) => "pcm",
+        }
+    }
+    fn file(&self) -> &str {
+        if let Self::File(f) = self { f } else { "" }
+    }
+}
+
 pub struct Mpv {
     shared: Arc<Shared>,
     thread: Option<JoinHandle<()>>,
+    /// El último que movió el ecualizador: hay que esperarlo antes de cerrar mpv.
+    eq_thread: Mutex<Option<JoinHandle<()>>>,
 }
 
 impl Mpv {
-    /// `silent` descarta el sonido sin tocar ningún dispositivo: para pruebas.
-    pub fn new(dll: &Path, cache: Arc<AudioCache>, events: Listener, silent: bool) -> Result<Self, SourceError> {
+    pub fn new(dll: &Path, cache: Arc<AudioCache>, events: Listener, out: Output) -> Result<Self, SourceError> {
         let missing = |m: String| SourceError::new(ErrorKind::Missing, m);
         // SAFETY: la ruta la pone la app y apunta a la libmpv que comprobó el instalador.
         let api = unsafe { Api::load(dll) }.map_err(|e| missing(format!("no se puede cargar {}: {e}", dll.display())))?;
@@ -141,6 +201,14 @@ impl Mpv {
                 ("config", "no"),
                 ("terminal", "no"),
                 ("load-scripts", "no"),
+                // Son para ver vídeo y cada uno gasta un hilo y memoria.
+                ("load-stats-overlay", "no"),
+                ("load-console", "no"),
+                ("load-commands", "no"),
+                ("load-auto-profiles", "no"),
+                ("load-select", "no"),
+                ("load-context-menu", "no"),
+                ("load-positioning", "no"),
                 ("ytdl", "no"),
                 ("osc", "no"),
                 ("input-default-bindings", "no"),
@@ -161,9 +229,10 @@ impl Mpv {
                 ("volume-max", "100"),
                 // Si se queda sin salida de audio, la canción sigue en silencio hasta que aparezca otra.
                 ("audio-fallback-to-null", "yes"),
-                ("ao", if silent { "null" } else { "wasapi" }),
+                ("ao", out.driver()),
+                ("ao-pcm-file", out.file()),
             ];
-            for (k, v) in options {
+            for (k, v) in options.into_iter().filter(|o| !o.1.is_empty()) {
                 let r = (api.set_option)(handle, c(k).as_ptr(), c(v).as_ptr());
                 if r < 0 && k != "osc" && k != "ytdl" && k != "load-scripts" {
                     // Otra compilación de libmpv puede no traer alguna opción: se sigue sin ella.
@@ -179,6 +248,9 @@ impl Mpv {
                 clock: Mutex::default(),
                 next: Mutex::default(),
                 quit: AtomicBool::new(false),
+                eq: Mutex::default(),
+                #[cfg(test)]
+                tail: Mutex::default(),
             })
         };
         // SAFETY: `shared` vive hasta después de `destroy`, que se llama en `drop`.
@@ -191,6 +263,8 @@ impl Mpv {
                 (s.api.destroy)(s.handle);
                 return Err(missing("libmpv no arranca".into()));
             }
+            // Justo antes de abrir cada canción, con la anterior ya fuera: su cadena nace con los valores de ahora.
+            (s.api.hook_add)(s.handle, 0, c("on_load").as_ptr(), 0);
             for (i, (name, f)) in
                 [("pause", FORMAT_FLAG), ("paused-for-cache", FORMAT_FLAG), ("audio-device-list", 0)].into_iter().enumerate()
             {
@@ -202,7 +276,7 @@ impl Mpv {
             .name("reproductor".into())
             .spawn(move || pump(&s, &events))
             .map_err(|e| SourceError::new(ErrorKind::Fatal, e.to_string()))?;
-        Ok(Self { shared, thread: Some(thread) })
+        Ok(Self { shared, thread: Some(thread), eq_thread: Mutex::default() })
     }
 
     pub fn version(&self) -> Option<String> {
@@ -216,7 +290,7 @@ impl Drop for Mpv {
         // SAFETY: el hilo de avisos sale antes de destruir; `destroy` cierra las lecturas pendientes.
         unsafe {
             (self.shared.api.wakeup)(self.shared.handle);
-            if let Some(t) = self.thread.take() {
+            for t in [self.thread.take(), lock(&self.eq_thread).take()].into_iter().flatten() {
                 let _ = t.join();
             }
             (self.shared.api.destroy)(self.shared.handle);
@@ -299,6 +373,95 @@ fn parse_devices(json: &str) -> Vec<Device> {
         .collect()
 }
 
+// El ecualizador. Con su cerrojo cogido se habla con mpv: así ninguna canción empieza con valores a medio poner.
+impl Shared {
+    fn chain(&self, e: &mut Equalizer) {
+        e.cut |= e.now.is_some();
+        let parts = [e.cut.then(|| eq::CUT.to_string()), e.now.map(|g| g.chain())];
+        let af: Vec<String> = parts.into_iter().flatten().collect();
+        #[cfg(test)]
+        let af: Vec<String> = af.into_iter().chain(lock(&self.tail).clone()).collect();
+        self.set("af", &af.join(","));
+        e.base = e.now;
+    }
+
+    /// Pone la cadena con los valores de ahora si nació con otros. Se oye si está sonando: solo cuando ya hay un corte.
+    fn refresh(&self) {
+        let mut e = lock(&self.eq);
+        if e.now != e.base || e.cut && e.now.is_none() {
+            e.cut = false;
+            self.chain(&mut e);
+        }
+    }
+
+    /// De qué largo son los trozos.
+    fn cut(&self, n: &str) {
+        self.command(&["af-command", "cut", "n", n]);
+    }
+
+    fn send(&self, from: &Gains, g: &Gains) -> bool {
+        let cmd = |what: &str, v: &str, to: &str| self.command(&["af-command", eq::LABEL, what, v, to]) >= 0;
+        for (i, b) in g.bands.iter().enumerate() {
+            cmd("gain", &format!("{b:.4}"), &format!("equalizer@b{i}"));
+        }
+        cmd("volume", &eq::glide(from.volume, g.volume), "volume@pre")
+    }
+
+    /// Un paso. `false`: ya ha llegado.
+    fn move_eq(&self) -> bool {
+        let mut e = lock(&self.eq);
+        if self.flag("idle-active") {
+            // No suena nada: se pone directamente.
+            e.now = e.target;
+            e.cut = false;
+            self.chain(&mut e);
+        }
+        if e.now == e.target {
+            e.moving = false;
+            self.cut(eq::STILL);
+            return false;
+        }
+        if e.wait > 0 {
+            e.wait -= 1;
+            if e.wait == EQ_SETTLE / 2 {
+                self.cut(eq::MOVING);
+            }
+            return true;
+        }
+        match e.now {
+            None => {
+                e.now = Some(Gains::default());
+                self.chain(&mut e);
+                // Los primeros trozos aún pasan de golpe: planos, no se notan.
+                e.wait = EQ_SETTLE;
+            }
+            Some(g) if e.target.is_none() && g == Gains::default() => {
+                e.now = None;
+                self.chain(&mut e);
+            }
+            Some(from) => {
+                let g = from.step(e.target.unwrap_or_default());
+                e.now = Some(g);
+                if !self.send(&from, &g) {
+                    // Aún no ha pasado sonido por ella: se pone otra.
+                    self.chain(&mut e);
+                }
+            }
+        }
+        true
+    }
+
+    /// mpv ha rehecho la salida o los filtros. Si la cadena sigue viva, repetir los valores no cambia nada.
+    fn reconfigured(&self) {
+        let mut e = lock(&self.eq);
+        if let Some(g) = e.now.filter(|_| e.now != e.base)
+            && !self.send(&g, &g)
+        {
+            self.chain(&mut e);
+        }
+    }
+}
+
 impl Player for Mpv {
     fn load(&self, m: &Media, start_ms: u32, paused: bool) {
         let s = &self.shared;
@@ -328,6 +491,7 @@ impl Player for Mpv {
         self.shared.set("pause", if paused { "yes" } else { "no" });
     }
     fn seek(&self, ms: u32) {
+        self.shared.refresh();
         self.shared.command(&["seek", &format!("{:.3}", ms as f64 / 1000.0), "absolute+exact"]);
     }
     fn volume(&self, v: f32) {
@@ -341,7 +505,29 @@ impl Player for Mpv {
         self.shared.devices()
     }
     fn set_device(&self, id: Option<&str>) {
+        self.shared.refresh();
         self.shared.set("audio-device", id.unwrap_or("auto"));
+    }
+    fn equalizer(&self, g: Option<Gains>) {
+        let mut e = lock(&self.shared.eq);
+        e.target = g;
+        if e.moving || e.now == g {
+            return;
+        }
+        let s = self.shared.clone();
+        let run = move || {
+            while !s.quit.load(Ordering::Acquire) && s.move_eq() {
+                std::thread::sleep(EQ_PACE);
+            }
+        };
+        let r = std::thread::Builder::new().name("ecualizador".into()).spawn(run);
+        e.moving = r.is_ok();
+        if e.now.is_some() {
+            self.shared.cut(eq::MOVING);
+        }
+        if let Ok(t) = r {
+            *lock(&self.eq_thread) = Some(t);
+        }
     }
     fn clock(&self) -> Clock {
         *lock(&self.shared.clock)
@@ -410,6 +596,14 @@ fn pump(s: &Shared, out: &Listener) {
                 }
                 force = true;
             }
+            EV_HOOK => {
+                // SAFETY: el dato de este aviso es un HookEvent; mpv espera a que se le conteste.
+                let id = unsafe { (*e.data.cast::<HookEvent>()).id };
+                s.refresh();
+                // SAFETY: se contesta una vez a cada aviso.
+                unsafe { (s.api.hook_continue)(s.handle, id) };
+            }
+            EV_AUDIO_RECONFIG => s.reconfigured(),
             EV_SEEK | EV_RESTART => force = true,
             EV_PROPERTY if e.userdata == 3 => {
                 let now = s.devices();
@@ -484,6 +678,12 @@ unsafe extern "C" fn open_stream(user: *mut c_void, uri: *mut c_char, info: *mut
                     shared,
                 }
             }
+            #[cfg(test)]
+            MediaKind::Paced(p, rate) => {
+                let n = std::fs::metadata(&p).map_or(0, |m| m.len());
+                let source = Mutex::new(Box::new(measure::Paced::new(&p, rate)) as Box<dyn Source>);
+                Stream { source, size: Box::new(move || n as i64), cancel: Vec::new(), token, shared }
+            }
             MediaKind::File(p) => match File::open(&p).and_then(|f| Ok((f.metadata()?.len(), f))) {
                 Ok((n, f)) => Stream {
                     source: Mutex::new(Box::new(f)),
@@ -538,6 +738,10 @@ unsafe extern "C" fn cancel_stream(cookie: *mut c_void) {
         c.cancel();
     }
 }
+
+#[cfg(test)]
+#[path = "eq_measure.rs"]
+mod measure;
 
 #[cfg(test)]
 mod tests {

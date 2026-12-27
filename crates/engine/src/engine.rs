@@ -8,6 +8,7 @@ use crate::{
 };
 use mp_audio::{
     AudioCache, CacheEvent,
+    eq::Gains,
     player::{Clock, Device, Listener, Media, MediaKind, Player, PlayerEvent},
 };
 use mp_core::{
@@ -165,6 +166,12 @@ impl Engine {
         let mut a = Actor::new(d, player.clone(), tx.clone());
         let thread = std::thread::Builder::new().name("motor".into()).spawn(move || a.run(&rx)).ok();
         Self { tx, player, thread: Mutex::new(thread) }
+    }
+
+    /// Va directo al sonido: no espera a lo que esté haciendo el motor.
+    pub fn equalizer(&self) -> impl Fn(Option<Gains>) + Send + Sync + use<> {
+        let p = self.player.clone();
+        move |g| p.equalizer(g)
     }
 
     pub fn send(&self, c: Command) {
