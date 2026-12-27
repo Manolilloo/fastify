@@ -42,6 +42,7 @@ fn paths() -> Paths {
         ytdlp: [tools.join("yt-dlp/yt-dlp.exe")].into_iter().chain(mp_engine::system_ytdlp()).collect(),
         libmpv: vec![tools.join("libmpv/libmpv-2.dll")],
         silent: std::env::var_os("MP_SILENT").is_some(),
+        no_update: std::env::var_os("MP_NO_UPDATE").is_some(),
     }
 }
 

@@ -31,10 +31,10 @@ pub struct Line {
     pub end_ms: Option<u32>,
     pub text: String,
     /// Vacío si no hay tiempos dentro de la línea. Juntas, las piezas forman exactamente `text`.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(default)]
     pub words: Vec<Word>,
     /// Segundo texto con el mismo tiempo: suele ser una traducción que ya venía en el archivo.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub extra: Option<String>,
 }
 

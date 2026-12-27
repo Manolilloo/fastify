@@ -2294,6 +2294,7 @@ name = "mp-cli"
 version = "0.1.0"
 dependencies = [
  "mp-core",
+ "mp-engine",
  "mp-lyrics",
  "mp-sources",
  "serde",

@@ -56,6 +56,8 @@ pub struct Paths {
     pub libmpv: Vec<PathBuf>,
     /// Descarta el sonido: para pruebas.
     pub silent: bool,
+    /// No descarga versiones nuevas de yt-dlp: para pruebas.
+    pub no_update: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -170,10 +172,10 @@ impl App {
             slow_catalog: Arc::new(yt.background()),
             catalog: Arc::new(yt),
             gate,
-            update: Arc::new(move || t.update(&*h)),
+            update: if p.no_update { Arc::new(|| Ok(None)) } else { Arc::new(move || t.update(&*h)) },
             tool_version: Box::new(move || tool.version()),
             audio_dir: p.data.join("audio"),
-            timing: Timing::default(),
+            timing: Timing { check: if p.no_update { Duration::ZERO } else { Timing::default().check }, ..Timing::default() },
         };
         let mut audio = Err(String::new());
         let app = Self::with(parts, emit, |events, cache| match Self::mpv(p, cache.clone(), events) {

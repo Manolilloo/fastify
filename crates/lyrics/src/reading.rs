@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Ruby {
     pub base: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub reading: Option<String>,
 }
 
@@ -18,10 +18,10 @@ pub struct Piece {
     pub text: String,
     /// En letras latinas. Vacío en signos y espacios.
     pub latin: String,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(default)]
     pub ruby: Vec<Ruby>,
     /// La ha escrito el usuario.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default)]
     pub corrected: bool,
 }
 

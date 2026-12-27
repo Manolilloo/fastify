@@ -8,7 +8,13 @@ use mp_sources::{
     youtube::YouTube,
     ytdlp::{YtDlp, find_in_path},
 };
-use std::{sync::Arc, time::Instant};
+use mp_core::Track;
+use mp_engine::{App, Command, Event, Paths, Status};
+use std::{
+    path::PathBuf,
+    sync::{Arc, mpsc},
+    time::{Duration, Instant},
+};
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -18,9 +24,11 @@ fn main() {
         ["abrir", id] => open(id),
         ["emparejar", file, out] => match_file(file, out),
         ["letras", file, out] => lyrics_file(file, out),
+        ["sonar", json, out, n] => play_list(json, out, n.parse().unwrap_or(100)),
+        ["larga", json, minutes] => long_run(json, minutes.parse().unwrap_or(120.0)),
         _ => {
             eprintln!(
-                "Uso:\n  mp buscar <texto>\n  mp abrir <id de vídeo>\n  mp emparejar <lista.csv> <salida.json>\n  mp letras <lista.csv> <salida.json>"
+                "Uso:\n  mp buscar <texto>\n  mp abrir <id de vídeo>\n  mp emparejar <lista.csv> <salida.json>\n  mp letras <lista.csv> <salida.json>\n  mp sonar <emparejado.json> <salida.json> <cuántas>   mide cuánto tarda en sonar cada una\n  mp larga <emparejado.json> <minutos>                 suena sin parar y apunta cada corte\nCon MP_SILENT=1 no sale sonido por los altavoces."
             );
             std::process::exit(2);
         }
@@ -100,5 +108,111 @@ fn lyrics_file(file: &str, out: &str) -> R {
         });
     }
     std::fs::write(out, serde_json::to_vec_pretty(&rows)?)?;
+    Ok(())
+}
+
+// ---- con sonido de verdad ----
+
+/// La app sin ventana, con sus datos aparte para no tocar los del usuario.
+fn app(tx: mpsc::Sender<(Instant, Event)>) -> Result<App, Box<dyn std::error::Error>> {
+    let tools = PathBuf::from("herramientas");
+    let p = Paths {
+        data: std::env::var_os("MP_DATA").map_or_else(|| "datos-prueba/app".into(), PathBuf::from),
+        tools: tools.join("yt-dlp-app"),
+        ytdlp: [tools.join("yt-dlp/yt-dlp.exe")].into_iter().chain(find_in_path()).collect(),
+        libmpv: vec![tools.join("libmpv/libmpv-2.dll")],
+        silent: std::env::var_os("MP_SILENT").is_some(),
+        no_update: true,
+    };
+    let a = App::open(&p, move |e| {
+        let _ = tx.send((Instant::now(), e));
+    })?;
+    a.info().audio?;
+    a.send(Command::Volume(0.02));
+    Ok(a)
+}
+
+/// Las canciones seguras de un emparejado ya hecho.
+fn matched(json: &str) -> Result<Vec<Track>, Box<dyn std::error::Error>> {
+    let rows: Vec<serde_json::Value> = serde_json::from_slice(&std::fs::read(json)?)?;
+    let sure = rows.iter().filter(|r| r["found"]["verdict"] == "sure");
+    Ok(sure.filter_map(|r| serde_json::from_value(r["found"]["candidates"][0]["track"].clone()).ok()).collect())
+}
+
+fn play_list(json: &str, out: &str, n: usize) -> R {
+    let (tx, rx) = mpsc::channel();
+    let a = app(tx)?;
+    let mut rows = Vec::new();
+    for t in matched(json)?.into_iter().take(n) {
+        let id = a.remember(std::slice::from_ref(&t))?;
+        while rx.try_recv().is_ok() {}
+        let start = Instant::now();
+        a.play(id.clone(), Some(0));
+        let mut end = None;
+        while let Ok((at, e)) = rx.recv_timeout(Duration::from_secs(40)) {
+            if let Event::Player { state: s } = e {
+                if s.status == Status::Playing && s.clock.rate > 0.0 && s.song.as_ref().is_some_and(|x| x.id == id[0]) {
+                    end = Some(Ok((at - start).as_millis() as u64));
+                    break;
+                }
+                if let Some(p) = s.problem {
+                    end = Some(Err(p.message));
+                    break;
+                }
+            }
+        }
+        println!("{:?}  {}", end, t.title);
+        rows.push(match end {
+            Some(Ok(ms)) => serde_json::json!({"id": t.source.id, "ms": ms}),
+            Some(Err(e)) => serde_json::json!({"id": t.source.id, "error": e}),
+            None => serde_json::json!({"id": t.source.id, "error": "no suena en 40 s"}),
+        });
+        // Un respiro, como haría una persona.
+        std::thread::sleep(Duration::from_secs(10));
+    }
+    std::fs::write(out, serde_json::to_vec_pretty(&rows)?)?;
+    Ok(())
+}
+
+fn long_run(json: &str, minutes: f64) -> R {
+    let (tx, rx) = mpsc::channel();
+    let a = app(tx)?;
+    let ids = a.remember(&matched(json)?)?;
+    a.play(ids, Some(0));
+    let start = Instant::now();
+    let (mut songs, mut cuts, mut silent, mut last) = (0, 0, Duration::ZERO, None::<(Instant, String)>);
+    while start.elapsed().as_secs_f64() < minutes * 60.0 {
+        let Ok((at, e)) = rx.recv_timeout(Duration::from_secs(5)) else { continue };
+        let clock = (at - start).as_secs();
+        let stamp = format!("{:>3}:{:02}", clock / 60, clock % 60);
+        match e {
+            Event::Player { state: s } => {
+                let sounding = s.status == Status::Playing && s.clock.rate > 0.0;
+                let title = s.song.map(|x| x.title).unwrap_or_default();
+                match (&last, sounding) {
+                    (Some((since, was)), true) => {
+                        let gap = at - *since;
+                        silent += gap;
+                        if *was == title && songs > 0 {
+                            cuts += 1;
+                            println!("{stamp} CORTE de {gap:?} en {title}");
+                        } else {
+                            songs += 1;
+                            println!("{stamp} {title} (hueco {} ms)", gap.as_millis());
+                        }
+                        last = None;
+                    }
+                    (None, false) => last = Some((at, title)),
+                    _ => {}
+                }
+                if let Some(p) = s.problem {
+                    println!("{stamp} {:?}: {}", p.kind, p.message);
+                }
+            }
+            Event::Notice { code, title, message } => println!("{stamp} {code} · {title}: {message}"),
+            _ => {}
+        }
+    }
+    println!("{minutes} min: {songs} canciones, {cuts} cortes, {silent:?} sin sonido en total");
     Ok(())
 }
