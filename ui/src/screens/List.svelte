@@ -2,7 +2,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { api, app, artists, coverOf, hasFile, hours, many, sized } from "../lib/api.svelte";
-  import { dropFromList, listOf, play, renameList, songMenu } from "../lib/actions.svelte";
+  import { dropFromList, listOf, playOne, renameList, songMenu, songPlace, toSong } from "../lib/actions.svelte";
   import { finder } from "../lib/finder.svelte";
   import { go, settle, ui, type Place } from "../lib/nav.svelte";
   import type { Entry, Home, Row } from "../lib/types";
@@ -36,7 +36,7 @@
 {#if !l && app.ready}
   <Empty title="Esta lista ya no existe">Puede que la borraras.{#snippet actions()}<Btn onclick={() => go("library", "lists")}>Ir a la biblioteca</Btn>{/snippet}</Empty>
 {:else}
-  <Header title={l?.name ?? place.hint.title ?? ""} cover={l ? sized(l.cover, true) : (place.hint.cover ?? null)} {edit} onrename={(v) => { edit = false; renameList(id, v); }}>
+  <Header title={l?.name ?? place.hint.title ?? ""} cover={l ? sized(l.cover, true) : (place.hint.cover ?? null)} kind="list" {edit} onrename={(v) => { edit = false; renameList(id, v); }}>
     {#snippet meta()}
       {#if items?.length}<span>{many(items.length)}</span><span>{hours(total)}</span>{#if saved}<span>{saved === items.length ? "Entera sin conexión" : `${saved} sin conexión`}</span>{/if}{:else if items}<span>Vacía</span>{/if}
     {/snippet}
@@ -55,7 +55,7 @@
       {#snippet actions()}<Btn i="lupa" kind="pri" onclick={() => { go("search"); finder.box?.focus(); }}>Buscar canciones</Btn>{/snippet}</Empty>
     {#if ideas.length}
       <Shelf>{#snippet head()}<h2>Para empezar</h2>{/snippet}
-        {#each ideas as { track: t }, i}<Card cover={coverOf(t, true)} title={t.title} sub={artists(t)} onplay={() => play(ideas.map((s) => s.track), i, { name: "Para empezar" })} onmenu={(e) => songMenu(t, e)} />{/each}</Shelf>
+        {#each ideas as { track: t }}<Card kind="song" at={songPlace(t)} cover={coverOf(t, true)} title={t.title} sub={artists(t)} onopen={(el) => toSong(t, el)} onplay={() => playOne(t)} onmenu={(e) => songMenu(t, e)} />{/each}</Shelf>
     {/if}
   {/if}
 {/if}

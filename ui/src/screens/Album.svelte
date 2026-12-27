@@ -40,7 +40,7 @@
   const by = $derived(a?.tracks[0]?.artists.find((x) => x.name === a!.artist) ?? { name: a?.artist ?? place.hint.sub ?? "" });
 </script>
 
-<Header title={a?.title ?? place.hint.title ?? "Álbum"} cover={a?.cover ?? place.hint.cover ?? null}>
+<Header title={a?.title ?? place.hint.title ?? "Álbum"} cover={a?.cover ?? place.hint.cover ?? null} kind="album">
   {#snippet meta()}
     {#if by.name}<button class="enl" lang={lang(by.name)} onclick={() => toArtist(by)}>{by.name}</button>{/if}
     {#if a}{#if a.year}<span>{a.year}</span>{/if}<span>{many(a.tracks.length)}</span><span>{hours(a.tracks.reduce((n, t) => n + (t.duration_ms ?? 0), 0))}</span>{/if}

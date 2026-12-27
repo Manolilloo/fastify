@@ -5,11 +5,11 @@
   import { finder } from "../lib/finder.svelte";
   import { win } from "../lib/window";
   import Bi from "../parts/Bi.svelte";
+  import Ic from "../parts/Ic.svelte";
   let box = $state<HTMLInputElement>()!;
   $effect(() => { finder.box = box; });
   // Con la música abierta el campo no se ve: que no se quede con el teclado.
   $effect(() => { if (ui.music) box.blur(); });
-  // En la pantalla de buscar, el campo es suyo; al salir se vacía.
   // Al salir de la búsqueda, el campo se vacía; al volver atrás, se recupera.
   let was = "";
   $effect(() => { const n = here().name; if (n !== "search" && (was === "search" || document.activeElement !== box)) finder.q = ""; was = n; });
@@ -37,6 +37,7 @@
 <header id="cabeza">
   <Bi i="atras" t="Atrás (Alt+←)" id="atras" disabled={!nav.canBack} onclick={back} />
   <div id="busca">
+    <button class="lup" tabindex="-1" aria-label="Buscar" onclick={() => { finder.enter++; box.focus(); }}><Ic n="lupa" /></button>
     <input id="buscar" type="text" aria-label="Buscar" placeholder="Busca una canción, un artista o pega un enlace" autocomplete="off" spellcheck="false" bind:this={box} bind:value={finder.q} oninput={type} onkeydown={key} />
     <Bi i="x" t="Borrar la búsqueda" id="borra" onclick={() => { finder.q = ""; finder.typed++; box.focus(); }} />
   </div>

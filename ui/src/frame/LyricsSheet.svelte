@@ -41,6 +41,7 @@
         </button>
       {:else}<p>{busy ? "Buscando letras…" : "No aparece ninguna. Prueba con otro título o borra el artista."}</p>{/each}
     </div>
+    <button class="enl" style="color:var(--suave);font-size:var(--t1);align-self:flex-start" onclick={() => (sheet.open = "write")}>Escribirla a mano</button>
   </Dialog>
 {:else if sheet.open === "write"}
   <Dialog title="Escribir la letra" onclose={close}>

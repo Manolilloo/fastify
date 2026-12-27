@@ -23,11 +23,11 @@
 <aside id="cola" class="lam" aria-label="Cola" bind:this={el} inert={!ui.queue}>
   <header><h2>Cola</h2>{#if next.length}<Btn kind="sutil" onclick={clearQueue}>Vaciar</Btn>{/if}<Bi i="x" t="Cerrar la cola" onclick={close} /></header>
   {#if ui.queue}
-    <div class="ahora tabla">{#if t}<Row {t} onplay={() => api("toggle")} />{/if}</div>
+    <div class="ahora tabla">{#if t}<Row {t} onplay={() => api("toggle")} onopen={() => (ui.music = true)} />{/if}</div>
     {#if next.length}<div class="lin"><span class="corta">{playedFrom.name ? `Después, de «${cut(playedFrom.name)}»` : "Después"}: {many(next.length)}</span></div>{/if}
     <div class="cu" bind:this={wheel}>
       {#if wheel && next.length}
-        <Rows rows={next} scroller={wheel} mark={false} dropText="Quitar de la cola" onplay={(i) => api("jump", { uid: next[i].key })}
+        <Rows rows={next} scroller={wheel} mark={false} dropText="Quitar de la cola" onplay={(i) => api("jump", { uid: next[i].key })} onopen={(i) => api("jump", { uid: next[i].key })}
           move={(r, to) => api("move_in_queue", { uid: r.key, to: at + 1 + to })} drop={(r) => dropFromQueue(r.key as number, r.t as Song)} />
       {:else if !next.length}
         <p class="nadie">{t ? "No hay nada después de esta. Al terminar, el silencio." : "Aquí se ve lo que viene después. Pon una lista y se llena sola."}</p>

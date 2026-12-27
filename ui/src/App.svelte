@@ -4,8 +4,8 @@
   import { keys } from "./lib/keys";
   import { followLyrics } from "./lib/lyrics.svelte";
   import { enter, wake } from "./lib/motion";
-  import { back, forward, here, settle, ui, type Name } from "./lib/nav.svelte";
-  import { panel } from "./lib/panel.svelte";
+  import { arriveBack } from "./lib/flight";
+  import { back, forward, here, nav, settle, ui, type Name } from "./lib/nav.svelte";
   import { applyPrefs } from "./lib/prefs.svelte";
   import { followMusic } from "./lib/stage.svelte";
   import Backdrop from "./frame/Backdrop.svelte";
@@ -26,12 +26,13 @@
   import Library from "./screens/Library.svelte";
   import List from "./screens/List.svelte";
   import Search from "./screens/Search.svelte";
+  import Song from "./screens/Song.svelte";
   import Settings from "./screens/Settings.svelte";
   import type { Component } from "svelte";
   import type { Place } from "./lib/nav.svelte";
 
-  const SCREENS: Record<Name, Component<{ place: Place }>> = { home: Home, search: Search, library: Library, list: List, album: Album, artist: Artist, downloads: Downloads, import: Import, settings: Settings };
-  const PANT: Record<Name, string> = { home: "inicio", search: "buscar", library: "biblioteca", list: "lista", album: "album", artist: "artista", downloads: "descargas", import: "importar", settings: "ajustes" };
+  const SCREENS: Record<Name, Component<{ place: Place }>> = { home: Home, search: Search, library: Library, list: List, album: Album, artist: Artist, song: Song, downloads: Downloads, import: Import, settings: Settings };
+  const PANT: Record<Name, string> = { home: "inicio", search: "buscar", library: "biblioteca", list: "lista", album: "album", artist: "artista", song: "cancion", downloads: "descargas", import: "importar", settings: "ajustes" };
   const place = $derived(here()), Screen = $derived(SCREENS[place.name]);
   let slot = $state<HTMLElement>(), view = $state<HTMLElement>()!;
 
@@ -48,15 +49,17 @@
     d.musica = ui.music ? "1" : "0";
     d.cola = ui.queue ? "1" : "0";
     d.mini = ui.mini;
-    d.panel = panel.state;
+    d.panel = ui.panel ? "abierto" : "tira";
     p?.clock;
     wake();
   });
   let first = true;
   $effect(() => {
     place.n;
-    untrack(() => { settle(true); tick().then(() => settle()); });
-    if (!first) for (const c of view.children) enter(c);
+    untrack(() => { settle(true); tick().then(() => { settle(); arriveBack(view); }); });
+    // Al entrar, el contenido sube; al volver, baja: se nota hacia dónde vas.
+    const kids = view.children.length === 1 ? view.children[0].children : view.children;
+    if (!first) [...kids].slice(0, 7).forEach((c, k) => enter(c, { opacity: 0, transform: `translateY(${nav.turned * 14}px)` }, 380, k * 32));
     first = false;
   });
 </script>

@@ -26,6 +26,8 @@ export const app = $state({
   blocked: 0,
   // Suben cuando toca volver a pedir los datos.
   library: 0, imports: 0, lyrics: 0, home: 0, retry: 0,
+  /** Ha llegado algo más de la pantalla de una canción. */
+  page: { n: 0, song: 0 },
   /** Listas borradas que aún se pueden recuperar. */
   gone: [] as number[],
   /** Lo mismo con las descargas quitadas. */
@@ -53,7 +55,7 @@ export async function api<T = unknown>(cmd: string, args?: Record<string, unknow
   }
 }
 /** Si estas contestan, es que hay red y YouTube atiende. */
-const ONLINE = new Set(["search", "album", "artist", "online_playlist", "import_link"]);
+const ONLINE = new Set(["search", "album", "artist", "online_playlist", "import_link", "play_track"]);
 export const iconOf = (k: Kind) => (k === "offline" ? "sinred" : k === "rate_limited" ? "reloj" : "alerta");
 export const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -91,6 +93,7 @@ export async function start() {
     else if (e.type === "devices") app.devices = e.devices!;
     else if (e.type === "library") { library(); lists(); }
     else if (e.type === "home") home();
+    else if (e.type === "song_page") app.page = { n: app.page.n + 1, song: e.song! };
     else if (e.type === "colors") Object.assign(app.colors, e.colors);
     else if (e.type === "import") { imports(); lists(); }
     else if (e.type === "lyrics") app.lyrics++;

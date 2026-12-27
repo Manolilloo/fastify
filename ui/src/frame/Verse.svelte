@@ -1,8 +1,10 @@
-<!-- El texto de un verso, con su lectura encima y cómo suena debajo. -->
+<!-- El texto de un verso: con su lectura encima y cómo suena debajo, o solo cómo suena. `--i` escalona su entrada. -->
 <script lang="ts">
-  import { change, type Seg, type Verse } from "../lib/lyrics.svelte";
+  import { change, latinOnly, type Seg, type Verse } from "../lib/lyrics.svelte";
   import { openMenu } from "../lib/menu.svelte";
+  import { prefs } from "../lib/prefs.svelte";
   let { v }: { v: Verse } = $props();
+  const alone = $derived(prefs.roman === "sola" ? latinOnly(v) : null);
   function fix(e: MouseEvent, s: Seg) {
     if (!s.fix) return;
     e.preventDefault();
@@ -11,6 +13,9 @@
   }
 </script>
 
-{#each v.segs as s}<!-- svelte-ignore a11y_no_static_element_interactions --><span class="pal" lang={v.lang} data-a={s.a} data-b={s.b} oncontextmenu={(e) => fix(e, s)}><span class="tx">{#each s.ruby as r}{#if r.reading}<ruby>{r.base}<rt>{r.reading}</rt></ruby>{:else}{r.base}{/if}{:else}{s.text}{/each}</span>{#if s.fix}<span class="lat" lang="ja-Latn">{s.latin || "\u00a0"}</span>{/if}</span>{s.gap ? " " : ""}{/each}
-{#if v.latin}<span class="lat" lang="ko-Latn">{v.latin}</span>{/if}
+{#if alone}{#each alone as s, i}<span class="pal" style="--i:{i}" data-a={s.a} data-b={s.b}><span class="tx">{s.latin}</span></span>{" "}{/each}
+{:else}
+  {#each v.segs as s, i}<!-- svelte-ignore a11y_no_static_element_interactions --><span class="pal" style="--i:{i}" lang={v.lang} data-a={s.a} data-b={s.b} oncontextmenu={(e) => fix(e, s)}><span class="tx">{#each s.ruby as r}{#if r.reading}<ruby>{r.base}<rt>{r.reading}</rt></ruby>{:else}{r.base}{/if}{:else}{s.text}{/each}</span>{#if s.fix}<span class="lat" lang="ja-Latn">{s.latin || "\u00a0"}</span>{/if}</span>{s.gap ? " " : ""}{/each}
+  {#if v.latin}<span class="lat" lang="ko-Latn">{v.latin}</span>{/if}
+{/if}
 {#if v.line.extra}<span class="trad">{v.line.extra}</span>{/if}

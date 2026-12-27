@@ -1,7 +1,7 @@
 // Qué pasa al pulsar algo: poner, encolar, guardar en listas, descargar. Todas las pantallas llaman aquí.
-import { api, app, artists, call, coverOf, cut, downloadOf, hasFile, isLiked, isSong, keyOf, loadDownloads, loadLists, loadQueue, many, offline, bytes } from "./api.svelte";
+import { api, app, artists, call, coverOf, cut, downloadOf, hasFile, isLiked, isSong, keyOf, loadDownloads, loadLists, loadQueue, many, offline, bytes, sourcesOf } from "./api.svelte";
 import { openMenu, type Ops } from "./menu.svelte";
-import { back, go, isAt } from "./nav.svelte";
+import { back, go, isAt, placeKey } from "./nav.svelte";
 import { later, toast } from "./toast.svelte";
 import type { Entry, Item, Lyrics, Origin, Playlist, Queue, Song, Track } from "./types";
 
@@ -33,6 +33,12 @@ export async function play(ts: Item[], start = 0, from?: From, o: { shuffle?: bo
   const at = { start, from: from?.origin ?? null };
   if (ts.every(isSong)) await api("play", { songs: ts.map((t) => (t as Song).id), ...at });
   else await api("play_tracks", { tracks: ts.map(track), ...at });
+}
+/** Una canción suelta: detrás va sonando música parecida, no lo que hubiera al lado. */
+export async function playOne(t: Item) {
+  if (sourcesOf(t).every((s) => s.source === "local") || offline()) return play([t], 0, { name: t.title });
+  playedFrom.name = `Parecido a «${cut(t.title, 30)}»`;
+  await api("play_track", { track: track(t) });
 }
 export async function enqueue(ts: Item[], next: boolean) {
   if (!ts.length) return;
@@ -145,13 +151,14 @@ export type Context = { play?: () => void; drop?: { t: string; f: () => void }; 
 export function songMenu(t: Item, e: Event, c: Context = {}, el?: HTMLElement) {
   const d = downloadOf(t), one = async () => [t], own = isSong(t) && t.sources.every((s) => s.source === "local");
   const ops = (): Ops => [
-    { t: "Poner ahora", icon: "play", f: c.play ?? (() => play([t])) },
+    { t: "Poner ahora", icon: "play", f: c.play ?? (() => playOne(t)) },
     { t: "Poner a continuación", icon: "luego", f: () => enqueue([t], true) },
     { t: "Añadir a la cola", icon: "cola", f: () => enqueue([t], false) },
     { t: "Añadir a una lista", icon: "suma", s: "›", inside: toList(one, ops) },
     { t: isLiked(t) ? "Quitar de Me gusta" : "Me gusta", icon: "cor", f: () => like(t) },
     isSong(t) && { t: t.saved ? "Quitar de la biblioteca" : "Guardar en la biblioteca", icon: "biblio", f: () => save(t) },
     { sep: true },
+    !isAt("song", keyOf(t)) && { t: "Ver la canción", icon: "info", f: () => toSong(t) },
     ...t.artists.slice(0, 3).map((a) => ({ t: t.artists.length > 1 ? `Ir a ${a.name}` : "Ir al artista", icon: "persona" as const, f: () => toArtist(a) })),
     t.album && { t: "Ir al álbum", icon: "disco", f: () => toAlbum(t) },
     !own && (d ? { t: d.state === "done" ? "Quitar la descarga" : "Quitar de descargas", icon: "borra", f: () => undownload([t]) } : { t: "Descargar", icon: "baja", f: () => download([t]) }),
@@ -186,6 +193,8 @@ export const listGroup = (l: Playlist) => ({ name: l.name, list: l, origin: { ty
 export const albumGroup = (id: string, name: string) => ({ name, origin: { type: "album", id } as Origin, get: async () => (await api<{ tracks: Track[] }>("album", { id }))?.tracks ?? [] });
 
 /* ---- ir a ---- */
+export const toSong = (t: Item, from?: Element | null) => go("song", keyOf(t), { title: t.title, cover: coverOf(t, true), sub: artists(t), item: t }, from);
+export const songPlace = (t: Item) => placeKey("song", keyOf(t));
 /** Lo que no tiene página fuera se junta con lo que hay en la biblioteca: el nombre va detrás de «~». */
 export const toArtist = (a: { name: string; id?: string | null }, from?: Element) => go("artist", a.id ?? `~${a.name}`, { title: a.name }, from);
 export const toAlbum = (t: Item, from?: Element) => t.album && go("album", t.album.id ?? `~${t.album.name}`, { title: t.album.name, cover: coverOf(t, true), sub: artists(t) }, from);

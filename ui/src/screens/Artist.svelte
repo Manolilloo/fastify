@@ -3,7 +3,7 @@
   import { tick } from "svelte";
   import { api, app, call, coverOf, keyOf, many, sentence, sized } from "../lib/api.svelte";
   import { albumGroup, groupMenu, library, play } from "../lib/actions.svelte";
-  import { go, settle, type Place } from "../lib/nav.svelte";
+  import { go, placeKey, settle, type Place } from "../lib/nav.svelte";
   import type { AlbumHit, ArtistPage, Item, Problem, Results, Song, Track } from "../lib/types";
   import Btn from "../parts/Btn.svelte";
   import Card from "../parts/Card.svelte";
@@ -55,13 +55,13 @@
     <Shelf>{#snippet head()}<h2>{t}</h2>{/snippet}
       {#each l as a (a.id)}
         {const g = $derived(albumGroup(a.id, a.title))}
-        <Card cover={sized(a.cover, true)} title={a.title} sub={a.year ?? a.kind} onopen={(el) => go("album", a.id, { title: a.title, cover: sized(a.cover, true), sub: name }, el)}
+        <Card kind="album" at={placeKey("album", a.id)} cover={sized(a.cover, true)} title={a.title} sub={a.year ?? a.kind} onopen={(el) => go("album", a.id, { title: a.title, cover: sized(a.cover, true), sub: name }, el)}
           onplay={async () => play(await g.get(), 0, g, { whole: true })} onmenu={(e) => groupMenu(e, g)} />
       {/each}</Shelf>
   {/if}
 {/snippet}
 
-<Header title={name} {cover} round>
+<Header title={name} {cover} kind="artist">
   {#snippet meta()}{#if d}<span>{d.mine.length ? `${many(d.mine.length)} en tu biblioteca` : "Aún no tienes nada suyo"}</span>{/if}{/snippet}
 </Header>
 {#if !d}<div style="margin-top:20px"><Skeleton n={8} /></div>

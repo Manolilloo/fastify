@@ -8,8 +8,8 @@
   import type { Row as R } from "../lib/types";
   import Row from "./Row.svelte";
 
-  let { rows, from, onplay, move, drop, dropText = "Quitar de esta lista", num = false, mark = true, scroller, under, sub, state: st, action, ctx }: {
-    rows: R[]; from?: From; onplay?: (i: number) => void; move?: (row: R, to: number) => void; drop?: (row: R, at: number) => void; dropText?: string;
+  let { rows, from, onplay, onopen, move, drop, dropText = "Quitar de esta lista", num = false, mark = true, scroller, under, sub, state: st, action, ctx }: {
+    rows: R[]; from?: From; onplay?: (i: number) => void; onopen?: (i: number) => void; move?: (row: R, to: number) => void; drop?: (row: R, at: number) => void; dropText?: string;
     num?: boolean; mark?: boolean; scroller?: HTMLElement; under?: HTMLElement; sub?: Snippet<[R]>; state?: Snippet<[R]>; action?: Snippet<[R]>; ctx?: (r: R) => Context;
   } = $props();
   /** Se cambia aquí al arrastrar; los datos nuevos lo vuelven a poner al día. */
@@ -126,7 +126,7 @@
     {const c = $derived(ctx?.(r))}
     <Row t={r.t} data-i={i} tabindex={i === Math.min(focus, list.length - 1) || (k === 5 && (focus < a || focus >= b)) ? 0 : -1} num={num ? i + 1 : 0} grip={!!move} {mark}
       style="transform:{r.key === lifted ? `translateY(${lift}px) scale(1.012)` : `translateY(${seat(i) * high}px)`}" data-lift={r.key === lifted || undefined}
-      onplay={() => start(i)} ctx={{ ...c, drop: drop && { t: dropText, f: () => drop(r, i) } }}
+      onplay={() => start(i)} onopen={onopen && (() => onopen(i))} ctx={{ ...c, drop: drop && { t: dropText, f: () => drop(r, i) } }}
       onkeydown={(e: KeyboardEvent) => key(e, i)} onpointerdown={(e: PointerEvent) => grab(e, i)} onfocusin={() => (focus = i)}
       sub={sub && subOf} state={st && stateOf} action={action && actionOf}>
     </Row>

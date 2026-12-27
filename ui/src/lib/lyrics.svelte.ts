@@ -1,5 +1,6 @@
 // La letra de lo que suena: la pide, la corta en trozos y dice por dónde va.
 import { api, app, position } from "./api.svelte";
+import { prefs } from "./prefs.svelte";
 import { toast } from "./toast.svelte";
 import type { Line, Lyrics } from "./types";
 
@@ -35,6 +36,17 @@ function cutLine(l: Line, language: string | null): Verse {
   if (r && l.extra && alike(ja ? r.pieces.map((p) => p.latin).join("") : r.latin, l.extra)) l = { ...l, extra: null };
   return { line: l, lang: r ? (ja ? "ja" : "ko") : language && !["ja", "ko"].includes(language) ? language : undefined, segs, latin: r && !ja ? r.latin : "", start: l.start_ms };
 }
+/** Solo cómo suena, en trozos que se pueden cantar. En coreano, palabra a palabra si cuadran. Nulo si no hay lectura. */
+export function latinOnly(v: Verse): { latin: string; a: number; b: number }[] | null {
+  if (v.latin) {
+    const l = v.latin.split(/\s+/).filter(Boolean), last = v.segs[v.segs.length - 1];
+    return l.length === v.segs.length ? v.segs.map((s, i) => ({ latin: l[i], a: s.a, b: s.b })) : [{ latin: v.latin, a: 0, b: last?.b ?? 1 }];
+  }
+  if (!v.segs.some((s) => s.latin)) return null;
+  const l = v.segs.map((s) => ({ latin: s.latin || (/[a-z0-9]/i.test(s.text) ? s.text : ""), a: s.a, b: s.b })).filter((s) => s.latin);
+  if (l[0]) l[0].latin = l[0].latin.charAt(0).toUpperCase() + l[0].latin.slice(1);
+  return l;
+}
 function show(v: Lyrics | undefined) {
   words.view = v ?? null;
   verses = v ? v.lines.filter((l) => l.text || v.sync !== "none").map((l) => cutLine(l, v.language)) : [];
@@ -58,6 +70,8 @@ export function followLyrics() {
   $effect(() => { api<number>("device_delay", { device }).then((d) => (words.delay = d ?? 0)); });
 }
 /** El momento de la letra que toca ahora. */
+/** Con «solo romanización», el verso ya no es japonés ni coreano: lleva la letra normal. */
+export const langOf = (v: Verse) => (prefs.roman === "sola" && v.line.reading ? undefined : v.lang);
 export const lyricTime = (p = position()) => p - (words.view?.offset_ms ?? 0) - words.delay;
 export function follow(p: number) {
   if (!lyric.timed) return;

@@ -2,8 +2,7 @@
 import { api } from "./api.svelte";
 import { finder } from "./finder.svelte";
 import { back, forward, ui } from "./nav.svelte";
-import { panel } from "./panel.svelte";
-import { jumpBy } from "./player";
+import { jumpBy, next, previous } from "./player";
 import { prefs } from "./prefs.svelte";
 import { setMini } from "./window";
 
@@ -18,14 +17,13 @@ export function keys(e: KeyboardEvent) {
     return;
   }
   if (e.ctrlKey) {
-    if (k === "b") return run(() => panel.pin(e.shiftKey ? "oculto" : "fijo"));
     if (k === "j") return run(() => (ui.queue = !ui.queue));
     if (k === "m") return run(() => setMini("square"));
     if (k === "f" || k === "k") return run(() => finder.box?.focus());
     if (typing) return;
     if (k === "l") return run(() => { if (ui.music) prefs.lyrics = MODES[(MODES.indexOf(prefs.lyrics) + 1) % 3]; else ui.music = true; });
-    if (e.key === "ArrowRight") return run(() => api("next"));
-    if (e.key === "ArrowLeft") return run(() => api("previous"));
+    if (e.key === "ArrowRight") return run(next);
+    if (e.key === "ArrowLeft") return run(previous);
     if (e.key === "ArrowUp") return run(() => (ui.music = true));
     if (e.key === "ArrowDown") return run(() => (ui.music = false));
     return;

@@ -3,7 +3,7 @@
   import { tick } from "svelte";
   import { app, artists, coverOf, hasFile, isLiked, many, sized } from "../lib/api.svelte";
   import { groupMenu, library, listGroup, newList, play, shownLists, toArtist } from "../lib/actions.svelte";
-  import { go, settle, type Place } from "../lib/nav.svelte";
+  import { go, placeKey, settle, type Place } from "../lib/nav.svelte";
   import type { Origin, Song } from "../lib/types";
   import Btn from "../parts/Btn.svelte";
   import Card from "../parts/Card.svelte";
@@ -28,6 +28,7 @@
   });
   async function show(r: Song[]) { all = place.data = r; await tick(); settle(); }
   const songs = $derived((all ?? []).filter((s) => (tab === "liked" ? isLiked(s) : tab === "offline" ? hasFile(s) : true)));
+  const waiting = $derived(app.downloads?.items.filter((d) => d.state === "queued").length ?? 0);
   const from = $derived({ name: tab === "liked" ? "Me gusta" : tab === "offline" ? "Sin conexión" : "Biblioteca" });
 
   type Group = { key: string; id: string | null; name: string; sub: string; cover: string | null; songs: Song[] };
@@ -51,13 +52,14 @@
 <Trouble />
 <div class="tit" style="margin-bottom:12px">
   <Tabs tabs={TABS} value={tab} label="Parte de la biblioteca" onpick={(k) => go("library", k)} />
+  {#if tab === "offline"}<Btn i="baja" kind="sutil" onclick={() => go("downloads")}>Ver las descargas{waiting ? ` (${waiting})` : ""}</Btn>{/if}
   {#if tab === "lists"}<span style="display:flex;gap:4px"><Btn i="baja" kind="sutil" onclick={() => go("import")}>Traer listas</Btn><Btn i="suma" onclick={() => newList()}>Lista nueva</Btn></span>{/if}
 </div>
 {#if tab === "lists"}
   {#if shownLists().length}
     <div class="rejilla">
       {#each shownLists() as l (l.id)}{const g = $derived(listGroup(l))}
-        <Card cover={sized(l.cover, true)} title={l.name} sub={l.count ? many(l.count) : "Vacía"} onopen={(el) => go("list", l.id, { title: l.name, cover: sized(l.cover, true) }, el)} onplay={async () => play(await g.get(), 0, g, { whole: true })} onmenu={(e) => groupMenu(e, g)} />
+        <Card kind="list" at={placeKey("list", l.id)} cover={sized(l.cover, true)} title={l.name} sub={l.count ? many(l.count) : "Vacía"} onopen={(el) => go("list", l.id, { title: l.name, cover: sized(l.cover, true) }, el)} onplay={async () => play(await g.get(), 0, g, { whole: true })} onmenu={(e) => groupMenu(e, g)} />
       {/each}
     </div>
   {:else}
@@ -69,7 +71,7 @@
   {#if groups.length}
     <div class="rejilla">
       {#each groups as g (g.key)}
-        <Card round={tab === "artists"} cover={g.cover} title={g.name} sub={g.sub} onplay={() => play(g.songs, 0, { name: g.name, origin: origin(g) }, { whole: true })}
+        <Card kind={tab === "artists" ? "artist" : "album"} at={placeKey(tab === "artists" ? "artist" : "album", g.id ?? `~${g.name}`)} cover={g.cover} title={g.name} sub={g.sub} onplay={() => play(g.songs, 0, { name: g.name, origin: origin(g) }, { whole: true })}
           onopen={(el) => (tab === "albums" ? go("album", g.id ?? `~${g.name}`, { title: g.name, cover: g.cover, sub: g.sub }, el) : toArtist(g, el))} onmenu={(e) => groupMenu(e, { name: g.name, origin: origin(g), get: async () => g.songs })} />
       {/each}
     </div>

@@ -25,11 +25,12 @@ export type Player = {
   problem: Problem | null;
 };
 export type Device = { id: string; name: string };
-export type Queue = { index: number | null; items: { uid: number; song: Song }[] };
+export type Queue = { index: number | null; items: { uid: number; song: Song; auto?: boolean }[]; searching?: boolean };
 export type Playlist = { id: number; name: string; count: number; duration_ms: number; cover: string | null; color: string | null; origin: string | null; to_review: number };
 export type Entry = { item: number; song: Song };
 export type AlbumHit = { id: string; title: string; artist: string; kind: string; year: string | null; cover: string | null };
 export type ArtistHit = { id: string; name: string; cover: string | null };
+export type SongPage = { song: Song; plays: number; album: AlbumHit | null; album_tracks: Track[]; artists: ArtistHit[]; artist_songs: Track[]; artist_albums: AlbumHit[]; similar: Track[]; loading: boolean; problem: Problem | null };
 export type Results = { tracks: Track[]; albums: AlbumHit[]; artists: ArtistHit[] };
 export type ArtistPage = { artist: ArtistHit; top: Track[]; all_songs: string | null; albums: AlbumHit[]; singles: AlbumHit[] };
 export type AlbumCard = { id: string; name: string; artist: string; cover: string | null };
@@ -39,7 +40,7 @@ export type Suggestion = { track: Track; because: { id: number; title: string; a
 export type Home = { searches: Search[]; heard: Heard[]; most_heard: Song[]; suggestions: Suggestion[]; suggested_at: number | null; refreshing: boolean };
 export type DownloadItem = { song: Song; state: "queued" | "done" | "failed"; bytes: number; size: number | null; error: string | null };
 export type Downloads = { paused: boolean; problem: Problem | null; used_bytes: number; free_bytes: number | null; items: DownloadItem[] };
-export type Settings = { cache_mb: number; close_to_tray: boolean; prefetch_lyrics: boolean };
+export type Settings = { cache_mb: number; close_to_tray: boolean; prefetch_lyrics: boolean; autoplay?: boolean };
 export type Info = { version: string; ytdlp: { Ok?: string; Err?: string }; audio: { Ok?: string; Err?: string }; cache_bytes: number; blocked_s: number | null; library: string };
 
 export type Word = { text: string; start_ms: number; end_ms: number };

@@ -1,30 +1,57 @@
-<!-- La portada tras el cristal, a ventana completa. Se pinta una vez por canción. -->
+<!-- Fondo: los colores de la portada, desenfocados. Quieto no gasta nada; en movimiento, 15 dibujos pequeños por segundo mientras suena. -->
 <script lang="ts">
-  import { app, call, colorOf, coverOf, now } from "../lib/api.svelte";
-  import { paintGlass } from "../lib/glass.svelte";
+  import { app } from "../lib/api.svelte";
   import { calm } from "../lib/motion";
   import { ui } from "../lib/nav.svelte";
   import { prefs, tint } from "../lib/prefs.svelte";
-  let box = $state<HTMLElement>()!, size = $state(0), turn = 0;
-  const src = $derived(now() ? coverOf(now()!, true) : null);
-  const color = $derived(now() ? colorOf(now()!) : null);
+  import { askColor, sceneColor, sceneCover } from "../lib/scene.svelte";
+  import { lay, melt, type Melt } from "../lib/soft.svelte";
+  let cv = $state<HTMLCanvasElement>()!, turn = 0;
+  const src = $derived(sceneCover()), color = $derived(sceneColor());
+  const moves = $derived(prefs.back === "vivo" && !prefs.saver && prefs.motion !== "sutil" && !!app.player?.clock.rate && !ui.mini);
 
-  async function paint(src: string | null, relief: number, saver: boolean) {
-    const mine = ++turn, c = document.createElement("canvas");
-    c.style.opacity = "0";
-    box.append(c);
-    await paintGlass(c, { src, ribs: Math.max(28, innerWidth / 44), relief: Math.min(1.1, relief * 2.4), blur: 8, scale: saver ? 0.35 : 0.6, cap: 1 });
-    if (mine !== turn) return c.remove();
-    c.style.opacity = "";
-    c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: calm() ? 120 : 620, easing: "ease" }).onfinish = () => { while (box.firstChild && box.firstChild !== c) box.firstChild.remove(); };
+  /** Las capas que se están cambiando: la última es la que queda. */
+  let layers: { m: Melt; a: number }[] = [], t = 40, speed = 0, last = 0, timer = 0, raf = 0;
+  function draw(now: number) {
+    raf = 0;
+    const dt = Math.min(0.1, (now - last) / 1000), x = cv.getContext("2d")!;
+    last = now;
+    speed += ((moves ? 1 : 0) - speed) * Math.min(1, dt * 2.2);
+    if (!moves && speed < 0.02) speed = 0;
+    t += dt * speed * 2.4;
+    const top = layers[layers.length - 1];
+    if (top && top.a < 1) { top.a = Math.min(1, top.a + dt / (calm() ? 0.15 : 0.75)); if (top.a === 1) layers = [top]; }
+    layers.forEach((l, i) => lay(x, l.m, t, prefs.blur, i ? l.a * l.a * (3 - 2 * l.a) : 1));
+    if (!document.hidden && (speed || moves || (top && top.a < 1))) next(top?.a < 1 ? 16 : 66);
   }
-  $effect(() => { size; if (!ui.mini) paint(src, prefs.relief, prefs.saver); });
+  function next(ms: number) {
+    if (raf || timer) return;
+    if (ms < 20) raf = requestAnimationFrame(draw);
+    else timer = window.setTimeout(() => { timer = 0; raf ||= requestAnimationFrame(draw); }, ms);
+  }
+  const go = () => { clearTimeout(timer); timer = 0; if (!raf) last = performance.now(); next(0); };
+  function fit() {
+    const w = prefs.blur < 0.3 ? 480 : 176, h = Math.max(1, Math.round((w * innerHeight) / innerWidth));
+    if (cv.width === w && cv.height === h) return;
+    [cv.width, cv.height] = [w, h];
+    go();
+  }
+  $effect(() => {
+    if (prefs.back === "solido" || ui.mini) return;
+    const mine = ++turn;
+    fit();
+    melt(src, prefs.blur, prefs.hue).then((m) => {
+      if (mine !== turn) return;
+      layers = [...layers.slice(-2), { m, a: layers.length ? 0 : 1 }];
+      go();
+    });
+  });
+  $effect(() => { if (moves) go(); });
+  $effect(() => { askColor(src); });
   $effect(() => { prefs.color; prefs.hue; tint(color); });
-  // El color puede faltar la primera vez: se pide y llega con el evento «colors».
-  $effect(() => { const t = now(); if (t?.cover && !color) call<Record<string, string>>("colors", { covers: [t.cover] }).then((c) => Object.assign(app.colors, c)).catch(() => {}); });
-  let timer = 0;
 </script>
 
-<svelte:window onresize={() => { clearTimeout(timer); timer = window.setTimeout(() => size++, 160); }} />
-<div id="fondo" aria-hidden="true" bind:this={box}></div>
+<svelte:window onresize={fit} />
+<svelte:document onvisibilitychange={go} />
+<canvas id="fondo" aria-hidden="true" hidden={prefs.back === "solido"} bind:this={cv}></canvas>
 <div id="velo" aria-hidden="true"></div>

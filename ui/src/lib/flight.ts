@@ -1,0 +1,45 @@
+// La portada que viaja de una pantalla a otra, de ida y de vuelta. Persigue a su sitio de verdad en cada fotograma: aunque la página se mueva, aterriza justo encima.
+import { calm, Spring } from "./motion";
+
+type Cargo = { x: number; y: number; w: number; r: number; node: Node; key: string };
+let cargo: Cargo | null = null, flying: { n: HTMLElement; dest: HTMLElement; end: () => void } | null = null;
+
+export function takeOff(pic: Element | null | undefined, key = "") {
+  cargo = null;
+  // Si sale antes de haber aterrizado, sale desde donde va.
+  const src = flying && (flying.dest === pic || !pic?.checkVisibility({ visibilityProperty: true })) ? flying.n : pic, img = pic?.querySelector("img,.sinport");
+  if (src && img && !calm()) {
+    const q = src.getBoundingClientRect();
+    if (q.width > 8 && q.bottom > 0 && q.top < innerHeight) cargo = { x: q.left, y: q.top, w: q.width, r: (parseFloat(getComputedStyle(pic!).borderTopLeftRadius) || 0) * (q.width / (pic as HTMLElement).offsetWidth || 1), node: img.cloneNode(true), key };
+  }
+  flying?.end();
+}
+/** Para la cabecera de la pantalla nueva. */
+export const arrive = (dest: HTMLElement) => { if (cargo && !cargo.key) land(dest); return () => { if (flying?.dest === dest) flying.end(); }; };
+/** Al volver: busca la ficha de donde salió. */
+export function arriveBack(view: Element) {
+  if (!cargo?.key) return;
+  const key = CSS.escape(cargo.key), dest = [...view.querySelectorAll<HTMLElement>(`[data-lugar="${key}"] .frente`)].find((e) => { const q = e.getBoundingClientRect(); return q.width && q.bottom > 40 && q.top < innerHeight - 60 && q.left < innerWidth; });
+  if (dest) land(dest);
+  cargo = null;
+}
+function land(dest: HTMLElement) {
+  const f = cargo!, n = document.createElement("div"), size = Math.max(f.w, dest.offsetWidth);
+  cargo = null;
+  if (!dest.offsetWidth) return;
+  const round = parseFloat(getComputedStyle(dest).borderTopLeftRadius) || 0, circle = getComputedStyle(dest).borderTopLeftRadius.endsWith("%");
+  n.className = "vuelo";
+  n.style.width = n.style.height = `${size}px`;
+  n.append(f.node);
+  document.body.append(n);
+  dest.style.visibility = "hidden";
+  const s = new Spring(0, (p) => {
+    const q = dest.getBoundingClientRect(), w = f.w + (q.width - f.w) * p, k = w / size;
+    n.style.transform = `translate3d(${f.x + (q.left - f.x) * p}px,${f.y + (q.top - f.y) * p}px,0) scale(${k})`;
+    n.style.borderRadius = `${(f.r + ((circle ? q.width / 2 : round) - f.r) * p) / k}px`;
+    if (p === 1 && !s.vel) end();
+  }, { resp: 0.4, eps: 0.0012 });
+  const end = () => { if (flying?.n !== n) return; flying = null; s.stop(); n.remove(); dest.style.visibility = ""; };
+  flying = { n, dest, end };
+  s.to(1);
+}

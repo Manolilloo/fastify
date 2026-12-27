@@ -16,14 +16,15 @@ const draw = () => {
   el.style.borderRadius = `${r / k}px`;
 };
 const [gx, gy, gw, gr] = [0.05, 0.05, 0.05, 0.05].map((eps) => new Spring(0, draw, { resp: 0.5, eps }));
-export const stage = $state({ seen: false });
+/** `mode`: qué se ve de la letra. Es lo que eligió el usuario, salvo que la canción no tenga letra o no tenga tiempos. */
+export const stage = $state({ seen: false, mode: "nada" as "nada" | "una" | "toda" });
 export const open = new Spring(0, (v) => {
   draw();
   root.style.setProperty("--p", v.toFixed(4));
   // Tapadas del todo, las pantallas de detrás no se pintan ni guardan sus portadas.
   root.toggleAttribute("data-tapada", v > 0.98);
   if (v > 0.004 !== shown) { shown = v > 0.004; stage.seen = shown; }
-}, { resp: 0.46 });
+}, { resp: 0.5 });
 const read = (e: Element): Box => { const q = e.getBoundingClientRect(); return { x: q.left, y: q.top, w: q.width, r: parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0 }; };
 /** Vuelve a medir los dos huecos. `now`: sin moverse, al cambiar el tamaño de la ventana. */
 export function measure(now = false) {
@@ -35,6 +36,7 @@ export function measure(now = false) {
 }
 export function setStage(traveller: HTMLElement, slot: Element, place: Element) {
   [el, small, big] = [traveller, slot, place];
+  el.style.width = el.style.height = "640px";
   const o = new ResizeObserver(() => measure(true));
   o.observe(document.body);
   // Al volver de la ventana pequeña el hueco reaparece sin que la ventana cambie de tamaño.
@@ -44,10 +46,17 @@ export function setStage(traveller: HTMLElement, slot: Element, place: Element) 
 }
 let speed: number | undefined;
 export function followMusic() {
+  $effect(() => {
+    const has = lyric.verses.length > 0, want = !has ? "nada" : prefs.lyrics === "una" && !lyric.timed ? "toda" : prefs.lyrics;
+    // Mientras se busca la letra de la siguiente no se cambia nada: casi siempre llega enseguida.
+    const t = setTimeout(() => (stage.mode = want), words.busy ? 1500 : 0);
+    return () => clearTimeout(t);
+  });
+  $effect(() => { root.dataset.letra = stage.mode; });
   $effect(() => { open.to(ui.music ? 1 : 0, { vel: speed }); speed = undefined; });
   // Palabra a palabra hacen falta 60 por segundo; verso a verso, 20; para la barra sola, 5.
   $effect(() => {
-    const read = lyric.timed && (ui.mini || (ui.music && prefs.lyrics !== "nada"));
+    const read = lyric.timed && (ui.mini || (ui.music && stage.mode !== "nada"));
     pace(!read ? 200 : ui.mini || prefs.saver || words.view?.sync === "line" ? 50 : 10);
   });
 }

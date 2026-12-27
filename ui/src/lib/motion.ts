@@ -47,6 +47,7 @@ export class Spring {
     this.out(this.v);
     return !end;
   }
+  stop() { alive.delete(this); }
   to(x: number, o: { vel?: number; now?: boolean } = {}) {
     this.goal = x;
     if (o.vel != null) this.vel = o.vel;
@@ -65,7 +66,7 @@ export class Spring {
 export const calm = () => prefs.motion === "sutil";
 export const EASE = "cubic-bezier(.16,1,.3,1)";
 /** Entrada corta; con movimiento sutil, solo se funde. */
-export function enter(el: Element, from: Keyframe = { opacity: 0, transform: "translateY(10px)" }, ms = 240) {
-  return el.animate([calm() ? { opacity: 0 } : from, { opacity: 1, transform: "none" }], { duration: calm() ? 90 : ms, easing: EASE });
+export function enter(el: Element, from: Keyframe = { opacity: 0, transform: "translateY(10px)" }, ms = 240, delay = 0) {
+  return el.animate([calm() ? { opacity: 0 } : from, { opacity: 1, transform: "none" }], { duration: calm() ? 90 : ms, delay: calm() ? 0 : delay, easing: EASE, fill: "backwards" });
 }
 export const smooth = (): ScrollBehavior => (calm() ? "auto" : "smooth");

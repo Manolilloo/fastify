@@ -9,9 +9,9 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { api, app, artists, call, coverOf, cut, keyOf, lang, many, offline, same, sized, time } from "../lib/api.svelte";
-  import { albumGroup, groupMenu, listGroup, play, shownLists, songMenu, toTrack } from "../lib/actions.svelte";
+  import { albumGroup, groupMenu, listGroup, play, playOne, shownLists, songMenu, songPlace, toSong, toTrack } from "../lib/actions.svelte";
   import { find, finder } from "../lib/finder.svelte";
-  import { getView, go, ui, type Place } from "../lib/nav.svelte";
+  import { getView, go, placeKey, ui, type Place } from "../lib/nav.svelte";
   import { toast } from "../lib/toast.svelte";
   import type { Home, Imported, Item, Problem, Search } from "../lib/types";
   import Bi from "../parts/Bi.svelte";
@@ -21,7 +21,6 @@
   import Empty from "../parts/Empty.svelte";
   import Ic from "../parts/Ic.svelte";
   import Rows from "../parts/Rows.svelte";
-  import Sheet from "../parts/Sheet.svelte";
   import Shelf from "../parts/Shelf.svelte";
   import Skeleton from "../parts/Skeleton.svelte";
   import Tabs from "../parts/Tabs.svelte";
@@ -29,14 +28,14 @@
   let { place }: { place: Place } = $props();
 
   const TABS = [["all", "Todo"], ["songs", "Canciones"], ["videos", "Vídeos"], ["albums", "Álbumes"], ["artists", "Artistas"], ["lists", "Tus listas"]] as [string, string][];
-  let tab = $state("all"), asked = $state(""), busy = $state(false), bad = $state<Problem | null>(null);
+  let tab = $state(untrack(() => place.hint.tab) ?? "all"), asked = $state(""), busy = $state(false), bad = $state<Problem | null>(null);
   let mine = $state.raw<Song[]>([]), net = $state.raw<Partial<Record<Kind, Results>>>({});
   let before = $state.raw<Search[]>([]);
   const q = $derived(finder.q.trim()), link = $derived(/^https?:\/\/|youtu\.?be/.test(q));
 
   // Al volver, el campo y los resultados están como estaban.
   untrack(() => { if (place.hint.q && !finder.q) { finder.q = place.hint.q; } });
-  $effect(() => { place.hint.q = q; });
+  $effect(() => { place.hint.q = q; place.hint.tab = tab; });
   $effect(() => { if (!untrack(() => finder.q) && !ui.music) finder.box?.focus({ preventScroll: true }); });
   $effect(() => { app.home; api<Home>("home").then((h) => (before = h?.searches ?? [])); });
 
@@ -91,9 +90,10 @@
   /* lo tuyo primero, y sin repetirlo */
   const songs = $derived<Item[]>([...mine.slice(0, 3), ...(net.songs?.tracks ?? []).filter((t) => !mine.slice(0, 3).some((m) => same(m, t))), ...mine.slice(3).filter((m) => !(net.songs?.tracks ?? []).some((t) => same(m, t)))]);
   const lists = $derived(q ? shownLists().filter((l) => l.name.toLowerCase().includes(q.toLowerCase())) : []);
-  const from = $derived({ name: `Búsqueda: ${q}` });
   const rows = (x: Item[]) => x.map((t, i) => ({ key: `${i}${keyOf(t)}`, t }));
-  const start = (x: Item[], i: number) => { api("searched", { query: q, track: toTrack(x[i]) }); play(x, i, from); };
+  // Suena esa, y detrás música parecida: los demás resultados suelen llamarse igual.
+  const note = (t: Item) => { api("searched", { query: q, track: toTrack(t) }); };
+  const start = (t: Item) => { note(t); playOne(t); };
   const nothing = $derived(!busy && !songs.length && !lists.length && !net.albums?.albums.length && !net.artists?.artists.length);
 
   async function forget(s: Search | null) {
@@ -118,6 +118,7 @@
     } catch (e) { bad = e as Problem; }
     busy = false;
   }
+  const hear = () => (seen!.list ? play(seen!.tracks, 0, { name: seen!.title }) : playOne(seen!.tracks[0]));
   async function keep() {
     const r = await api<Imported>("import_link", { link: q });
     if (r) { toast(`«${cut(r.name)}» guardada con ${many(r.total)}`); go("list", r.playlist, { title: r.name }); }
@@ -125,10 +126,10 @@
 </script>
 
 {#snippet albumCards(l: AlbumHit[])}{#each l as a (a.id)}{const g = $derived(albumGroup(a.id, a.title))}
-  <Card cover={sized(a.cover, true)} title={a.title} sub={a.artist} onopen={(el) => go("album", a.id, { title: a.title, cover: sized(a.cover, true), sub: a.artist }, el)} onplay={async () => play(await g.get(), 0, g, { whole: true })} onmenu={(e) => groupMenu(e, g)} />{/each}{/snippet}
-{#snippet artistCards(l: ArtistHit[])}{#each l as a (a.id)}<Card round cover={sized(a.cover, true)} title={a.name} sub="Artista" onopen={(el) => go("artist", a.id, { title: a.name, cover: sized(a.cover, true) }, el)} />{/each}{/snippet}
+  <Card kind="album" at={placeKey("album", a.id)} cover={sized(a.cover, true)} title={a.title} sub={a.artist} onopen={(el) => go("album", a.id, { title: a.title, cover: sized(a.cover, true), sub: a.artist }, el)} onplay={async () => play(await g.get(), 0, g, { whole: true })} onmenu={(e) => groupMenu(e, g)} />{/each}{/snippet}
+{#snippet artistCards(l: ArtistHit[])}{#each l as a (a.id)}<Card kind="artist" at={placeKey("artist", a.id)} cover={sized(a.cover, true)} title={a.name} sub="Artista" onopen={(el) => go("artist", a.id, { title: a.name, cover: sized(a.cover, true) }, el)} />{/each}{/snippet}
 {#snippet listCards()}{#each lists as l (l.id)}{const g = $derived(listGroup(l))}
-  <Card cover={sized(l.cover, true)} title={l.name} sub={many(l.count)} onopen={(el) => go("list", l.id, { title: l.name, cover: sized(l.cover, true) }, el)} onplay={async () => play(await g.get(), 0, g, { whole: true })} onmenu={(e) => groupMenu(e, g)} />{/each}{/snippet}
+  <Card kind="list" at={placeKey("list", l.id)} cover={sized(l.cover, true)} title={l.name} sub={many(l.count)} onopen={(el) => go("list", l.id, { title: l.name, cover: sized(l.cover, true) }, el)} onplay={async () => play(await g.get(), 0, g, { whole: true })} onmenu={(e) => groupMenu(e, g)} />{/each}{/snippet}
 
 <div aria-live="polite">
 <Trouble />
@@ -147,11 +148,11 @@
   {:else if seen}
     {const t = $derived(seen.tracks[0])}
     <div class="dos">
-      <div class="mejor"><Sheet cover={t ? coverOf(t, true) : null} title={seen.title} sub={seen.list ? `Lista de YouTube, ${many(seen.tracks.length)}` : `${artists(t)}, ${time(t.duration_ms)}`} onopen={() => play(seen!.tracks, 0, { name: seen!.title })} onplay={() => play(seen!.tracks, 0, { name: seen!.title })} /></div>
+      <div class="mejor"><div class="grande"><Card over sharp kind={seen.list ? "list" : "song"} cover={t ? coverOf(t, true) : null} title={seen.title} sub={seen.list ? `Lista de YouTube, ${many(seen.tracks.length)}` : `${artists(t)}, ${time(t.duration_ms)}`} onopen={(el) => { if (!seen!.list) toSong(t, el); }} onplay={hear} /></div></div>
       <div>
         <h2>{seen.list ? "Es una lista de YouTube" : "Es una canción de YouTube"}</h2>
         <p style="color:var(--suave);margin:6px 0 18px;max-width:46ch">{seen.list ? "Puedes escucharla ahora o guardarla como lista tuya. Lo que cambie en YouTube no tocará tu copia." : "Puedes ponerla ya o guardarla en una lista."}</p>
-        <Btn i="play" kind="pri" onclick={() => play(seen!.tracks, 0, { name: seen!.title })}>Poner</Btn>
+        <Btn i="play" kind="pri" onclick={hear}>Poner</Btn>
         {#if seen.list}<Btn i="suma" onclick={keep}>Guardar como lista</Btn>{:else}<Btn i="puntos" onclick={(e) => songMenu(t, e)}>Más opciones</Btn>{/if}
       </div>
     </div>
@@ -167,8 +168,8 @@
   {:else if tab === "all"}
     <div class="dos">
       {#if songs[0]}
-        <div class="mejor"><Sheet cover={coverOf(songs[0], true)} title={songs[0].title} sub={artists(songs[0])} onopen={() => start(songs, 0)} onplay={() => start(songs, 0)} onmenu={(e) => songMenu(songs[0], e)} /></div>
-        <div><Rows rows={rows(songs.slice(0, 5))} onplay={(i) => start(songs, i)} />{#if songs.length > 5}<Btn kind="sutil" style="margin:8px 0 0 -4px" onclick={() => pick("songs")}>Ver más canciones</Btn>{/if}</div>
+        <div class="mejor"><div class="grande"><Card over sharp kind="song" at={songPlace(songs[0])} cover={coverOf(songs[0], true)} title={songs[0].title} sub={artists(songs[0])} onopen={(el) => { note(songs[0]); toSong(songs[0], el); }} onplay={() => start(songs[0])} onmenu={(e) => songMenu(songs[0], e)} /></div></div>
+        <div><Rows rows={rows(songs.slice(0, 5))} onplay={(i) => start(songs[i])} />{#if songs.length > 5}<Btn kind="sutil" style="margin:8px 0 0 -4px" onclick={() => pick("songs")}>Ver más canciones</Btn>{/if}</div>
       {:else if busy}<div class="mejor esq"></div><Skeleton n={4} />{/if}
     </div>
     {#if lists.length}<Shelf>{#snippet head()}<h2>Tus listas</h2>{/snippet}{@render listCards()}</Shelf>{/if}
@@ -176,7 +177,7 @@
     {#if net.albums?.albums.length}<Shelf>{#snippet head()}<h2>Álbumes</h2>{/snippet}{@render albumCards(net.albums!.albums)}</Shelf>{/if}
   {:else if tab === "songs" || tab === "videos"}
     {const x = $derived(tab === "songs" ? songs : (net.videos?.tracks ?? []))}
-    <div style="margin-top:18px">{#if x.length}<Rows rows={rows(x)} onplay={(i) => start(x, i)} />{:else if busy}<Skeleton n={8} />{:else}<p class="sinada">Aquí no hay nada con «{q}», pero mira en Todo.</p>{/if}</div>
+    <div style="margin-top:18px">{#if x.length}<Rows rows={rows(x)} onplay={(i) => start(x[i])} />{:else if busy}<Skeleton n={8} />{:else}<p class="sinada">Aquí no hay nada con «{q}», pero mira en Todo.</p>{/if}</div>
   {:else}
     {const n = $derived(tab === "lists" ? lists.length : tab === "albums" ? net.albums?.albums.length : net.artists?.artists.length)}
     {#if n}<div class="rejilla" style="margin-top:22px">{#if tab === "lists"}{@render listCards()}{:else if tab === "albums"}{@render albumCards(net.albums!.albums)}{:else}{@render artistCards(net.artists!.artists)}{/if}</div>

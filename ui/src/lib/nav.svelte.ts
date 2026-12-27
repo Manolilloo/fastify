@@ -1,18 +1,24 @@
-// Ir, volver y recordar por dónde ibas.
+// Ir, volver y recordar por dónde ibas. No es un historial: es el camino desde Inicio, y volver sube un escalón.
 import { smooth } from "./motion";
+import { takeOff } from "./flight";
 
-export type Name = "home" | "search" | "library" | "list" | "album" | "artist" | "downloads" | "import" | "settings";
+export type Name = "home" | "search" | "library" | "list" | "album" | "artist" | "song" | "downloads" | "import" | "settings";
 /** Lo que ya se sabe de la pantalla (nombre, portada) mientras llega el resto. */
-export type Hint = { title?: string; cover?: string | null; sub?: string; q?: string };
+export type Hint = { title?: string; cover?: string | null; sub?: string; q?: string; tab?: string; item?: unknown };
 /** `data` es lo que la pantalla ya cargó: al volver sale sin esperas. */
 export type Place = { n: number; name: Name; arg: string; y: number; hint: Hint; data?: unknown };
 
-let n = 0, i = $state(0);
-let stack = $state.raw<Place[]>([{ n: 0, name: "home", arg: "", y: 0, hint: {} }]);
-export const nav = { get canBack() { return i > 0; } };
-export const ui = $state({ music: false, queue: false, mini: "" as "" | "square" | "thin", rename: 0 });
-export const here = () => stack[i];
+let n = 0;
+let path = $state.raw<Place[]>([{ n: 0, name: "home", arg: "", y: 0, hint: {} }]);
+/** Lo que se ha dejado al volver, para «adelante». */
+let ahead: Place[] = [];
+/** Estas cuelgan siempre de Inicio; lo demás, de donde se abrió. */
+const ROOTS = new Set<Name>(["search", "library", "settings"]);
+export const nav = { get canBack() { return path.length > 1; }, turned: 1 };
+export const ui = $state({ music: false, queue: false, mini: "" as "" | "square" | "thin", rename: 0, panel: false });
+export const here = () => path[path.length - 1];
 export const isAt = (name: Name, arg = "") => here().name === name && here().arg === arg;
+export const placeKey = (name: Name, arg: string | number) => `${name}:${arg}`;
 
 /** La zona que rueda. */
 export const getView = () => document.getElementById("vista")!;
@@ -24,10 +30,6 @@ export function settle(start = false) {
   if (want && v.scrollHeight - v.clientHeight >= want) { v.scrollTop = want; want = 0; }
 }
 
-/** La portada pulsada viaja hasta la cabecera de la pantalla nueva. La recoge Header. */
-let flight: { rect: DOMRect; round: string; node: Node } | null = null;
-export const land = () => { const f = flight; flight = null; return f; };
-
 const leave = () => { here().y = want || getView().scrollTop; };
 export function go(name: Name, arg: string | number = "", hint: Hint & { rename?: boolean } = {}, from?: Element | null) {
   arg = String(arg);
@@ -35,20 +37,31 @@ export function go(name: Name, arg: string | number = "", hint: Hint & { rename?
   if (hint.rename) ui.rename = +arg;
   if (isAt(name, arg)) return hint.rename ? undefined : getView().scrollTo({ top: 0, behavior: smooth() });
   leave();
-  const pic = from?.closest(".hoja,.ficha,.it,.fila,.ch")?.querySelector(".clara,.port,.cu"), img = pic?.querySelector("img,.sinport");
-  flight = pic && img ? { rect: pic.getBoundingClientRect(), round: getComputedStyle(pic).borderRadius, node: img.cloneNode(true) } : null;
-  stack = [...stack.slice(0, i + 1), { n: ++n, name, arg, y: 0, hint }];
-  i = stack.length - 1;
+  takeOff(from?.closest("[data-vuela]")?.querySelector(".frente"));
+  const p: Place = { n: ++n, name, arg, y: 0, hint }, old = path.findIndex((x) => x.name === name && x.arg === arg);
+  nav.turned = 1;
+  ahead = [];
+  // Nunca dos veces la misma: si ya está en el camino, se vuelve a ella.
+  if (old >= 0) path = [...path.slice(0, old), { ...path[old], n: p.n, y: 0, hint: { ...path[old].hint, ...hint } }];
+  else if (name === "library" && here().name === "library") path = [...path.slice(0, -1), p];
+  else if (ROOTS.has(name)) path = [path[0], p];
+  else path = [...path, p];
   // De las pantallas muy de atrás solo se guarda el sitio.
-  for (const p of stack.slice(0, -12)) p.data = undefined;
+  for (const x of path.slice(1, -10)) x.data = undefined;
 }
 export function back() {
   if (ui.music) return void (ui.music = false);
-  if (!i) return go("home");
+  if (path.length < 2) return getView().scrollTo({ top: 0, behavior: smooth() });
   leave();
-  flight = null;
-  i--;
+  takeOff(getView().querySelector(".portico .frente"), placeKey(here().name, here().arg));
+  ahead.push(here());
+  nav.turned = -1;
+  path = path.slice(0, -1);
 }
 export function forward() {
-  if (i < stack.length - 1) { leave(); flight = null; i++; }
+  const p = ahead.pop();
+  if (!p || ui.music) return;
+  leave();
+  nav.turned = 1;
+  path = [...path, p];
 }

@@ -48,7 +48,7 @@
   <Bi i="baja" t="Descargar todo" onclick={() => download(all)} />
   <Bi i="puntos" t="Más opciones" onclick={(e) => groupMenu(e, { ...from, list, get: async () => all })} />
   {@render lead?.()}
-  {#if search}<Field label="Filtrar" bind:value={q} /><Btn i="ajus" kind="sutil" onclick={sort}>{NAMES[order]}</Btn>{/if}
+  {#if search}<Field label="Filtrar" bind:value={q} /><Btn i="orden" kind="sutil" onclick={sort}>{NAMES[order]}</Btn>{/if}
 </div>
 {@render between?.()}
 <Rows rows={shown} under={bar} {from} {num} move={free ? move : undefined} {drop} />

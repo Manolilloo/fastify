@@ -1,36 +1,61 @@
 // Lo que cada uno personaliza. Se guarda en este ordenador y se aplica en todas partes a la vez.
 const DEFAULTS = {
+  v: 2,
   color: "cover" as "cover" | "fixed", hue: 255,
-  /** Cuánto tapa el velo (0 a 1) y cuánto se marca el acanalado. */
-  veil: 0.62, relief: 0.38,
-  face: "normal" as "normal" | "ancha" | "serifa", size: 1, density: "normal" as "normal" | "compacta",
+  /** El fondo: en movimiento, quieto o un color; cuánto se desenfoca y cuánto lo tapa el velo, de 0 a 1. */
+  back: "vivo" as "vivo" | "quieto" | "solido", blur: 0.7, veil: 0.5,
+  scale: 1, corners: 1, density: "normal" as "normal" | "compacta",
+  search: "centro" as "centro" | "ancha", raised: true,
   motion: "equilibrado" as "sutil" | "equilibrado" | "expresivo", saver: false,
-  furigana: true, latin: true, lyrics: "una" as "nada" | "una" | "toda", panel: "tira" as "tira" | "fijo" | "oculto",
+  lyrics: "toda" as "nada" | "una" | "toda", face: "normal" as "normal" | "ancha" | "serifa", size: 1, align: "izquierda" as "izquierda" | "centro",
+  /** Cómo suena el japonés y el coreano: debajo, sola (sin su escritura) o nada. */
+  roman: "debajo" as "debajo" | "sola" | "no", furigana: true, soft: true, breathe: true,
+  /** Partes de Inicio que no se quieren ver. */
+  hide: [] as string[],
 };
 export type Prefs = typeof DEFAULTS;
-const LOOK = ["color", "hue", "veil", "relief", "face", "size", "density"] as const;
+const LOOK = ["color", "hue", "back", "blur", "veil", "scale", "corners", "density", "search", "raised"] as const;
 const quiet = matchMedia("(prefers-reduced-motion: reduce)");
 
-const read = (): Partial<Prefs> => { try { return JSON.parse(localStorage.getItem("prefs") ?? "{}"); } catch { return {}; } };
+const read = (): Partial<Prefs> => {
+  try {
+    const p = JSON.parse(localStorage.getItem("prefs") ?? "{}");
+    // Los del fondo de antes no valen para este.
+    return p.v ? p : { color: p.color ?? "cover", hue: p.hue ?? 255, face: p.face ?? "normal", size: p.size ?? 1, density: p.density ?? "normal", motion: p.motion ?? "equilibrado", saver: !!p.saver, furigana: p.furigana ?? true };
+  } catch { return {}; }
+};
 export const prefs = $state<Prefs>({ ...DEFAULTS, ...(quiet.matches ? { motion: "sutil" as const } : {}), ...read() });
 quiet.addEventListener("change", () => (prefs.motion = quiet.matches ? "sutil" : "equilibrado"));
 export const resetLook = () => { for (const k of LOOK) (prefs as Record<string, unknown>)[k] = DEFAULTS[k]; };
 
+/** Las partes de Inicio que se pueden quitar. */
+export const HOME: [string, string][] = [["buscado", "Buscado hace poco"], ["parati", "Para descubrir"], ["mas", "Lo que más pones"], ["artistas", "Tus artistas"], ["porque", "Porque pones…"], ["discos", "Tus discos"]];
+export const showPart = (k: string, on: boolean) => (prefs.hide = on ? prefs.hide.filter((x) => x !== k) : [...prefs.hide, k]);
+
 const root = document.documentElement;
+/** Todo se mide en «rem»: al crecer la ventana, crece la app entera y no solo los huecos. */
+function fit() {
+  const k = Math.max(0.94, Math.min(innerWidth / 1280, innerHeight / 780) ** 0.6);
+  root.style.fontSize = `${Math.round(16 * Math.min(1.7, k) * prefs.scale * 2) / 2}px`;
+}
 /** Se llama una vez, desde App. */
 export function applyPrefs() {
+  addEventListener("resize", fit);
   $effect(() => {
     const all = JSON.stringify(prefs);
     try { localStorage.setItem("prefs", all); } catch { /* sin sitio: vale para esta sesión */ }
   });
+  $effect.pre(fit);
   $effect(() => {
-    Object.assign(root.dataset, { mov: prefs.motion, tipo: prefs.face, densidad: prefs.density, letra: prefs.lyrics });
+    Object.assign(root.dataset, { mov: prefs.motion, tipo: prefs.face, densidad: prefs.density, caja: prefs.search, alinea: prefs.align, roman: prefs.roman, fondo: prefs.back });
     root.style.setProperty("--velo", String(prefs.veil));
     root.style.setProperty("--cantada", String(prefs.size));
+    root.style.setProperty("--redondo", String(prefs.corners));
     root.toggleAttribute("data-ahorro", prefs.saver);
+    root.toggleAttribute("data-respira", prefs.breathe);
+    root.toggleAttribute("data-relieve", prefs.raised);
+    root.toggleAttribute("data-difumina", prefs.soft && !prefs.saver);
     root.classList.toggle("sinruby", !prefs.furigana);
-    root.classList.toggle("sinlat", !prefs.latin);
-    root.classList.toggle("con-letra", prefs.lyrics === "toda");
   });
 }
 

@@ -14,13 +14,12 @@ img{display:block;width:100%;height:100%;object-fit:cover}
 .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 :lang(ja){font-feature-settings:"palt";word-break:keep-all}:lang(ko){word-break:keep-all}
 ruby{ruby-align:center}rt{font-weight:500;user-select:none}
-#viajera{position:fixed;left:0;top:0;width:640px;height:640px;transform-origin:0 0;overflow:hidden;pointer-events:none;will-change:transform}
-#viajera>*{position:absolute;inset:0;width:100%;height:100%}
 .sinport{display:grid;place-items:center;width:100%;height:100%;container-type:size}
 .sinport b{font-size:46cqw!important;line-height:1!important;font-weight:300!important;color:inherit!important}
 /* la ventana no lleva el marco de Windows: esta franja la mueve y estos botones la manejan */
-#tirar{position:fixed;z-index:11;inset:0 0 auto 0;height:42px}
-#marco{position:fixed;z-index:80;top:0;right:0;display:flex;height:42px;align-items:center;padding-right:6px}
-#marco button{width:38px;height:32px;display:grid;place-items:center;border-radius:8px;opacity:.78;transition:background var(--ya),opacity var(--ya)}#marco button:hover{background:var(--capa2);opacity:1}#marco button:last-child:hover{background:#c42b1c;color:#fff}#marco svg{width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:1.1}
+#tirar{position:fixed;z-index:11;inset:0 0 auto 0;height:2.625rem}
+#marco{position:fixed;z-index:80;top:0;right:0;display:flex;height:2.625rem;align-items:center;padding-right:.375rem}
+#marco button{width:2.375rem;height:2rem;display:grid;place-items:center;border-radius:.5rem;opacity:.78;transition:background var(--ya),opacity var(--ya)}#marco button:hover{background:var(--capa2);opacity:1}#marco button:last-child:hover{background:#c42b1c;color:#fff}#marco svg{width:.6875rem;height:.6875rem;stroke:currentColor;fill:none;stroke-width:1.1}
 [data-mov=sutil] *,[data-mov=sutil] *::before,[data-mov=sutil] *::after{transition:opacity .12s!important}
-[data-son="0"] *{animation-play-state:paused!important}
+/* la portada que viaja de una pantalla a otra */
+.vuelo{position:fixed;z-index:25;left:0;top:0;overflow:hidden;pointer-events:none;box-shadow:0 1.625rem 3.75rem #0007;will-change:transform}

@@ -1,7 +1,8 @@
 <!-- Ventana pequeña: cuadrada, con la letra encima de la portada, o fina. La ventana de verdad encoge y se queda siempre encima. -->
 <script lang="ts">
   import { api, app, artists, coverOf, duration, now, playing } from "../lib/api.svelte";
-  import { glass } from "../lib/glass.svelte";
+  import { softly } from "../lib/soft.svelte";
+  import { prefs } from "../lib/prefs.svelte";
   import { follow, lyric, words } from "../lib/lyrics.svelte";
   import { onframe } from "../lib/motion";
   import { ui } from "../lib/nav.svelte";
@@ -19,7 +20,7 @@
 <div id="mini" class={{ fina: thin }} bind:this={el} role="group" aria-label="Ventana pequeña" ondblclick={() => setMini("")}
   onpointerdown={(e) => { if (!e.button && !(e.target as Element).closest("button")) win("drag"); }}>
   <div class="foto"><Cover {src} name={t?.title ?? "Nada"} lazy={false} /></div>
-  {#if thin}<div class="raya"><canvas {@attach glass(() => src)}></canvas></div>{/if}
+  {#if thin}<div class="raya"><canvas {@attach softly(() => src, () => Math.max(0.5, prefs.blur), () => prefs.hue)}></canvas></div>{/if}
   <div class="abajo">
     <div class="lt" lang={verse?.lang}>{#if verse?.line.text}<Verse v={verse} />{/if}</div>
     <div class="qn"><b class="corta">{t?.title ?? "Nada sonando"}</b><span class="corta">{t ? artists(t) : "Elige algo en la app"}</span></div>
