@@ -3,7 +3,7 @@
   import type { Snippet } from "svelte";
   import { lang } from "../lib/api.svelte";
   import { arrive } from "../lib/flight";
-  import { scene } from "../lib/scene.svelte";
+  import { paint } from "../lib/scene.svelte";
   import Art, { type Kind } from "./Art.svelte";
   import Covers from "./Covers.svelte";
   let { title, cover, covers, kind, onrename, edit = false, meta, acts }: {
@@ -16,7 +16,7 @@
   let h = $state<HTMLElement>()!, writing = $state(false);
 
   // El fondo de toda la ventana sale de esta portada.
-  $effect(() => { scene.page = cover; return () => { if (scene.page === cover) scene.page = null; }; });
+  $effect(() => paint(cover));
   function write() {
     if (!onrename) return;
     writing = true;

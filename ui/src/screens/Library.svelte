@@ -57,9 +57,9 @@
 </div>
 {#if tab === "lists"}
   {#if shownLists().length}
-    <div class="rejilla">
+    <div class="rejilla" style:--n={shownLists().length}>
       {#each shownLists() as l (l.id)}{const g = $derived(listGroup(l))}
-        <Card kind="list" at={placeKey("list", l.id)} cover={sized(l.cover, true)} title={l.name} sub={l.count ? many(l.count) : "Vacía"} onopen={(el) => go("list", l.id, { title: l.name, cover: sized(l.cover, true) }, el)} onplay={async () => play(await g.get(), 0, g, { whole: true })} onmenu={(e) => groupMenu(e, g)} />
+        <Card kind="list" at={placeKey("list", l.id)} cover={sized(l.cover, true)} title={l.name} sub={l.count ? many(l.count) : "Vacía"} sharp={shownLists().length < 8} onopen={(el) => go("list", l.id, { title: l.name, cover: sized(l.cover, true) }, el)} onplay={async () => play(await g.get(), 0, g, { whole: true })} onmenu={(e) => groupMenu(e, g)} />
       {/each}
     </div>
   {:else}
@@ -69,9 +69,9 @@
 {:else if !all}<Skeleton n={9} />
 {:else if tab === "albums" || tab === "artists"}
   {#if groups.length}
-    <div class="rejilla">
+    <div class="rejilla" style:--n={groups.length}>
       {#each groups as g (g.key)}
-        <Card kind={tab === "artists" ? "artist" : "album"} at={placeKey(tab === "artists" ? "artist" : "album", g.id ?? `~${g.name}`)} cover={g.cover} title={g.name} sub={g.sub} onplay={() => play(g.songs, 0, { name: g.name, origin: origin(g) }, { whole: true })}
+        <Card kind={tab === "artists" ? "artist" : "album"} at={placeKey(tab === "artists" ? "artist" : "album", g.id ?? `~${g.name}`)} cover={g.cover} title={g.name} sub={g.sub} sharp={groups.length < 8} onplay={() => play(g.songs, 0, { name: g.name, origin: origin(g) }, { whole: true })}
           onopen={(el) => (tab === "albums" ? go("album", g.id ?? `~${g.name}`, { title: g.name, cover: g.cover, sub: g.sub }, el) : toArtist(g, el))} onmenu={(e) => groupMenu(e, { name: g.name, origin: origin(g), get: async () => g.songs })} />
       {/each}
     </div>

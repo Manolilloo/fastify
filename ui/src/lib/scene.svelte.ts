@@ -3,6 +3,9 @@ import { app, call, colorOf, coverOf, now } from "./api.svelte";
 import { ui } from "./nav.svelte";
 
 export const scene = $state({ page: null as string | null, spare: null as string | null });
+let owner = {};
+/** Pinta el fondo con la portada de una pantalla. Al irse solo quita la suya: la siguiente puede haber llegado antes, y hasta con la misma portada. */
+export const paint = (cover: string | null) => { const mine = (owner = {}); scene.page = cover; return () => { if (owner === mine) scene.page = null; }; };
 export const sceneCover = () => {
   const t = now(), mine = t ? coverOf(t, true) : null;
   return ui.music || ui.mini ? mine : (scene.page ?? mine ?? scene.spare);

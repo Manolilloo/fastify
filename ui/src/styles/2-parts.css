@@ -60,7 +60,7 @@ h2{font-size:var(--t3);font-weight:560;letter-spacing:-.018em;line-height:1.25}
 .estante{position:relative;container-type:inline-size}.estante .corre{--n:3;--g:1.125rem;display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - var(--g)*(var(--n) - .35))/var(--n));gap:var(--g);overflow:auto hidden;scrollbar-width:none;padding:.875rem .375rem .625rem;margin:-.5rem -.375rem 0;scroll-snap-type:x proximity;scroll-padding:.375rem;overscroll-behavior-x:contain}.estante .corre>*{scroll-snap-align:start}
 @container (min-width:35rem){.estante .corre{--n:4}}@container (min-width:46.25rem){.estante .corre{--n:5}}@container (min-width:58.75rem){.estante .corre{--n:6}}@container (min-width:75rem){.estante .corre{--n:7}}@container (min-width:93.75rem){.estante .corre{--n:8}}
 .estante .cabe{display:flex;align-items:center;gap:.75rem;margin-bottom:.5rem;min-height:2.375rem}.estante .cabe>:last-child{margin-left:auto;display:flex}
-.rejilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr));gap:1.75rem 1.25rem}
+.rejilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(9.5rem,(100% - (var(--n,99) - 1)*1.25rem)/var(--n,99),17rem),1fr));gap:1.75rem 1.25rem}
 
 .chapa{display:inline-flex;align-items:center;gap:.375rem;height:1.5rem;padding:0 .625rem;border-radius:.75rem;background:var(--capa2);font-size:.8125rem;font-weight:520;white-space:nowrap}.chapa.av{color:var(--aviso)}.chapa.mal{color:var(--mal)}.chapa .ic{width:.875rem;height:.875rem}
 

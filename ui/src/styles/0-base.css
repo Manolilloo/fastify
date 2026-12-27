@@ -23,3 +23,4 @@ ruby{ruby-align:center}rt{font-weight:500;user-select:none}
 [data-mov=sutil] *,[data-mov=sutil] *::before,[data-mov=sutil] *::after{transition:opacity .12s!important}
 /* la portada que viaja de una pantalla a otra */
 .vuelo{position:fixed;z-index:25;left:0;top:0;overflow:hidden;pointer-events:none;box-shadow:0 1.625rem 3.75rem #0007;will-change:transform}
+button:not(:disabled){cursor:pointer}
