@@ -48,6 +48,22 @@ fn album_fills_what_rows_leave_out() {
 }
 
 #[test]
+fn album_plays_the_song_and_not_its_video() {
+    let page = || FakeHttp::default().file("/browse", dir().join("album-videoclip.json"));
+    let list = std::fs::read(dir().join("album-videoclip-lista.json")).unwrap();
+    let ids =
+        |h| -> Vec<(String, bool)> { yt(h).album("MPREx").unwrap().tracks.into_iter().map(|t| (t.source.id, t.video)).collect() };
+    let good = [("3NNhrqHZqlI".into(), false), ("5r365k5-lA8".into(), false), ("mepDzc9xyRw".into(), false)];
+    assert_eq!(
+        ids(FakeHttp::default().on("VLOLAK", Fake::Reply(200, list)).file("/browse", dir().join("album-videoclip.json"))),
+        good
+    );
+    // Sin la lista, el álbum se ve igual.
+    let old = ids(page());
+    assert_eq!((old.len(), old[0].clone()), (3, ("SX_ViT4Ra7k".into(), true)));
+}
+
+#[test]
 fn artist() {
     let p = yt(FakeHttp::default().file("/browse", dir().join("artista.json"))).artist("UCx").unwrap();
     assert_eq!(p.artist.name, "YOASOBI");

@@ -112,7 +112,21 @@ impl Catalog for YouTube {
         if let Some(shelf) = first(&d, "musicShelfRenderer") {
             walk(&shelf["contents"], "musicResponsiveListItemRenderer", &mut items);
         }
-        Ok(AlbumPage { tracks: items.into_iter().filter_map(|i| track(i, Some(&ctx))).collect(), album })
+        let mut tracks: Vec<Track> = items.into_iter().filter_map(|i| track(i, Some(&ctx))).collect();
+        // La página enseña el videoclip si lo hay, con otro montaje; la lista interna del álbum trae la canción.
+        // Si no se puede leer, mejor el álbum así que ninguno.
+        if tracks.iter().any(|t| t.video)
+            && let Some(list) = album_list(&d)
+            && let Ok(songs) = self.call("browse", json!({"browseId": format!("VL{list}")})).and_then(|d| self.shelf(d))
+        {
+            for t in tracks.iter_mut().filter(|t| t.video) {
+                let same = |x: &&Track| !x.video && x.title == t.title && x.duration_ms == t.duration_ms;
+                if let Some(x) = songs.0.iter().find(same) {
+                    (t.source, t.video) = (x.source.clone(), false);
+                }
+            }
+        }
+        Ok(AlbumPage { tracks, album })
     }
 
     fn artist(&self, id: &str) -> Result<ArtistPage, SourceError> {
@@ -148,10 +162,19 @@ impl Catalog for YouTube {
 
     fn playlist(&self, id: &str) -> Result<PlaylistPage, SourceError> {
         let id = id.trim_start_matches("VL");
-        let mut d = self.call("browse", json!({"browseId": format!("VL{id}")}))?;
+        let d = self.call("browse", json!({"browseId": format!("VL{id}")}))?;
         let h = first(&d, "musicResponsiveHeaderRenderer")
             .ok_or_else(|| SourceError::new(ErrorKind::Unavailable, "la lista no existe, es privada o está vacía"))?;
-        let mut page = PlaylistPage { id: id.into(), title: joined(&h["title"]), tracks: Vec::new(), unavailable: 0 };
+        let title = joined(&h["title"]);
+        let (tracks, unavailable) = self.shelf(d)?;
+        Ok(PlaylistPage { id: id.into(), title, tracks, unavailable })
+    }
+}
+
+impl YouTube {
+    /// Las canciones de una lista, todas las páginas, y cuántas ya no están.
+    fn shelf(&self, mut d: Value) -> Result<(Vec<Track>, usize), SourceError> {
+        let (mut tracks, mut unavailable) = (Vec::new(), 0);
         // Solo la estantería de la lista: debajo puede haber sugerencias que no son suyas.
         let mut scope = first(&d, "musicPlaylistShelfRenderer").cloned().unwrap_or(Value::Null);
         for _ in 0..MAX_PAGES {
@@ -159,15 +182,15 @@ impl Catalog for YouTube {
             walk(&scope, "musicResponsiveListItemRenderer", &mut items);
             for i in items {
                 match track(i, None) {
-                    Some(t) => page.tracks.push(t),
-                    None => page.unavailable += 1,
+                    Some(t) => tracks.push(t),
+                    None => unavailable += 1,
                 }
             }
             let Some(token) = continuation(&scope) else { break };
             d = self.call("browse", json!({"continuation": token}))?;
             scope = first(&d, "continuationItems").cloned().unwrap_or(Value::Null);
         }
-        Ok(page)
+        Ok((tracks, unavailable))
     }
 }
 
@@ -324,6 +347,13 @@ fn track(i: &Value, ctx: Option<&Context>) -> Option<Track> {
         source: SourceRef::youtube(id),
         video: !kind.is_empty() && !kind.ends_with("_ATV"),
     })
+}
+
+/// Lista interna de un álbum: la que suena al darle a reproducir.
+fn album_list(d: &Value) -> Option<&str> {
+    let mut v = Vec::new();
+    walk(d, "watchEndpoint", &mut v);
+    v.into_iter().filter_map(|w| w["playlistId"].as_str()).find(|p| p.starts_with("OLAK"))
 }
 
 fn row_id<'a>(i: &'a Value, prefix: &[&str]) -> Option<&'a str> {
