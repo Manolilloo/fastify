@@ -201,7 +201,7 @@ pub fn parse_lyricsfile(text: &str) -> Option<Lyrics> {
 pub fn to_lrc(l: &Lyrics) -> String {
     let t = |ms: u32| format!("{:02}:{:02}.{:02}", ms / 60_000, ms / 1000 % 60, ms / 10 % 100);
     let mut out = String::new();
-    for line in &l.lines {
+    for (i, line) in l.lines.iter().enumerate() {
         if let Some(s) = line.start_ms {
             out += &format!("[{}]", t(s));
         }
@@ -210,7 +210,14 @@ pub fn to_lrc(l: &Lyrics) -> String {
         }
         match line.words.last() {
             Some(w) => out += &format!("<{}>", t(w.end_ms)),
-            None => out += &line.text,
+            None => {
+                out += &line.text;
+                // Si acaba antes de que empiece la siguiente, hay que decirlo.
+                let next = l.lines.get(i + 1).and_then(|n| n.start_ms);
+                if let Some(e) = line.end_ms.filter(|_| line.end_ms != next) {
+                    out += &format!("<{}>", t(e));
+                }
+            }
         }
         out.push('\n');
         if let (Some(e), Some(s)) = (&line.extra, line.start_ms) {
@@ -230,6 +237,10 @@ mod tests {
         let src = "[00:10.00]<00:10.00>uno <00:10.50>dos <00:11.00>tres<00:12.00>\n[00:13.00]línea sola\n[00:15.20]otra línea\n[00:15.20]traducción\n";
         let a = parse_lrc(src);
         assert_eq!(parse_lrc(&to_lrc(&a)), a);
+        let words =
+            parse_lrc("[00:01.00]<00:01.00>uno <00:01.50>dos<00:02.00>\n[00:03.00]<00:03.00>tres <00:03.50>cuatro<00:04.00>");
+        assert!(words.lines[0].words.len() == 2);
+        assert_eq!(parse_lrc(&to_lrc(&words)), words);
         let plain = parse_lrc("sin tiempos\nninguno");
         assert_eq!(parse_lrc(&to_lrc(&plain)), plain);
     }

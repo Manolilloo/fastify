@@ -249,8 +249,14 @@ impl App {
             Q::Queue => json(self.queue()),
             Q::Play { songs, start } => send(Command::Play { songs, start }),
             Q::PlayTracks { tracks, start } => send(Command::Play { songs: self.remember(&tracks)?, start }),
-            Q::Enqueue { songs, next } => json(self.enqueue(songs, next)),
-            Q::EnqueueTracks { tracks, next } => json(self.enqueue(self.remember(&tracks)?, next)),
+            Q::Enqueue { songs, next } => {
+                self.enqueue(songs, next);
+                json(())
+            }
+            Q::EnqueueTracks { tracks, next } => {
+                self.enqueue(self.remember(&tracks)?, next);
+                json(())
+            }
             Q::Toggle => send(Command::Toggle),
             Q::Pause => send(Command::Pause),
             Q::Resume => send(Command::Resume),
@@ -314,7 +320,10 @@ impl App {
 
             Q::Settings => json(self.settings()),
             Q::SetSettings { settings } => json(self.set_settings(&settings)?),
-            Q::ClearCache => json(self.clear_cache()),
+            Q::ClearCache => {
+                self.clear_cache();
+                json(())
+            }
             Q::Info => json(self.info()),
         }
     }

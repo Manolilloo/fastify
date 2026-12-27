@@ -7,7 +7,7 @@ const HOP: usize = 64;
 const SR: f64 = 5512.0;
 
 fn read(p: &str) -> Vec<f32> {
-    std::fs::read(p).expect(p).chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect()
+    std::fs::read(p).expect(p).as_chunks::<4>().0.iter().map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect()
 }
 
 fn fft(re: &mut [f64], im: &mut [f64]) {

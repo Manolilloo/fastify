@@ -130,8 +130,8 @@ impl Inner {
                     let mut r = me.cache.open(id);
                     // Como mpv: suena con lo primero y sigue leyendo.
                     let mut b = [0u8; 4096];
-                    match r.read(&mut b) {
-                        Ok(_) => {
+                    match r.read_exact(&mut b) {
+                        Ok(()) => {
                             me.started(&m, start);
                             std::io::copy(&mut r, &mut std::io::sink()).map(|_| ()).map_err(|e| e.to_string())
                         }
