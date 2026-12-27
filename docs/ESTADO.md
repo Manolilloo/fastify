@@ -9,7 +9,7 @@ Para abrirla: `.\abrir.cmd` desde la carpeta del proyecto. Los datos se guardan 
 | Fase | Hecha | Qué falta para darla por terminada |
 |---|---|---|
 | 0. Prueba | sí, con una lista pública de 100 canciones | Repetirla con la lista del usuario |
-| 1. Suena | sí | Cambiar de auriculares con música puesta |
+| 1. Suena | sí | Acabar la prueba de 2 horas (en marcha desde las 03:45) y cambiar de auriculares con música puesta |
 | 2. Tu música | sí | Meter las listas del usuario y usarla a diario |
 | 3. Letras | sí | Que el usuario revise 20 canciones suyas |
 | 4. Resistencia | sí | Actualizar yt-dlp de verdad desde GitHub (probado solo con un servidor de mentira) |
@@ -60,6 +60,8 @@ Solo con piezas de mentira, en las pruebas automáticas: vídeo borrado y su rep
 - En «sonando ahora» de Windows la app aún no sale con su nombre: hace falta el instalador (fase 6).
 
 ## Qué falta del usuario
+
+A tener en cuenta: al minuto de abrir la app, y luego una vez al día, busca en el GitHub oficial de yt-dlp si hay versión nueva; si la hay, la descarga a `herramientas/yt-dlp-app`, comprueba su huella y la usa.
 
 1. Su lista real de unas 100 canciones, exportada a CSV (por ejemplo con TuneMyMusic).
 2. Cambiar de auriculares con música puesta.
