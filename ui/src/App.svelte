@@ -3,9 +3,9 @@
   import { app, offline, now, playing, start } from "./lib/api.svelte";
   import { keys } from "./lib/keys";
   import { followLyrics } from "./lib/lyrics.svelte";
-  import { enter, wake } from "./lib/motion";
+  import { calm, enter, wake } from "./lib/motion";
   import { arriveBack } from "./lib/flight";
-  import { back, forward, here, nav, settle, ui, type Name } from "./lib/nav.svelte";
+  import { back, forward, getView, here, nav, settle, ui, type Name } from "./lib/nav.svelte";
   import { applyPrefs } from "./lib/prefs.svelte";
   import { followMusic } from "./lib/stage.svelte";
   import Backdrop from "./frame/Backdrop.svelte";
@@ -27,14 +27,15 @@
   import List from "./screens/List.svelte";
   import Search from "./screens/Search.svelte";
   import Song from "./screens/Song.svelte";
+  import Outside from "./screens/Outside.svelte";
   import Settings from "./screens/Settings.svelte";
   import type { Component } from "svelte";
   import type { Place } from "./lib/nav.svelte";
 
-  const SCREENS: Record<Name, Component<{ place: Place }>> = { home: Home, search: Search, library: Library, list: List, album: Album, artist: Artist, song: Song, downloads: Downloads, import: Import, settings: Settings };
-  const PANT: Record<Name, string> = { home: "inicio", search: "buscar", library: "biblioteca", list: "lista", album: "album", artist: "artista", song: "cancion", downloads: "descargas", import: "importar", settings: "ajustes" };
+  const SCREENS: Record<Name, Component<{ place: Place }>> = { home: Home, search: Search, library: Library, list: List, album: Album, artist: Artist, song: Song, outside: Outside, downloads: Downloads, import: Import, settings: Settings };
+  const PANT: Record<Name, string> = { home: "inicio", search: "buscar", library: "biblioteca", list: "lista", album: "album", artist: "artista", song: "cancion", outside: "lista", downloads: "descargas", import: "importar", settings: "ajustes" };
   const place = $derived(here()), Screen = $derived(SCREENS[place.name]);
-  let slot = $state<HTMLElement>(), view = $state<HTMLElement>()!;
+  let slot = $state<HTMLElement>();
 
   applyPrefs();
   followLyrics();
@@ -53,12 +54,14 @@
     p?.clock;
     wake();
   });
+  // La pantalla que se deja se funde mientras entra la nueva: nada desaparece de golpe.
+  const leave = (n: HTMLElement) => { n.style.pointerEvents = "none"; const d = nav.turned; return { duration: ui.mini ? 0 : 150, css: (k: number, u: number) => (calm() ? `opacity:${k}` : `opacity:${k * k};transform:translateY(${-d * u * 0.7}rem)`) }; };
   let first = true;
   $effect(() => {
     place.n;
-    untrack(() => { settle(true); tick().then(() => { settle(); arriveBack(view); }); });
+    untrack(() => { settle(true); tick().then(() => { settle(); arriveBack(getView()); }); });
     // Al entrar, el contenido sube; al volver, baja: se nota hacia dónde vas.
-    const kids = view.children.length === 1 ? view.children[0].children : view.children;
+    const view = getView(), kids = view.children.length === 1 ? view.children[0].children : view.children;
     if (!first) [...kids].slice(0, 7).forEach((c, k) => enter(c, { opacity: 0, transform: `translateY(${nav.turned * 14}px)` }, 380, k * 32));
     first = false;
   });
@@ -71,9 +74,9 @@
 {#if ui.mini}<Mini />{/if}
 <div id="entera" hidden={!!ui.mini}>
   <Backdrop />
-  <main id="vista" tabindex="-1" data-pant={PANT[place.name]} bind:this={view} inert={ui.music}>
-    {#key place.n}<Screen {place} />{/key}
-  </main>
+  {#key place.n}
+    <main id="vista" tabindex="-1" data-pant={PANT[place.name]} inert={ui.music} out:leave|global><Screen {place} /></main>
+  {/key}
   <TopBar />
   {#if slot}<Music {slot} />{/if}
   <Panel />

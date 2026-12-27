@@ -19,7 +19,7 @@
       if (!box) return;
       const w = box.offsetWidth, h = box.offsetHeight;
       const x = Math.max(8, Math.min(innerWidth - w - 8, o.anchored ? (o.x - w < 8 ? o.from!.getBoundingClientRect().left : o.x - w) : o.x));
-      const y = Math.max(8, Math.min(innerHeight - h - 8, o.up ? o.y - h : o.y));
+      const y = Math.max(8, Math.min(innerHeight - h - 8, o.up ? (o.from?.closest("#opcine")?.getBoundingClientRect().top ?? o.y) - h - 6 : o.y));
       Object.assign(box.style, { left: `${x}px`, top: `${y}px`, visibility: "", transformOrigin: `${o.anchored ? w - 20 : o.x - x}px ${o.up ? h : Math.max(0, o.y - y)}px` });
       box.animate([{ opacity: 0, transform: calm() ? "none" : "scale(.94)" }, { opacity: 1, transform: "none" }], { duration: calm() ? 90 : 170, easing: EASE });
       if (keys && !box.contains(document.activeElement)) box.querySelector<HTMLElement>("button,input")?.focus();

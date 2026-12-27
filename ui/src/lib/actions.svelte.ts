@@ -196,7 +196,7 @@ export const albumGroup = (id: string, name: string) => ({ name, origin: { type:
 export const toSong = (t: Item, from?: Element | null) => go("song", keyOf(t), { title: t.title, cover: coverOf(t, true), sub: artists(t), item: t }, from);
 export const songPlace = (t: Item) => placeKey("song", keyOf(t));
 /** Lo que no tiene página fuera se junta con lo que hay en la biblioteca: el nombre va detrás de «~». */
-export const toArtist = (a: { name: string; id?: string | null }, from?: Element) => go("artist", a.id ?? `~${a.name}`, { title: a.name }, from);
+export const toArtist = (a: { name: string; id?: string | null }, from?: Element, cover?: string | null) => go("artist", a.id ?? `~${a.name}`, { title: a.name, cover }, from);
 export const toAlbum = (t: Item, from?: Element) => t.album && go("album", t.album.id ?? `~${t.album.name}`, { title: t.album.name, cover: coverOf(t, true), sub: artists(t) }, from);
 
 /** Toda la biblioteca de una vez: para ordenar, filtrar y agrupar. */

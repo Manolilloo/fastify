@@ -5,9 +5,9 @@
   import { arrive } from "../lib/flight";
   import { scene } from "../lib/scene.svelte";
   import Art, { type Kind } from "./Art.svelte";
-  import Cover from "./Cover.svelte";
-  let { title, cover, kind, onrename, edit = false, meta, acts }: {
-    title: string; cover: string | null; kind: Kind; onrename?: (v: string) => void;
+  import Covers from "./Covers.svelte";
+  let { title, cover, covers, kind, onrename, edit = false, meta, acts }: {
+    title: string; cover: string | null; covers?: string[]; kind: Kind; onrename?: (v: string) => void;
     /** Empieza con el nombre abierto para cambiarlo. */
     edit?: boolean; meta: Snippet;
     /** Botones debajo del nombre. */
@@ -40,7 +40,7 @@
 </script>
 
 <header class="portico" data-k={kind}>
-  <Art {kind} big><div class="frente" {@attach arrive}><Cover src={cover} name={title} lazy={false} /></div></Art>
+  <Art {kind} big><div class="frente" {@attach arrive}><Covers {cover} {covers} name={title} sharp lazy={false} /></div></Art>
   <div class="inf">
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_missing_content -->
     <h1 class={{ largo: title.length > 30 }} lang={lang(title)} bind:this={h} title={onrename && !writing ? "Doble clic para cambiar el nombre" : undefined}

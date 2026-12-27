@@ -2,7 +2,7 @@
 import { smooth } from "./motion";
 import { takeOff } from "./flight";
 
-export type Name = "home" | "search" | "library" | "list" | "album" | "artist" | "song" | "downloads" | "import" | "settings";
+export type Name = "home" | "search" | "library" | "list" | "album" | "artist" | "song" | "outside" | "downloads" | "import" | "settings";
 /** Lo que ya se sabe de la pantalla (nombre, portada) mientras llega el resto. */
 export type Hint = { title?: string; cover?: string | null; sub?: string; q?: string; tab?: string; item?: unknown };
 /** `data` es lo que la pantalla ya cargó: al volver sale sin esperas. */
@@ -21,7 +21,7 @@ export const isAt = (name: Name, arg = "") => here().name === name && here().arg
 export const placeKey = (name: Name, arg: string | number) => `${name}:${arg}`;
 
 /** La zona que rueda. */
-export const getView = () => document.getElementById("vista")!;
+export const getView = () => { const v = document.querySelectorAll<HTMLElement>("#vista"); return v[v.length - 1]; };
 /** Vuelve a la altura en la que se dejó, en cuanto hay contenido para ello. */
 let want = 0;
 export function settle(start = false) {
@@ -56,12 +56,13 @@ export function back() {
   takeOff(getView().querySelector(".portico .frente"), placeKey(here().name, here().arg));
   ahead.push(here());
   nav.turned = -1;
-  path = path.slice(0, -1);
+  // Siempre una pantalla nueva: la que se estaba yendo no se reaprovecha a medias.
+  path = [...path.slice(0, -2), { ...path[path.length - 2], n: ++n }];
 }
 export function forward() {
   const p = ahead.pop();
   if (!p || ui.music) return;
   leave();
   nav.turned = 1;
-  path = [...path, p];
+  path = [...path, { ...p, n: ++n }];
 }

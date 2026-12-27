@@ -1,10 +1,11 @@
 <!-- Una canción: su portada, lo que se sabe de ella y más música como esta. Solo suena con su botón. -->
 <script lang="ts">
-  import { tick } from "svelte";
-  import { api, app, call, coverOf, isLiked, keyOf, lang, many, now, playing, same, sized, time } from "../lib/api.svelte";
-  import { albumGroup, download, enqueue, groupMenu, like, play, playOne, songMenu, songPlace, toAlbum, toArtist, toSong, toTrack } from "../lib/actions.svelte";
-  import { go, placeKey, settle, type Place } from "../lib/nav.svelte";
-  import type { AlbumHit, Item, Song, SongPage } from "../lib/types";
+  import { tick, untrack } from "svelte";
+  import { api, app, call, coverOf, isLiked, keyOf, lang, many, now, playing, same, time } from "../lib/api.svelte";
+  import { download, enqueue, like, playOne, songMenu, toAlbum, toArtist, toTrack } from "../lib/actions.svelte";
+  import { albumCard, songCard, type CardProps } from "../lib/cards";
+  import { settle, type Place } from "../lib/nav.svelte";
+  import type { Item, Song, SongPage } from "../lib/types";
   import Bi from "../parts/Bi.svelte";
   import Card from "../parts/Card.svelte";
   import Header from "../parts/Header.svelte";
@@ -29,14 +30,13 @@
     settle();
   }
   // Lo que falta llega por partes: con cada una se vuelve a pedir.
-  $effect(() => { app.retry; if (app.page.n && app.page.song !== d?.song.id) return; load(); });
+  $effect(() => { app.retry; const { n, song } = app.page; untrack(() => { if (!n || !d || song === d.song.id) load(); }); });
   const on = $derived(same(now(), t)), rows = (x: Item[]) => x.map((t, i) => ({ key: `${i}${keyOf(t)}`, t }));
   const who = $derived(t.artists[0]?.name ?? "");
   const cols = $derived(w > 900 ? 2 : 1);
 </script>
 
-{#snippet discs(l: AlbumHit[])}{#each l as a (a.id)}{const g = $derived(albumGroup(a.id, a.title))}
-  <Card kind="album" at={placeKey("album", a.id)} cover={sized(a.cover, true)} title={a.title} sub={a.year ?? a.kind} onopen={(el) => go("album", a.id, { title: a.title, cover: sized(a.cover, true), sub: a.artist }, el)} onplay={async () => play(await g.get(), 0, g, { whole: true })} onmenu={(e) => groupMenu(e, g)} />{/each}{/snippet}
+{#snippet cards(l: CardProps[])}{#each l as { key, ...x } (key)}<Card {...x} />{/each}{/snippet}
 
 <Header title={t.title} cover={coverOf(t, true)} kind="song">
   {#snippet meta()}
@@ -58,7 +58,7 @@
   <Trouble />
   {#if d?.similar.length}
     <Shelf>{#snippet head()}<h2>Si te gusta esta</h2>{/snippet}
-      {#each d.similar as s (keyOf(s))}<Card kind="song" at={songPlace(s)} cover={coverOf(s, true)} title={s.title} sub={s.artists.map((a) => a.name).join(", ")} onopen={(el) => toSong(s, el)} onplay={() => playOne(s)} onmenu={(e) => songMenu(s, e)} />{/each}</Shelf>
+      {@render cards(d.similar.map((s) => songCard(s)))}</Shelf>
   {:else if !d || d.loading}<section class="sec"><Skeleton n={4} /></section>{/if}
   {#if d}
     <div class="parejas" style:--col={cols}>
@@ -66,6 +66,6 @@
       {#if d.album && d.album_tracks.length > 1}{const g = $derived({ name: d.album.title, origin: d.album.id ? { type: "album" as const, id: d.album.id } : undefined })}
         <section class="sec"><h2>Del álbum <button class="enl" lang={lang(d.album.title)} onclick={() => toAlbum(t)}>{d.album.title}</button></h2><Rows rows={rows(d.album_tracks)} num from={g} /></section>{/if}
     </div>
-    {#if d.artist_albums.length}<Shelf>{#snippet head()}<h2>Discos de {who}</h2>{/snippet}{@render discs(d!.artist_albums)}</Shelf>{/if}
+    {#if d.artist_albums.length}<Shelf>{#snippet head()}<h2>Discos de {who}</h2>{/snippet}{@render cards(d!.artist_albums.map((a) => albumCard(a, a.year ?? a.kind)))}</Shelf>{/if}
   {/if}
 </div>

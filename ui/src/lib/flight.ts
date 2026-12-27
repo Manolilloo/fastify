@@ -7,10 +7,13 @@ let cargo: Cargo | null = null, flying: { n: HTMLElement; dest: HTMLElement; end
 export function takeOff(pic: Element | null | undefined, key = "") {
   cargo = null;
   // Si sale antes de haber aterrizado, sale desde donde va.
-  const src = flying && (flying.dest === pic || !pic?.checkVisibility({ visibilityProperty: true })) ? flying.n : pic, img = pic?.querySelector("img,.sinport");
+  const src = flying && (flying.dest === pic || !pic?.checkVisibility({ visibilityProperty: true })) ? flying.n : pic, img = pic?.querySelector(".cuatro,img,.sinport");
   if (src && img && !calm()) {
     const q = src.getBoundingClientRect();
     if (q.width > 8 && q.bottom > 0 && q.top < innerHeight) cargo = { x: q.left, y: q.top, w: q.width, r: (parseFloat(getComputedStyle(pic!).borderTopLeftRadius) || 0) * (q.width / (pic as HTMLElement).offsetWidth || 1), node: img.cloneNode(true), key };
+    // Se ve ya en el primer fotograma, y la de debajo no se queda repetida.
+    for (const i of cargo ? [cargo.node as Element, ...(cargo.node as Element).children] : []) if (i instanceof HTMLImageElement) { i.decoding = "sync"; i.loading = "eager"; }
+    if (cargo && pic!.closest("#vista")) (pic as HTMLElement).style.visibility = "hidden";
   }
   flying?.end();
 }
@@ -33,13 +36,16 @@ function land(dest: HTMLElement) {
   n.append(f.node);
   document.body.append(n);
   dest.style.visibility = "hidden";
-  const s = new Spring(0, (p) => {
+  const put = (p: number) => {
     const q = dest.getBoundingClientRect(), w = f.w + (q.width - f.w) * p, k = w / size;
     n.style.transform = `translate3d(${f.x + (q.left - f.x) * p}px,${f.y + (q.top - f.y) * p}px,0) scale(${k})`;
     n.style.borderRadius = `${(f.r + ((circle ? q.width / 2 : round) - f.r) * p) / k}px`;
-    if (p === 1 && !s.vel) end();
-  }, { resp: 0.4, eps: 0.0012 });
+    if (p === 1) end();
+  };
+  const s = new Spring(0, put, { resp: 0.42, eps: 0.0008 });
   const end = () => { if (flying?.n !== n) return; flying = null; s.stop(); n.remove(); dest.style.visibility = ""; };
   flying = { n, dest, end };
+  // Ya en su sitio de salida antes del primer fotograma.
+  put(0);
   s.to(1);
 }

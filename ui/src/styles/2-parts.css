@@ -43,6 +43,7 @@ h2{font-size:var(--t3);font-weight:560;letter-spacing:-.018em;line-height:1.25}
 /* formas: una canción es un cuadro; un álbum, una funda con su disco asomando; una lista, un taco de fichas; un artista, un círculo */
 .frente{display:block;overflow:hidden;background:var(--capa1)}
 .arte{position:relative;aspect-ratio:1;isolation:isolate}.arte>.frente{position:absolute;inset:0;border-radius:var(--r2);box-shadow:0 .625rem 1.625rem #0005}.arte .frente img{transition:scale .7s var(--sale)}
+.cuatro{display:grid;grid-template:1fr 1fr/1fr 1fr;width:100%;height:100%}.cuatro>*{min-width:0;min-height:0;width:100%;height:100%;object-fit:cover}
 .arte[data-k=artist]>.frente{border-radius:50%}
 .arte[data-k=album]>.frente{right:13%;border-radius:calc(.3125rem*var(--redondo))}
 .vinilo{position:absolute;z-index:-1;right:0;top:4%;height:92%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#0c0c0e 0 3%,var(--luz) 3.6% 16%,#0c0c0e 16.6% 18%,#0000 18.4%),conic-gradient(from 40deg,#ffffff26,#0000 12% 38%,#ffffff1c 50%,#0000 62% 88%,#ffffff26),repeating-radial-gradient(circle,#26262c 0 2px,#17171b 2px .25rem);box-shadow:0 .375rem 1.125rem #0006,inset 0 0 0 1.5px #ffffff4d;transition:translate .6s var(--sale),rotate .9s var(--sale)}

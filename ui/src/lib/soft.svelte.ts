@@ -37,10 +37,10 @@ export async function melt(src: string | null, blur: number, hue: number): Promi
   }
   // Lo muy claro se limita aquí: el texto blanco se lee igual sobre una portada blanca que sobre una negra.
   x.globalCompositeOperation = "multiply";
-  x.fillStyle = "rgb(190 190 190)";
+  x.fillStyle = "rgb(172 172 172)";
   x.fillRect(0, 0, side, side);
   x.globalCompositeOperation = "darken";
-  x.fillStyle = "rgb(150 150 150/.8)";
+  x.fillStyle = "rgb(128 128 128/.85)";
   x.fillRect(0, 0, side, side);
   const [spot, y] = board(side, side), g = y.createRadialGradient(side / 2, side / 2, side * 0.12, side / 2, side / 2, side / 2);
   g.addColorStop(0, "#000");

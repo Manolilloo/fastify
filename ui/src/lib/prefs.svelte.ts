@@ -29,7 +29,7 @@ quiet.addEventListener("change", () => (prefs.motion = quiet.matches ? "sutil" :
 export const resetLook = () => { for (const k of LOOK) (prefs as Record<string, unknown>)[k] = DEFAULTS[k]; };
 
 /** Las partes de Inicio que se pueden quitar. */
-export const HOME: [string, string][] = [["buscado", "Buscado hace poco"], ["parati", "Para descubrir"], ["mas", "Lo que más pones"], ["artistas", "Tus artistas"], ["porque", "Porque pones…"], ["discos", "Tus discos"]];
+export const HOME: [string, string][] = [["buscado", "Buscado hace poco"], ["mezclas", "Mezclas"], ["porque", "Porque te gusta…"], ["mas", "Lo que más pones"], ["parati", "Canciones para descubrir"], ["nuevos", "Artistas y discos para descubrir"], ["otravez", "Para volver a oír"], ["artistas", "Tus artistas"], ["discos", "Tus discos"]];
 export const showPart = (k: string, on: boolean) => (prefs.hide = on ? prefs.hide.filter((x) => x !== k) : [...prefs.hide, k]);
 
 const root = document.documentElement;
