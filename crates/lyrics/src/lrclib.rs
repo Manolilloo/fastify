@@ -108,6 +108,11 @@ impl LrcLib {
         if s.ask(&by_name(&title, artist))? {
             return Ok(s.done());
         }
+        for t in other_titles(&w.title) {
+            if s.ask(&by_name(&t, artist))? {
+                return Ok(s.done());
+            }
+        }
         for a in aliases {
             s.wants.push(Wanted { artists: vec![a.clone()], ..w.clone() });
             if s.ask(&by_name(&title, a))? {
@@ -208,9 +213,20 @@ fn by_name(title: &str, artist: &str) -> String {
     format!("/search?track_name={}{artist}", enc(title))
 }
 
-/// Los títulos dobles de YouTube («打上花火 - Uchiagehanabi») no existen en LRCLIB: se busca el primero.
+/// Los títulos dobles de YouTube («打上花火 - Uchiagehanabi») no existen en LRCLIB: se busca primero uno.
 fn search_title(t: &str) -> String {
     if parse_title(t).tags.is_empty() { first_name(t) } else { t.to_string() }
+}
+
+/// Los otros nombres de un título doble: hay letras que solo están con el transcrito («Tunnel (터널)»).
+fn other_titles(t: &str) -> Vec<String> {
+    let p = parse_title(t);
+    if !p.tags.is_empty() || p.names.len() < 3 {
+        return Vec::new();
+    }
+    // El último es la suma de todos.
+    let first = fold(&first_name(t));
+    p.names[..p.names.len() - 1].iter().filter(|n| **n != first).take(2).cloned().collect()
 }
 
 /// Primer nombre de un título doble, sin colaboraciones ni paréntesis que no describan una versión.
@@ -441,6 +457,21 @@ mod tests {
         let c = l.find_with(&want("Floor Killer", "Merm4id", 338), &[], &mut native("Merm4id")).unwrap();
         assert!(c[0].trusted && c[0].artist.to_lowercase().starts_with("merm4id"));
         assert!(!c.iter().any(|c| c.trusted && OURS.contains(&c.id.as_str())));
+    }
+
+    #[test]
+    fn the_other_half_of_a_double_title() {
+        assert_eq!(other_titles("冬のこもりうた - Fuyuno Komoriuta"), ["fuyuno komoriuta"]);
+        assert_eq!(other_titles("Tunnel (터널)"), ["tunnel", "터널"]);
+        assert!(other_titles("Lemon").is_empty() && other_titles("Drive (Live)").is_empty());
+        let one = serde_json::json!([rec(1, "Tunnel", "SEJEONG", 200, "[00:01.00]밤의 길\n[00:03.00]별 하나")]);
+        let h = Arc::new(
+            FakeHttp::default()
+                .on("track_name=tunnel&", Fake::Reply(200, one.to_string().into_bytes()))
+                .on("lrclib", Fake::Reply(200, b"[]".to_vec())),
+        );
+        let c = LrcLib::new(h).without_waiting().find(&want("Tunnel (터널)", "SEJEONG", 200)).unwrap();
+        assert!(c.len() == 1 && c[0].trusted);
     }
 
     #[test]
