@@ -9,6 +9,7 @@ use mp_engine::{
 };
 use mp_lyrics::Sync as Quality;
 use mp_sources::{SearchKind, http::Fake};
+use serde_json::json;
 use std::{
     sync::Arc,
     thread::sleep,
@@ -265,4 +266,21 @@ fn a_big_library_stays_quick() {
         t.app.send(Command::Next);
         t.app.player().uid.unwrap() as usize
     });
+}
+
+#[test]
+fn a_public_playlist_is_opened_and_saved() {
+    let t = T::new("app-publica");
+    *t.net.catalog.lock().unwrap() = vec![track("aaa", "Una"), track("bbb", "Dos")];
+    let call = |c: &str, id: &str| t.app.call(json!({"cmd": c, "args": {"link": id}})).unwrap();
+    let id = "PLiomXdAuOA96x_xPm1WZGIfewX2gFqIyR";
+    let p = call("online_playlist", id);
+    assert_eq!((p["title"].as_str(), p["tracks"].as_array().unwrap().len()), (Some("Pública"), 2));
+    assert!(p["saved"].is_null() && t.app.songs("", false, 10, 0).unwrap().is_empty(), "mirarla no guarda nada");
+    let saved = call("import_link", id);
+    assert_eq!((saved["total"].as_i64(), saved["skipped"].as_i64()), (Some(2), Some(1)));
+    // Se reconoce también por el enlace entero.
+    for link in [id.to_string(), format!("https://music.youtube.com/playlist?list={id}&si=x")] {
+        assert_eq!(call("online_playlist", &link)["saved"], saved["playlist"]);
+    }
 }

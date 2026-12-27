@@ -37,6 +37,8 @@ pub enum SearchKind {
     Videos,
     Albums,
     Artists,
+    /// Listas públicas, de quien sea.
+    Playlists,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -57,11 +59,23 @@ pub struct ArtistHit {
     pub cover: Option<String>,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlaylistHit {
+    pub id: String,
+    pub title: String,
+    pub author: String,
+    /// Visitas tal como las da la fuente, «2.8M».
+    pub views: Option<String>,
+    pub cover: Option<String>,
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct SearchResults {
     pub tracks: Vec<Track>,
     pub albums: Vec<AlbumHit>,
     pub artists: Vec<ArtistHit>,
+    #[serde(default)]
+    pub playlists: Vec<PlaylistHit>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -87,6 +101,8 @@ pub struct PlaylistPage {
     pub tracks: Vec<Track>,
     /// Entradas borradas, privadas o bloqueadas: se cuentan para no callarlas.
     pub unavailable: usize,
+    #[serde(default)]
+    pub cover: Option<String>,
 }
 
 /// Catálogo donde buscar y explorar.

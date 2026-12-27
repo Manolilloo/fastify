@@ -83,11 +83,11 @@ Las canciones, álbumes, listas y sugerencias llevan `color`: `"#rrggbb"`, con c
 
 | Orden | Datos | Devuelve |
 |---|---|---|
-| `search` | `query`, `kind`: `songs` `videos` `albums` `artists` | `{ tracks, albums, artists }` |
+| `search` | `query`, `kind`: `songs` `videos` `albums` `artists` `playlists` | `{ tracks, albums, artists, playlists }`, solo con lo pedido. Una lista pública es `{ id, title, author, views, cover }`; `views` es un texto como `"2.8M"`, o `null` |
 | `album` | `id` | `{ album, tracks }` |
 | `artist` | `id` | `{ artist, top, all_songs, albums, singles }` |
 | `song_page` | `song`: su número, o `track`: su ficha | Todo lo de la pantalla de una canción (abajo) |
-| `online_playlist` | `link` | `{ id, title, tracks, unavailable }` |
+| `online_playlist` | `link`: enlace o `id` de lista | `{ id, title, cover, tracks, unavailable, saved }`. Se guarda con `import_link { link: id }`; `saved` es su número en la biblioteca si ya está, o `null` |
 | `remember` | `tracks` | Números de canción, en el mismo orden |
 
 Repetir una petición contesta al momento, sin ir a YouTube: las búsquedas se recuerdan 10 minutos; las listas, una hora; los artistas, un día; los álbumes, un mes. Lo ya abierto se ve también sin red, tenga el tiempo que tenga.

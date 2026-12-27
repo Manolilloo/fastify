@@ -36,6 +36,20 @@ fn songs() {
 }
 
 #[test]
+fn public_playlists() {
+    let r = yt(FakeHttp::default().file("/search", dir().join("buscar-listas.json")))
+        .search("rock español", SearchKind::Playlists)
+        .unwrap();
+    assert_eq!((r.playlists.len(), r.tracks.len()), (4, 0));
+    let p = &r.playlists[1];
+    assert_eq!((p.title.as_str(), p.author.as_str()), ("Los 80 y 90: Éxitos Rock Español", "Warner Music Spain"));
+    assert_eq!((p.id.as_str(), p.views.as_deref()), ("PLiomXdAuOA96x_xPm1WZGIfewX2gFqIyR", Some("2.8M")));
+    assert!(r.playlists.iter().all(|p| p.cover.as_deref().is_some_and(|c| c.starts_with("https://")) && !p.author.is_empty()));
+    // Vale para abrirla y para guardarla.
+    assert_eq!(mp_sources::youtube::playlist_id(&p.id).as_ref(), Some(&p.id));
+}
+
+#[test]
 fn album_fills_what_rows_leave_out() {
     let p = yt(FakeHttp::default().file("/browse", dir().join("album.json"))).album("MPREx").unwrap();
     assert_eq!((p.album.title.as_str(), p.album.artist.as_str(), p.album.kind.as_str()), ("アイドル", "YOASOBI", "Single"));

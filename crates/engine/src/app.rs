@@ -98,6 +98,14 @@ pub struct QueueSong {
     pub auto: bool,
 }
 
+/// Una lista pública y, si ya se guardó, su número en la biblioteca.
+#[derive(Clone, Debug, Serialize)]
+pub struct OnlinePlaylist {
+    #[serde(flatten)]
+    pub page: PlaylistPage,
+    pub saved: Option<i64>,
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub struct Imported {
     pub playlist: i64,
@@ -407,8 +415,12 @@ impl App {
     pub fn artist(&self, id: &str) -> Result<ArtistPage> {
         self.catalog.artist(id)
     }
-    pub fn online_playlist(&self, link: &str) -> Result<PlaylistPage> {
-        self.catalog.playlist(&playlist_id(link).unwrap_or_else(|| link.into()))
+    pub fn online_playlist(&self, link: &str) -> Result<OnlinePlaylist> {
+        let id = playlist_id(link).unwrap_or_else(|| link.into());
+        let page = self.catalog.playlist(&id)?;
+        let same = |p: &Playlist| p.origin.as_deref().and_then(playlist_id).as_ref() == Some(&id);
+        let saved = self.lib.playlists()?.iter().find(|p| same(p)).map(|p| p.id);
+        Ok(OnlinePlaylist { page, saved })
     }
 
     /// Todo lo de la pantalla de una canción, al instante; lo que falte avisa con `song_page`.

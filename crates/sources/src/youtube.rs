@@ -2,7 +2,7 @@
 //! No es una API pública: todo lo que se lee aquí puede cambiar sin aviso, así que nada se da por supuesto.
 
 use crate::{
-    AlbumHit, AlbumPage, ArtistHit, ArtistPage, Catalog, Names, PlaylistPage, SearchKind, SearchResults,
+    AlbumHit, AlbumPage, ArtistHit, ArtistPage, Catalog, Names, PlaylistHit, PlaylistPage, SearchKind, SearchResults,
     gate::{Gate, Pace},
     http::{Http, Request, check_status},
 };
@@ -79,6 +79,7 @@ impl Catalog for YouTube {
             SearchKind::Videos => "IQ",
             SearchKind::Albums => "IY",
             SearchKind::Artists => "Ig",
+            SearchKind::Playlists => "Io",
         };
         let d = self.call("search", json!({"query": q, "params": format!("EgWKAQ{code}AWoKEAkQBRAKEAMQBA==")}))?;
         if d.get("contents").is_none() {
@@ -92,6 +93,7 @@ impl Catalog for YouTube {
                 SearchKind::Songs | SearchKind::Videos => out.tracks.extend(track(i, None)),
                 SearchKind::Albums => out.albums.extend(album_row(i)),
                 SearchKind::Artists => out.artists.extend(artist_row(i)),
+                SearchKind::Playlists => out.playlists.extend(playlist_row(i)),
             }
         }
         Ok(out)
@@ -169,9 +171,9 @@ impl Catalog for YouTube {
         let d = self.call("browse", json!({"browseId": format!("VL{id}")}))?;
         let h = first(&d, "musicResponsiveHeaderRenderer")
             .ok_or_else(|| SourceError::new(ErrorKind::Unavailable, "la lista no existe, es privada o está vacía"))?;
-        let title = joined(&h["title"]);
+        let (title, cover) = (joined(&h["title"]), cover(h));
         let (tracks, unavailable) = self.shelf(d)?;
-        Ok(PlaylistPage { id: id.into(), title, tracks, unavailable })
+        Ok(PlaylistPage { id: id.into(), title, tracks, unavailable, cover })
     }
 
     fn related(&self, id: &str) -> Result<Vec<Track>, SourceError> {
@@ -459,6 +461,18 @@ fn album_from(id: &str, title: String, parts: &[String], cover: Option<String>, 
 fn artist_row(i: &Value) -> Option<ArtistHit> {
     let id = row_id(i, &["UC", "MPLA"])?;
     Some(ArtistHit { id: id.into(), name: joined(columns(i).next()?), cover: cover(&i["thumbnail"]) })
+}
+
+fn playlist_row(i: &Value) -> Option<PlaylistHit> {
+    let id = row_id(i, &["VL"])?.trim_start_matches("VL");
+    let mut cols = columns(i);
+    let title = joined(cols.next()?);
+    // «Autor • 2.8M views»; a veces delante va «Playlist».
+    let line: Vec<&str> = cols.next().map(|c| texts(c).filter(|t| t.trim() != "•").collect()).unwrap_or_default();
+    let views = line.iter().find_map(|t| t.strip_suffix(" views")).map(Into::into);
+    let author = line.iter().find(|t| **t != "Playlist" && !t.ends_with(" views") && !t.ends_with(" songs"));
+    let author = author.map(|a| a.trim().to_string()).unwrap_or_default();
+    (!title.is_empty()).then(|| PlaylistHit { id: id.into(), title, author, views, cover: cover(&i["thumbnail"]) })
 }
 
 /// Marca para pedir la página siguiente. Va en el último elemento de la lista.

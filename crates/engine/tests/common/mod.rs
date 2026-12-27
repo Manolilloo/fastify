@@ -173,8 +173,10 @@ impl Catalog for Net {
         }
         self.artist.lock().unwrap().clone().ok_or_else(|| SourceError::new(ErrorKind::Unavailable, "no hay"))
     }
-    fn playlist(&self, _: &str) -> Result<PlaylistPage, SourceError> {
-        unimplemented!()
+    fn playlist(&self, id: &str) -> Result<PlaylistPage, SourceError> {
+        self.check()?;
+        let tracks = self.catalog.lock().unwrap().clone();
+        Ok(PlaylistPage { id: id.into(), title: "Pública".into(), tracks, unavailable: 1, cover: None })
     }
 }
 
