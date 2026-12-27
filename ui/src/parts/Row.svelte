@@ -38,7 +38,7 @@
   <div style="min-width:0">
     <b class="corta" lang={lang(t.title)}>{t.title}</b>
     <small class="corta">
-      {#if sub}{@render sub()}{:else}{#if t.video}Vídeo, {/if}{#each links as { a, sep }}{sep}<span class="enl" role="link" tabindex="-1" lang={lang(a.name)} onclick={to(() => toArtist(a))}>{a.name}</span>{:else}{artists(t)}{/each}{/if}
+      {#if sub}{@render sub()}{:else}{#if t.video}{"Vídeo, "}{/if}{#each links as { a, sep }}{sep}<span class="enl" role="link" tabindex="-1" lang={lang(a.name)} onclick={to(() => toArtist(a))}>{a.name}</span>{:else}{artists(t)}{/each}{/if}
     </small>
   </div>
   <span class="al corta">{#if t.album}<span class="enl" role="link" tabindex="-1" lang={lang(t.album.name)} onclick={(e) => { e.stopPropagation(); toAlbum(t, e.currentTarget); }}>{t.album.name}</span>{/if}</span>

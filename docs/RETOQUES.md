@@ -72,6 +72,6 @@ Lo que más le importa: que el **Inicio** quede muy bonito, que las **animacione
 
 ## Lo que queda de esta ronda
 
-- **Memoria** (límite, 250 MB): 180-230 en Inicio y unos 255-285 con la letra. Abrir y volver cuatro veces seguidas llega a 380 y luego baja sola (al empezar la ronda, 766).
+- **Memoria** (límite, 250 MB): 187-210 en Inicio y 226-242 con la letra. Tras mucho uso, 260-300. Abrir y volver cuatro veces seguidas llega a 394 y luego baja sola (al empezar la ronda, 766).
 - Que el usuario la pruebe y diga qué cambiar, y verla en un PC modesto.
-- La letra palabra por palabra, la biblioteca de 12.000 canciones, la canción instrumental y la app sin conexión se han mirado con datos simulados.
+- La letra palabra por palabra, la biblioteca de 12.000 canciones, la canción instrumental, la app sin conexión y el mosaico de Inicio al cambiar de orden se han mirado con datos simulados.
