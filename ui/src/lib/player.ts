@@ -1,5 +1,6 @@
 // Los mandos que usan a la vez la barra, el teclado y la ventana pequeña.
 import { api, app, duration, position } from "./api.svelte";
+import { direct } from "./sound";
 
 /** Hacia dónde se ha cambiado de canción: la portada nueva entra por ese lado. */
 export const turn = { dir: 1 };
@@ -11,7 +12,7 @@ export const toggleMute = () => api("mute", { on: !app.player?.muted });
 /** Al arrastrar llegan muchos valores seguidos: se manda el último cada 40 ms. */
 let timer = 0, loud = 0;
 export function setVolume(v: number) {
-  if (!app.player) return;
+  if (!app.player || direct()) return;
   loud = app.player.volume = Math.max(0, Math.min(1, v));
   if (app.player.muted) toggleMute();
   timer ||= window.setTimeout(() => { timer = 0; api("volume", { value: loud }); }, 40);

@@ -2,7 +2,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { toast } from "./toast.svelte";
-import type { Device, Downloads, Info, Item, Kind, Player, Playlist, Problem, Queue, Song } from "./types";
+import type { Device, Downloads, Info, Item, Kind, Player, Playlist, Problem, Queue, Song, Sound } from "./types";
 
 type Ev = {
   type: string; state?: Player; devices?: Device[]; code?: string; title?: string; message?: string;
@@ -23,6 +23,8 @@ export const app = $state({
   liked: {} as Record<string, boolean>,
   /** Lo que le pasa a la red o a YouTube, si algo va mal. */
   trouble: null as Problem | null,
+  /** Cómo sale el sonido. Si falta, la lógica no lo dice. */
+  sound: null as Sound | null,
   blocked: 0,
   // Suben cuando toca volver a pedir los datos.
   library: 0, imports: 0, lyrics: 0, home: 0, retry: 0,
@@ -70,6 +72,7 @@ export const offline = () => app.trouble?.kind === "offline";
 /* ---- datos que se ven en varios sitios ---- */
 export const loadLists = async () => { app.lists = (await api<Playlist[]>("playlists")) ?? app.lists; };
 export const loadDownloads = async () => { app.downloads = (await api<Downloads>("downloads")) ?? app.downloads; };
+export const loadSound = () => call<Sound>("sound").then((s) => { app.sound = s; }, () => {});
 export const loadQueue = async () => { app.queue = (await api<Queue>("queue")) ?? app.queue; };
 /** Muchos avisos seguidos, una sola petición. */
 const soon = (f: () => void, ms = 120) => {
@@ -97,6 +100,7 @@ export async function start() {
     else if (e.type === "colors") Object.assign(app.colors, e.colors);
     else if (e.type === "import") { imports(); lists(); }
     else if (e.type === "lyrics") app.lyrics++;
+    else if (e.type === "sound") loadSound();
     else if (e.type === "downloads") { downloads(); library(); }
     else if (e.type === "download") app.progress[e.song!] = { bytes: e.bytes!, size: e.size! };
     else if (e.type === "notice") {
@@ -111,7 +115,7 @@ export async function start() {
   addEventListener("online", () => { if (offline()) setTrouble(null); });
   addEventListener("offline", () => setTrouble({ kind: "offline", message: "sin conexión" }));
   if (!navigator.onLine) setTrouble({ kind: "offline", message: "sin conexión" });
-  await Promise.all([loadLists(), loadDownloads(), loadQueue(), api<Device[]>("devices").then((d) => (app.devices = d ?? []))]);
+  await Promise.all([loadLists(), loadSound(), loadDownloads(), loadQueue(), api<Device[]>("devices").then((d) => (app.devices = d ?? []))]);
   app.ready = true;
 }
 function setPlayer(p: Player) {

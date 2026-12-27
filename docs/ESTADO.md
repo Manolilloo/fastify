@@ -17,6 +17,8 @@ Para abrirla: `.\abrir.cmd` desde la carpeta del proyecto. Los datos se guardan 
 
 El **ecualizador** se abre desde la barra, desde Ajustes › Sonido o con `Ctrl+E`: una curva que se arrastra por puntos o se dibuja de un trazo, con preajustes de serie y propios. Medido en la app real: 6 ms por fotograma al arrastrar, 184 MB abierto, 314 después de 900 movimientos seguidos y 201 a los ocho segundos.
 
+El **sonido espacial** sale en Ajustes › Sonido con lo que la lógica ha comprobado, y Dolby Atmos solo se nombra cuando lo aplica Windows o lo lleva el archivo. Si un archivo va sin tocar al equipo, el volumen se desactiva y el ecualizador avisa de que no actúa. Ese caso se ha visto solo con datos simulados: falta un receptor, tele o barra con Dolby Atmos.
+
 La interfaz está en `ui/src`: `screens/` (una por pantalla), `frame/` (barra, panel, cola, música y ventana pequeña), `parts/` (piezas que usan todas), `lib/` (datos, acciones y movimiento) y `styles/` (los colores, tamaños y tiempos, en `1-tokens.css`). La ventana va sin el marco de Windows: sus botones, la ventana pequeña y el selector de carpetas son órdenes de `src-tauri`, fuera de la API.
 
 Medida en este PC con una biblioteca pequeña: 187-210 MB en Inicio, 226-242 con la letra puesta y 260-300 tras mucho uso. Al cambiar de pantalla muchas veces seguidas llega a 394 MB y luego baja sola. En pausa no pinta ningún fotograma. Con 12.000 canciones simuladas, la lista rueda a 6 ms por fotograma.

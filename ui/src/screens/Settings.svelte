@@ -1,6 +1,6 @@
 <!-- Ajustes. Los de aspecto se guardan en este ordenador y se ven al momento. -->
 <script lang="ts">
-  import { api, app, bytes, coverOf, now } from "../lib/api.svelte";
+  import { api, app, bytes, coverOf, loadSound, now } from "../lib/api.svelte";
   import { current, eq, setOn } from "../lib/eq.svelte";
   import { setDelay, words } from "../lib/lyrics.svelte";
   import { openMenu } from "../lib/menu.svelte";
@@ -9,6 +9,7 @@
   import { HOME, prefs, resetLook, showPart, type Prefs } from "../lib/prefs.svelte";
   import { scene } from "../lib/scene.svelte";
   import { softly } from "../lib/soft.svelte";
+  import { describe } from "../lib/sound";
   import { later, toast } from "../lib/toast.svelte";
   import type { Info, Settings } from "../lib/types";
   import Bi from "../parts/Bi.svelte";
@@ -27,6 +28,7 @@
     info = (await api<Info>("info")) ?? null;
   };
   load();
+  loadSound();
   const save = () => api("set_settings", { settings: s });
   const src = $derived(now() ? coverOf(now()!, true) : scene.spare);
   const pct = (v: number) => `${Math.round(v * 100)} %`;
@@ -51,6 +53,8 @@
 {#snippet row(t: string, p: string, c: Snippet)}<div class="aj"><div><b>{t}</b>{#if p}<p>{p}</p>{/if}</div>{@render c()}</div>{/snippet}
 {#snippet sample(text: Snippet)}<div class="muestra">{#if prefs.back !== "solido"}<canvas {@attach softly(() => src, () => prefs.blur, () => prefs.hue)}></canvas>{/if}{@render text()}</div>{/snippet}
 
+<!-- El sonido espacial se cambia en Windows, que no avisa: se mira otra vez al volver. -->
+<svelte:window onfocus={loadSound} />
 <div class="ajus">
   <nav aria-label="Apartados">{#each SECTIONS as [k, t]}<button aria-pressed={at === k} onclick={() => document.getElementById(`a-${k}`)?.scrollIntoView({ behavior: smooth() })}>{t}</button>{/each}</nav>
   <div>
@@ -95,6 +99,8 @@
       {#snippet dev()}<Btn onclick={out}><span class="corta" style="max-width:16rem">{speaker}</span></Btn>{/snippet}{@render row("Sale por", "", dev)}
       {#snippet late()}<span class="val">{Math.round(words.delay)} ms</span><Slider label="Retraso de la salida" value={words.delay} max={600} step={0.02} text="{Math.round(words.delay)} milisegundos" onset={(v) => (words.delay = Math.round(v / 10) * 10)} ondone={() => setDelay(words.delay)} />{/snippet}
       {@render row("Retraso de esta salida", "Los auriculares Bluetooth suenan un poco tarde. Muévelo hasta que la letra vaya con la voz; se recuerda para cada salida.", late)}
+      {#if app.sound}{#snippet spatial()}{/snippet}{@render row("Sonido espacial", describe(), spatial)}{/if}
+      {#if s && s.atmos_direct !== undefined}{#snippet raw()}<Switch on={s!.atmos_direct!} label="Mandar Dolby Atmos sin tocar" onset={(v) => { s!.atmos_direct = v; save(); }} />{/snippet}{@render row("Mandar Dolby Atmos sin tocar", "Solo para un receptor, tele o barra con Dolby Atmos, y solo con archivos tuyos que lo lleven. Mientras suenan, los demás programas se quedan sin esa salida. Si tu equipo no puede, la canción suena normal. Vale desde la siguiente.", raw)}{/if}
     </section>
     <section id="a-space"><h2>Espacio y carpetas</h2>
       {#if s}{#snippet cache()}<span class="val" style="min-width:4.4rem">{bytes(s!.cache_mb * 2 ** 20)}</span><Slider label="Memoria de lo escuchado" value={s!.cache_mb} min={100} max={8192} text={bytes(s!.cache_mb * 2 ** 20)} onset={(v) => (s!.cache_mb = Math.round(v / 50) * 50)} ondone={save} />{/snippet}{@render row("Memoria de lo escuchado", "Guarda lo último que ha sonado para no volver a pedirlo. Las descargas van aparte.", cache)}{/if}

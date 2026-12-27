@@ -10,6 +10,7 @@
   import { turn } from "../lib/player";
   import { prefs } from "../lib/prefs.svelte";
   import { measure, setStage, stage } from "../lib/stage.svelte";
+  import { badge } from "../lib/sound";
   import Bi from "../parts/Bi.svelte";
   import Btn from "../parts/Btn.svelte";
   import Cover from "../parts/Cover.svelte";
@@ -107,6 +108,7 @@
       <div class="titular" bind:this={head} in:fade={{ duration: calm() ? 90 : 360, delay: 80 }} out:fade={{ duration: calm() ? 90 : 160 }}>
         <h1 class={{ largo: t.title.length > 54 }} lang={lang(t.title)}>{t.title}</h1>
         <p class="de">{#each t.artists as a, i}{i ? ", " : ""}<button class="enl" lang={lang(a.name)} onclick={() => toArtist(a)}>{a.name}</button>{/each}</p>
+        {#if badge()}<span class="sello">{badge()}</span>{/if}
       </div>
     {/key}
   {/if}

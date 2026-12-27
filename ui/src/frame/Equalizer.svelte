@@ -6,6 +6,7 @@
   import { deletePreset, renamePreset, savePreset } from "../lib/eqPresets";
   import { menu, openMenu, type Ops } from "../lib/menu.svelte";
   import { calm, EASING, Spring } from "../lib/motion";
+  import { direct } from "../lib/sound";
   import { ui } from "../lib/nav.svelte";
   import Bi from "../parts/Bi.svelte";
   import Btn from "../parts/Btn.svelte";
@@ -51,7 +52,7 @@
     stem!.setAttribute("d", `M${x(-1)} ${y(0)}V${y(at[0].v * k).toFixed(1)}`);
   }
   $effect(() => { const all = [eq.preamp, ...eq.bands]; all.forEach((v, i) => { if (held !== i - 1) at[i].to(v); }); });
-  $effect(() => { power.to(eq.enabled ? 1 : 0); });
+  $effect(() => { power.to(eq.enabled && !direct() ? 1 : 0); });
   $effect(() => { w; h; if (line) untrack(paint); });
 
   /* arrastrar: de un punto, solo ese; desde fuera, o si el punto se lleva hacia el lado, la curva sigue al ratón y se dibuja de un trazo */
@@ -123,9 +124,9 @@
   onpointerdowncapture={(e) => { if (ui.eq && !(e.target as Element).closest("#eq,#barra,#menu,#avisos,.cuadro")) ui.eq = false; }}
   onkeydowncapture={(e) => { if (e.key === "Escape" && ui.eq && !menu.now) { e.stopImmediatePropagation(); close(); } }} />
 
-<aside id="eq" class={["lam", "cajon", { apagado: !eq.enabled }]} aria-label="Ecualizador" inert={!ui.eq}>
+<aside id="eq" class={["lam", "cajon", { apagado: !eq.enabled || direct() }]} aria-label="Ecualizador" inert={!ui.eq}>
   {#if ui.eq || late}
-    <header><h2>Ecualizador</h2><span class="estado">{eq.enabled ? "Encendido" : "Apagado"}</span><Switch on={eq.enabled} label="Ecualizador" onset={setOn} /><Bi i="x" t="Cerrar el ecualizador" onclick={close} /></header>
+    <header><h2>Ecualizador</h2><span class="estado">{direct() ? "Esta canción va sin tocar a tu equipo" : eq.enabled ? "Encendido" : "Apagado"}</span><Switch on={eq.enabled} label="Ecualizador" onset={setOn} /><Bi i="x" t="Cerrar el ecualizador" onclick={close} /></header>
 
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="onda" data-noarrastra bind:this={field} bind:clientWidth={w} bind:clientHeight={h} {@attach wheel} onpointerdown={down} ondblclick={zero}
@@ -157,7 +158,7 @@
       {/each}
     </div>
     <footer>
-      <span><b>{now ? (now.custom ? "Un preajuste tuyo" : flat ? "Arrastra un punto, o dibuja la curva de un trazo" : "Preajuste de serie") : "A tu gusto, sin guardar"}</b>{#if low}<small>El volumen baja {db(low).slice(1)} dB para que no distorsione</small>{/if}</span>
+      <span><b>{now ? (now.custom ? "Un preajuste tuyo" : flat ? "Arrastra un punto, o dibuja la curva de un trazo" : "Preajuste de serie") : "A tu gusto, sin guardar"}</b>{#if low && !direct()}<small>El volumen baja {db(low).slice(1)} dB para que no distorsione</small>{/if}</span>
       {#if now?.custom}<Btn i="puntos" kind="sutil" onclick={(e) => more(now!, e)}>Cambiar o borrar</Btn>{:else if !now}<Btn i="suma" onclick={save}>Guardar</Btn>{/if}
     </footer>
   {/if}
