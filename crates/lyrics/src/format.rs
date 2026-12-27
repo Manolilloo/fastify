@@ -197,10 +197,42 @@ pub fn parse_lyricsfile(text: &str) -> Option<Lyrics> {
     Some(l)
 }
 
+/// Escribe la letra en LRC, con los tiempos de cada palabra si los hay, para corregirla a mano.
+pub fn to_lrc(l: &Lyrics) -> String {
+    let t = |ms: u32| format!("{:02}:{:02}.{:02}", ms / 60_000, ms / 1000 % 60, ms / 10 % 100);
+    let mut out = String::new();
+    for line in &l.lines {
+        if let Some(s) = line.start_ms {
+            out += &format!("[{}]", t(s));
+        }
+        for w in &line.words {
+            out += &format!("<{}>{}", t(w.start_ms), w.text);
+        }
+        match line.words.last() {
+            Some(w) => out += &format!("<{}>", t(w.end_ms)),
+            None => out += &line.text,
+        }
+        out.push('\n');
+        if let (Some(e), Some(s)) = (&line.extra, line.start_ms) {
+            out += &format!("[{}]{e}\n", t(s));
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::model::Sync;
+
+    #[test]
+    fn written_and_read_again() {
+        let src = "[00:10.00]<00:10.00>uno <00:10.50>dos <00:11.00>tres<00:12.00>\n[00:13.00]línea sola\n[00:15.20]otra línea\n[00:15.20]traducción\n";
+        let a = parse_lrc(src);
+        assert_eq!(parse_lrc(&to_lrc(&a)), a);
+        let plain = parse_lrc("sin tiempos\nninguno");
+        assert_eq!(parse_lrc(&to_lrc(&plain)), plain);
+    }
 
     #[test]
     fn basic_lrc() {

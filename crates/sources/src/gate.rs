@@ -29,9 +29,11 @@ struct State {
     strikes: u32,
 }
 
+/// Medido el 27-12-2026: unas 300 búsquedas en 8 minutos hicieron que Google bloqueara la conexión.
+/// De fondo se va a menos de la mitad de ese ritmo.
 impl Default for Gate {
     fn default() -> Self {
-        Self::new(Duration::from_millis(300), Duration::from_millis(2500), Duration::from_secs(300))
+        Self::new(Duration::from_millis(300), Duration::from_secs(4), Duration::from_secs(300))
     }
 }
 

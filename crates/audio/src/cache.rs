@@ -55,7 +55,7 @@ pub struct AudioCache {
 
 struct Inner {
     dir: PathBuf,
-    max_bytes: u64,
+    max_bytes: AtomicU64,
     http: Arc<dyn Http>,
     resolver: Arc<dyn Resolver>,
     active: Mutex<HashMap<String, Weak<Download>>>,
@@ -103,7 +103,7 @@ impl AudioCache {
         let c = Self {
             inner: Arc::new(Inner {
                 dir,
-                max_bytes,
+                max_bytes: AtomicU64::new(max_bytes),
                 http,
                 resolver,
                 active: Mutex::default(),
@@ -163,6 +163,11 @@ impl AudioCache {
         let _ = fs::remove_file(self.inner.file(id));
     }
 
+    pub fn set_limit(&self, max_bytes: u64) {
+        self.inner.max_bytes.store(max_bytes, Ordering::Relaxed);
+        self.inner.evict();
+    }
+
     pub fn used_bytes(&self) -> u64 {
         self.inner.files().iter().map(|f| f.1).sum()
     }
@@ -209,7 +214,7 @@ impl Inner {
         f.sort_by_key(|x| x.2);
         let active = lock(&self.active);
         for (p, size, _) in f {
-            if total <= self.max_bytes {
+            if total <= self.max_bytes.load(Ordering::Relaxed) {
                 break;
             }
             if !in_use(&active, &p) && fs::remove_file(&p).is_ok() {

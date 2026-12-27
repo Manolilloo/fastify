@@ -1,0 +1,587 @@
+//! La lista cerrada de cosas que se le pueden pedir a la lógica. La interfaz, la consola y las pruebas
+//! usan solo esto; está descrita en `docs/API.md`.
+
+use crate::{
+    engine::{Command, Deps, Engine, Timing},
+    event::{Event, PlayerState, Status},
+    importer::Importer,
+    queue::Repeat,
+    words::{LyricsView, Words},
+};
+use mp_audio::{
+    AudioCache, Mpv,
+    player::{Clock, Device, Listener, NoPlayer, Player},
+};
+use mp_core::{ErrorKind, SourceError, Track};
+use mp_library::{DbError, ImportProgress, Library, Opened, Playlist, PlaylistEntry, ReviewItem, Song, files, files::ScanResult};
+use mp_lyrics::lrclib::{Candidate, LrcLib};
+use mp_sources::{
+    AlbumPage, ArtistPage, Catalog, Playable, PlaylistPage, Resolver, SearchKind, SearchResults,
+    gate::{Gate, Pace},
+    http::{Http, RealHttp},
+    import::parse_file,
+    youtube::{YouTube, playlist_id},
+    ytdlp::YtDlp,
+};
+use serde::{Deserialize, Serialize};
+use std::{
+    path::{Path, PathBuf},
+    sync::{
+        Arc, Mutex,
+        mpsc::{Sender, channel},
+    },
+    time::Duration,
+};
+
+/// Todo error sale con una clase que la interfaz sabe tratar y un texto para enseñar.
+pub type Result<T> = std::result::Result<T, SourceError>;
+
+fn db(e: DbError) -> SourceError {
+    SourceError::new(ErrorKind::Fatal, e.0)
+}
+fn bad(m: impl Into<String>) -> SourceError {
+    SourceError::new(ErrorKind::Fatal, m)
+}
+
+/// Dónde está cada cosa en este PC.
+#[derive(Clone, Debug, Default)]
+pub struct Paths {
+    /// Biblioteca y caché de audio.
+    pub data: PathBuf,
+    /// Donde la app guarda las versiones de yt-dlp que descarga.
+    pub tools: PathBuf,
+    /// Copias de yt-dlp de reserva.
+    pub ytdlp: Vec<PathBuf>,
+    /// Sitios donde puede estar libmpv.
+    pub libmpv: Vec<PathBuf>,
+    /// Descarta el sonido: para pruebas.
+    pub silent: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    pub cache_mb: u32,
+    /// Al cerrar la ventana, la música sigue y la app queda en la bandeja.
+    pub close_to_tray: bool,
+    /// Busca la letra de lo que suena aunque no se esté mirando.
+    pub prefetch_lyrics: bool,
+}
+impl Default for Settings {
+    fn default() -> Self {
+        Self { cache_mb: 1024, close_to_tray: true, prefetch_lyrics: true }
+    }
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct QueueView {
+    pub index: Option<usize>,
+    pub items: Vec<QueueSong>,
+}
+#[derive(Clone, Debug, Serialize)]
+pub struct QueueSong {
+    pub uid: u64,
+    pub song: Song,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Imported {
+    pub playlist: i64,
+    pub name: String,
+    pub total: usize,
+    /// Filas ilegibles, o vídeos que YouTube ya no deja ver.
+    pub skipped: usize,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Info {
+    pub version: &'static str,
+    pub ytdlp: std::result::Result<String, String>,
+    pub audio: std::result::Result<String, String>,
+    pub cache_bytes: u64,
+    /// Segundos que faltan para que YouTube vuelva a atendernos, si nos ha frenado.
+    pub blocked_s: Option<u64>,
+    /// La biblioteca estaba dañada al abrir y se ha recuperado de una copia, o no.
+    pub library: &'static str,
+}
+
+/// Lo que cambia entre la app de verdad y las pruebas.
+pub struct Parts {
+    pub library: Library,
+    pub opened: Opened,
+    pub http: Arc<dyn Http>,
+    pub resolver: Arc<dyn Resolver>,
+    /// Para lo que pide el usuario, y para el trabajo de fondo.
+    pub catalog: Arc<dyn Catalog>,
+    pub slow_catalog: Arc<dyn Catalog>,
+    pub lrclib: LrcLib,
+    pub gate: Arc<Gate>,
+    pub update: Arc<dyn Fn() -> Result<Option<String>> + Send + Sync>,
+    pub tool_version: Box<dyn Fn() -> Result<String> + Send + Sync>,
+    pub audio_dir: PathBuf,
+    pub timing: Timing,
+}
+
+pub struct App {
+    lib: Arc<Library>,
+    engine: Engine,
+    cache: Arc<AudioCache>,
+    catalog: Arc<dyn Catalog>,
+    words: Arc<Words>,
+    importer: Importer,
+    gate: Arc<Gate>,
+    emit: Arc<dyn Fn(Event) + Send + Sync>,
+    tool_version: Box<dyn Fn() -> Result<String> + Send + Sync>,
+    audio: std::result::Result<String, String>,
+    opened: &'static str,
+    scanning: Arc<Mutex<()>>,
+}
+
+/// Todo lo que toca YouTube pasa por el mismo control de ritmo.
+struct Gated {
+    inner: Arc<dyn Resolver>,
+    gate: Arc<Gate>,
+}
+impl Resolver for Gated {
+    fn resolve(&self, id: &str) -> Result<Playable> {
+        self.gate.enter(Pace::Interactive)?;
+        let r = self.inner.resolve(id);
+        self.gate.report(&r);
+        r
+    }
+}
+
+impl App {
+    /// La app de verdad.
+    pub fn open(p: &Paths, emit: impl Fn(Event) + Send + Sync + 'static) -> Result<Self> {
+        std::fs::create_dir_all(&p.data).map_err(|e| bad(format!("no se puede crear {}: {e}", p.data.display())))?;
+        let (library, opened) = Library::open(p.data.join("biblioteca.db")).map_err(db)?;
+        let http: Arc<dyn Http> = Arc::new(RealHttp::default());
+        let gate: Arc<Gate> = Arc::default();
+        let yt = YouTube::new(http.clone(), gate.clone());
+        let tool = Arc::new(YtDlp::new(&p.tools, p.ytdlp.clone()));
+        let (t, h) = (tool.clone(), http.clone());
+        let parts = Parts {
+            library,
+            opened,
+            lrclib: LrcLib::new(http.clone()),
+            http,
+            resolver: Arc::new(Gated { inner: tool.clone(), gate: gate.clone() }),
+            slow_catalog: Arc::new(yt.background()),
+            catalog: Arc::new(yt),
+            gate,
+            update: Arc::new(move || t.update(&*h)),
+            tool_version: Box::new(move || tool.version()),
+            audio_dir: p.data.join("audio"),
+            timing: Timing::default(),
+        };
+        let mut audio = Err(String::new());
+        let app = Self::with(parts, emit, |events, cache| match Self::mpv(p, cache.clone(), events) {
+            Ok(m) => {
+                audio = Ok(m.version().unwrap_or_default());
+                Arc::new(m)
+            }
+            Err((message, events)) => {
+                audio = Err(message.clone());
+                Arc::new(NoPlayer { message, events })
+            }
+        })?;
+        Ok(Self { audio, ..app })
+    }
+
+    fn mpv(p: &Paths, cache: Arc<AudioCache>, events: Listener) -> std::result::Result<Mpv, (String, Listener)> {
+        let Some(dll) = p.libmpv.iter().find(|f| f.is_file()) else {
+            return Err(("falta libmpv: sin ella no hay sonido".into(), events));
+        };
+        let events = Arc::new(events);
+        let e = events.clone();
+        Mpv::new(dll, cache, Box::new(move |x| e(x)), p.silent)
+            .map_err(|e| (e.to_string(), Box::new(move |x| events(x)) as Listener))
+    }
+
+    pub fn with(
+        p: Parts,
+        emit: impl Fn(Event) + Send + Sync + 'static,
+        player: impl FnOnce(Listener, &Arc<AudioCache>) -> Arc<dyn Player>,
+    ) -> Result<Self> {
+        let lib = Arc::new(p.library);
+        let settings: Settings = lib.setting("settings").unwrap_or_default();
+        let cache = AudioCache::new(p.audio_dir, u64::from(settings.cache_mb) << 20, p.http, p.resolver)
+            .map_err(|e| bad(format!("no se puede preparar la caché: {e}")))?;
+        let cache = Arc::new(cache);
+        let words = Arc::new(Words::new(lib.clone(), p.lrclib));
+        let emit: Arc<dyn Fn(Event) + Send + Sync> = Arc::new(emit);
+
+        // La letra de lo que suena se busca aparte, sin frenar al motor.
+        let prefetch = prefetch_lyrics(lib.clone(), words.clone(), emit.clone());
+        let last = Mutex::new((prefetch, None));
+        let out = emit.clone();
+        let heard: Arc<dyn Fn(Event) + Send + Sync> = Arc::new(move |e| {
+            if let Event::Player { state } = &e
+                && state.status == Status::Playing
+                && let Some(id) = state.song.as_ref().map(|s| s.id)
+            {
+                let mut l = last.lock().unwrap_or_else(|e| e.into_inner());
+                if l.1.replace(id) != Some(id) {
+                    let _ = l.0.send(id);
+                }
+            }
+            out(e);
+        });
+        let g = p.gate.clone();
+        let blocked: Arc<dyn Fn() -> Option<Duration> + Send + Sync> = Arc::new(move || g.blocked_for());
+        let retry = p.timing.retry;
+        let deps = Deps {
+            library: lib.clone(),
+            cache: cache.clone(),
+            catalog: p.catalog.clone(),
+            update: p.update,
+            blocked: blocked.clone(),
+            emit: heard,
+            timing: p.timing,
+        };
+        let engine = Engine::new(deps, |events| player(events, &cache));
+        let importer = Importer::new(lib.clone(), p.slow_catalog, blocked, emit.clone(), retry);
+        let app = Self {
+            lib,
+            engine,
+            cache,
+            catalog: p.catalog,
+            words,
+            importer,
+            gate: p.gate,
+            emit,
+            tool_version: p.tool_version,
+            audio: Ok("de prueba".into()),
+            opened: match p.opened {
+                Opened::Normal => "normal",
+                Opened::Restored { .. } => "restored",
+                Opened::Reset { .. } => "reset",
+            },
+            scanning: Arc::default(),
+        };
+        app.scan_all(Duration::from_secs(10));
+        Ok(app)
+    }
+
+    /// Guarda la sesión y para el sonido.
+    pub fn close(&self) {
+        self.engine.close();
+    }
+
+    fn changed(&self) {
+        (self.emit)(Event::Library);
+    }
+
+    // ---- buscar ----
+
+    pub fn search(&self, query: &str, kind: SearchKind) -> Result<SearchResults> {
+        let q = query.trim();
+        if q.is_empty() { Ok(SearchResults::default()) } else { self.catalog.search(q, kind) }
+    }
+    pub fn album(&self, id: &str) -> Result<AlbumPage> {
+        self.catalog.album(id)
+    }
+    pub fn artist(&self, id: &str) -> Result<ArtistPage> {
+        self.catalog.artist(id)
+    }
+    pub fn online_playlist(&self, link: &str) -> Result<PlaylistPage> {
+        self.catalog.playlist(&playlist_id(link).unwrap_or_else(|| link.into()))
+    }
+
+    /// Da de alta fichas encontradas fuera y devuelve sus números.
+    pub fn remember(&self, tracks: &[Track]) -> Result<Vec<i64>> {
+        tracks.iter().map(|t| self.lib.upsert(t).map_err(db)).collect()
+    }
+
+    // ---- sonar ----
+
+    pub fn player(&self) -> PlayerState {
+        self.engine.state()
+    }
+    pub fn clock(&self) -> Clock {
+        self.engine.clock()
+    }
+    pub fn send(&self, c: Command) {
+        self.engine.send(c);
+    }
+    pub fn play(&self, songs: Vec<i64>, start: Option<usize>) {
+        self.send(Command::Play { songs, start });
+    }
+    pub fn enqueue(&self, songs: Vec<i64>, next: bool) {
+        self.send(if next { Command::PlayNext(songs) } else { Command::Append(songs) });
+    }
+    pub fn set_repeat(&self, r: Repeat) {
+        self.send(Command::Repeat(r));
+    }
+    pub fn devices(&self) -> Vec<Device> {
+        self.engine.devices()
+    }
+    pub fn queue(&self) -> QueueView {
+        let q = self.engine.queue();
+        let items: Vec<QueueSong> =
+            q.items().iter().filter_map(|i| Some(QueueSong { uid: i.uid, song: self.lib.song(i.song).ok()?? })).collect();
+        let now = q.current().map(|c| c.uid);
+        QueueView { index: items.iter().position(|i| Some(i.uid) == now), items }
+    }
+
+    // ---- biblioteca ----
+
+    pub fn songs(&self, text: &str, liked: bool, limit: u32, offset: u32) -> Result<Vec<Song>> {
+        self.lib.songs(text, liked, limit, offset).map_err(db)
+    }
+    pub fn song(&self, id: i64) -> Result<Option<Song>> {
+        self.lib.song(id).map_err(db)
+    }
+    pub fn like(&self, id: i64, on: bool) -> Result<()> {
+        self.lib.like(id, on).map_err(db)?;
+        self.song_changed(id);
+        Ok(())
+    }
+    pub fn save(&self, id: i64, on: bool) -> Result<()> {
+        self.lib.save(id, on).map_err(db)?;
+        self.song_changed(id);
+        Ok(())
+    }
+    /// `field`: `title`, `artists` o `album`. Vacío quita la corrección.
+    pub fn correct(&self, id: i64, field: &str, value: &str) -> Result<()> {
+        self.lib.correct(id, field, value).map_err(db)?;
+        self.song_changed(id);
+        Ok(())
+    }
+    fn song_changed(&self, id: i64) {
+        self.send(Command::Refresh(id));
+        self.changed();
+    }
+    pub fn recent(&self, limit: u32) -> Result<Vec<Song>> {
+        self.lib.recent(limit).map_err(db)
+    }
+    pub fn clear_history(&self) -> Result<()> {
+        self.lib.clear_history().map_err(db)?;
+        self.changed();
+        Ok(())
+    }
+    /// Portada incrustada en el archivo de una canción propia.
+    pub fn file_cover(&self, song: i64) -> Option<(Vec<u8>, String)> {
+        let s = self.lib.song(song).ok()??;
+        s.sources.iter().filter(|s| s.source == "local").find_map(|s| files::cover(Path::new(&s.id)))
+    }
+
+    // ---- listas ----
+
+    pub fn playlists(&self) -> Result<Vec<Playlist>> {
+        self.lib.playlists().map_err(db)
+    }
+    pub fn playlist(&self, id: i64) -> Result<Vec<PlaylistEntry>> {
+        self.lib.playlist(id).map_err(db)
+    }
+    pub fn create_playlist(&self, name: &str) -> Result<i64> {
+        let id = self.lib.create_playlist(name, None).map_err(db)?;
+        self.changed();
+        Ok(id)
+    }
+    pub fn rename_playlist(&self, id: i64, name: &str) -> Result<()> {
+        self.lib.rename_playlist(id, name).map_err(db)?;
+        self.changed();
+        Ok(())
+    }
+    pub fn delete_playlist(&self, id: i64) -> Result<()> {
+        self.lib.delete_playlist(id).map_err(db)?;
+        self.changed();
+        Ok(())
+    }
+    pub fn add_to_playlist(&self, id: i64, songs: &[i64]) -> Result<()> {
+        self.lib.add_to_playlist(id, songs).map_err(db)?;
+        self.changed();
+        Ok(())
+    }
+    pub fn remove_from_playlist(&self, item: i64) -> Result<()> {
+        self.lib.remove_from_playlist(item).map_err(db)?;
+        self.changed();
+        Ok(())
+    }
+    pub fn move_in_playlist(&self, item: i64, to: usize) -> Result<()> {
+        self.lib.move_in_playlist(item, to).map_err(db)?;
+        self.changed();
+        Ok(())
+    }
+
+    // ---- importar ----
+
+    /// Archivo CSV, JSON de Spotify, M3U o texto. Las canciones se buscan después, en segundo plano.
+    pub fn import_file(&self, name: &str, bytes: &[u8]) -> Result<Vec<Imported>> {
+        let lists = parse_file(name, bytes).map_err(|e| bad(e.0))?;
+        let mut out = Vec::new();
+        for l in lists {
+            let id = self.lib.create_playlist(&l.name, None).map_err(db)?;
+            self.lib.queue_import(id, &l.entries).map_err(db)?;
+            out.push(Imported { playlist: id, name: l.name, total: l.entries.len(), skipped: l.skipped });
+        }
+        self.importer.wake();
+        self.changed();
+        Ok(out)
+    }
+
+    /// Lista pública de YouTube o YouTube Music. No hay nada que buscar: ya dice qué vídeo es cada una.
+    pub fn import_link(&self, link: &str) -> Result<Imported> {
+        let Some(list) = playlist_id(link) else {
+            return Err(bad(if link.contains("spotify") {
+                "Spotify no deja leer listas sin cuenta: expórtala a CSV (por ejemplo con TuneMyMusic) y abre el archivo"
+            } else {
+                "ese enlace no es de una lista de YouTube"
+            }));
+        };
+        let p = self.catalog.playlist(&list)?;
+        let songs = self.remember(&p.tracks)?;
+        let id = self.lib.create_playlist(&p.title, Some(link)).map_err(db)?;
+        self.lib.add_to_playlist(id, &songs).map_err(db)?;
+        self.changed();
+        Ok(Imported { playlist: id, name: p.title, total: songs.len(), skipped: p.unavailable })
+    }
+
+    pub fn import_progress(&self, playlist: i64) -> Result<Option<ImportProgress>> {
+        self.lib.import_progress(playlist).map_err(db)
+    }
+    pub fn cancel_import(&self, playlist: i64) -> Result<()> {
+        self.lib.cancel_import(playlist).map_err(db)?;
+        (self.emit)(Event::Import { playlist });
+        Ok(())
+    }
+    pub fn review(&self) -> Result<Vec<ReviewItem>> {
+        self.lib.review().map_err(db)
+    }
+    /// La canción buena para una dudosa: una candidata u otra que se haya buscado aparte.
+    pub fn accept_review(&self, item: i64, track: &Track) -> Result<()> {
+        self.lib.accept_import(item, track).map_err(db)?;
+        self.changed();
+        Ok(())
+    }
+    pub fn dismiss_review(&self, item: i64) -> Result<()> {
+        self.lib.dismiss_import(item).map_err(db)?;
+        self.changed();
+        Ok(())
+    }
+
+    // ---- archivos propios ----
+
+    pub fn folders(&self) -> Vec<String> {
+        self.lib.setting("folders").unwrap_or_default()
+    }
+    pub fn add_folder(&self, dir: &str) -> Result<ScanResult> {
+        let path = Path::new(dir);
+        if !path.is_dir() {
+            return Err(bad(format!("no existe la carpeta {dir}")));
+        }
+        let mut f = self.folders();
+        if !f.iter().any(|x| x == dir) {
+            f.push(dir.into());
+            self.lib.set_setting("folders", &f).map_err(db)?;
+        }
+        let _one = self.scanning.lock().unwrap_or_else(|e| e.into_inner());
+        let r = self.lib.scan(path, &mut |_, _| {}).map_err(db)?;
+        self.changed();
+        Ok(r)
+    }
+    pub fn remove_folder(&self, dir: &str) -> Result<()> {
+        let mut f = self.folders();
+        f.retain(|x| x != dir);
+        self.lib.set_setting("folders", &f).map_err(db)?;
+        self.lib.forget_folder(Path::new(dir)).map_err(db)?;
+        self.changed();
+        Ok(())
+    }
+    /// Pone al día todas las carpetas, sin hacer esperar.
+    pub fn scan_all(&self, after: Duration) {
+        let folders = self.folders();
+        if folders.is_empty() {
+            return;
+        }
+        let (lib, emit, one) = (self.lib.clone(), self.emit.clone(), self.scanning.clone());
+        let _ = std::thread::Builder::new().name("carpetas".into()).spawn(move || {
+            std::thread::sleep(after);
+            let _one = one.lock().unwrap_or_else(|e| e.into_inner());
+            for f in folders {
+                if let Ok(r) = lib.scan(Path::new(&f), &mut |_, _| {})
+                    && r.added + r.updated + r.removed > 0
+                {
+                    emit(Event::Library);
+                }
+            }
+        });
+    }
+
+    // ---- letras ----
+
+    pub fn lyrics(&self, song: i64) -> Result<LyricsView> {
+        self.words.get(song)
+    }
+    pub fn lyrics_options(&self, song: i64, title: Option<&str>, artist: Option<&str>) -> Result<Vec<Candidate>> {
+        self.words.options(song, title, artist)
+    }
+    pub fn choose_lyrics(&self, song: i64, c: &Candidate) -> Result<LyricsView> {
+        self.words.choose(song, c)
+    }
+    pub fn lyrics_text(&self, song: i64) -> Result<String> {
+        self.words.text(song)
+    }
+    pub fn write_lyrics(&self, song: i64, text: &str) -> Result<LyricsView> {
+        self.words.write(song, text)
+    }
+    pub fn reset_lyrics(&self, song: i64) -> Result<LyricsView> {
+        self.words.reset(song)
+    }
+    pub fn lyrics_offset(&self, song: i64, ms: i32) -> Result<()> {
+        self.words.offset(song, ms)
+    }
+    pub fn fix_reading(&self, song: i64, text: &str, reading: &str) -> Result<LyricsView> {
+        self.words.fix_reading(song, text, reading)
+    }
+    /// Retraso propio de un dispositivo (unos auriculares Bluetooth, por ejemplo), en milisegundos.
+    pub fn device_delay(&self, device: Option<&str>) -> i32 {
+        self.lib.setting(&format!("delay:{}", device.unwrap_or("auto"))).unwrap_or(0)
+    }
+    pub fn set_device_delay(&self, device: Option<&str>, ms: i32) -> Result<()> {
+        self.lib.set_setting(&format!("delay:{}", device.unwrap_or("auto")), &ms.clamp(-5000, 5000)).map_err(db)
+    }
+
+    // ---- ajustes ----
+
+    pub fn settings(&self) -> Settings {
+        self.lib.setting("settings").unwrap_or_default()
+    }
+    pub fn set_settings(&self, s: &Settings) -> Result<()> {
+        let s = Settings { cache_mb: s.cache_mb.clamp(100, 100_000), ..s.clone() };
+        self.cache.set_limit(u64::from(s.cache_mb) << 20);
+        self.lib.set_setting("settings", &s).map_err(db)
+    }
+    pub fn clear_cache(&self) {
+        self.cache.clear();
+    }
+    pub fn info(&self) -> Info {
+        Info {
+            version: env!("CARGO_PKG_VERSION"),
+            ytdlp: (self.tool_version)().map_err(|e| e.to_string()),
+            audio: self.audio.clone(),
+            cache_bytes: self.cache.used_bytes(),
+            blocked_s: self.gate.blocked_for().map(|d| d.as_secs() + 1),
+            library: self.opened,
+        }
+    }
+}
+
+/// Hilo que busca la letra de lo que va sonando. Si se salta deprisa, solo la última.
+fn prefetch_lyrics(lib: Arc<Library>, words: Arc<Words>, emit: Arc<dyn Fn(Event) + Send + Sync>) -> Sender<i64> {
+    let (tx, rx) = channel::<i64>();
+    let _ = std::thread::Builder::new().name("letras".into()).spawn(move || {
+        while let Ok(mut song) = rx.recv() {
+            while let Ok(s) = rx.recv_timeout(Duration::from_secs(1)) {
+                song = s;
+            }
+            let on = lib.setting::<Settings>("settings").unwrap_or_default().prefetch_lyrics;
+            if on && words.missing(song) && words.get(song).is_ok() {
+                emit(Event::Lyrics { song });
+            }
+        }
+    });
+    tx
+}

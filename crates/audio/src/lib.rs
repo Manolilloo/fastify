@@ -5,4 +5,5 @@ pub mod mpv;
 pub mod player;
 
 pub use cache::{AudioCache, CacheEvent, Reader};
+pub use mpv::Mpv;
 pub use player::{Clock, Device, Media, Player, PlayerEvent};

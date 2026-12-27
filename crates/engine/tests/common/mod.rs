@@ -214,6 +214,9 @@ impl Player for FakePlayer {
 }
 
 impl FakePlayer {
+    pub fn new(events: Listener, cache: Arc<AudioCache>) -> Self {
+        Self { inner: Arc::new(Inner { events, cache, st: Mutex::default() }) }
+    }
     /// La canción llega a su final.
     pub fn end(&self) {
         let (old, next) = {
@@ -318,7 +321,7 @@ impl Rig {
         let mut p = None;
         let c = cache.clone();
         let engine = Engine::new(deps, |events| {
-            let f = Arc::new(FakePlayer { inner: Arc::new(Inner { events, cache: c, st: Mutex::default() }) });
+            let f = Arc::new(FakePlayer::new(events, c));
             p = Some(f.clone());
             f
         });

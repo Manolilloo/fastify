@@ -1,0 +1,236 @@
+//! La app entera, por la misma puerta que usa la interfaz.
+
+mod common;
+use common::*;
+use mp_core::ErrorKind;
+use mp_engine::{
+    Command, Event, Status,
+    app::{App, Parts, Settings},
+};
+use mp_library::{Library, Opened};
+use mp_lyrics::{Sync as Quality, lrclib::LrcLib};
+use mp_sources::{
+    SearchKind,
+    gate::Gate,
+    http::{Fake, FakeHttp},
+};
+use std::{
+    path::Path,
+    sync::{Arc, Mutex},
+    thread::sleep,
+    time::{Duration, Instant},
+};
+
+struct T {
+    app: App,
+    net: Arc<Net>,
+    web: Arc<FakeHttp>,
+    events: Arc<Mutex<Vec<Event>>>,
+}
+
+fn dir(name: &str) -> std::path::PathBuf {
+    let d = std::env::temp_dir().join(format!("mp-app-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+fn open(d: &Path, net: Arc<Net>) -> T {
+    let web = Arc::new(FakeHttp::default());
+    let events: Arc<Mutex<Vec<Event>>> = Arc::default();
+    let e = events.clone();
+    let (library, opened) = Library::open(d.join("b.db")).unwrap();
+    assert!(matches!(opened, Opened::Normal));
+    let parts = Parts {
+        library,
+        opened,
+        http: net.clone(),
+        resolver: net.clone(),
+        catalog: net.clone(),
+        slow_catalog: net.clone(),
+        lrclib: LrcLib::new(web.clone()).without_waiting(),
+        gate: Arc::new(Gate::open()),
+        update: Arc::new(|| Ok(None)),
+        tool_version: Box::new(|| Ok("prueba".into())),
+        audio_dir: d.join("audio"),
+        timing: fast(),
+    };
+    let app =
+        App::with(parts, move |x| e.lock().unwrap().push(x), |events, cache| Arc::new(FakePlayer::new(events, cache.clone())))
+            .unwrap();
+    T { app, net, web, events }
+}
+
+impl T {
+    fn new(name: &str) -> Self {
+        open(&dir(name), Arc::default())
+    }
+    fn until(&self, what: &str, f: impl Fn(&App) -> bool) {
+        let t = Instant::now();
+        while !f(&self.app) {
+            assert!(t.elapsed() < Duration::from_secs(5), "no llega: {what}");
+            sleep(Duration::from_millis(5));
+        }
+    }
+}
+
+#[test]
+fn search_play_like_and_history() {
+    let t = T::new("uso");
+    *t.net.catalog.lock().unwrap() = vec![track("a", "Uno"), track("b", "Dos")];
+    assert!(t.app.search("  ", SearchKind::Songs).unwrap().tracks.is_empty());
+    assert_eq!(*t.net.searches.lock().unwrap(), 0);
+    let found = t.app.search("uno", SearchKind::Songs).unwrap().tracks;
+    let ids = t.app.remember(&found).unwrap();
+    t.app.play(ids.clone(), Some(0));
+    t.until("que suene", |a| a.player().status == Status::Playing);
+    // Escuchar algo no lo mete en la biblioteca; el me gusta, sí, y se ve en lo que suena.
+    assert!(t.app.songs("", false, 10, 0).unwrap().is_empty());
+    t.app.like(ids[0], true).unwrap();
+    t.until("me gusta", |a| a.player().song.unwrap().liked);
+    assert_eq!(t.app.songs("uno", true, 10, 0).unwrap().len(), 1);
+    t.app.correct(ids[0], "title", "Uno corregido").unwrap();
+    t.until("título", |a| a.player().song.unwrap().title == "Uno corregido");
+    t.app.enqueue(vec![ids[0]], true);
+    let q = t.app.queue();
+    assert_eq!((q.index, q.items.iter().map(|i| i.song.id).collect::<Vec<_>>()), (Some(0), vec![ids[0], ids[0], ids[1]]));
+    assert!(t.events.lock().unwrap().iter().any(|e| matches!(e, Event::Library)));
+    let i = t.app.info();
+    assert_eq!((i.library, i.ytdlp), ("normal", Ok("prueba".into())));
+}
+
+const CSV: &str = "Track Name,Artist Name(s),Track Duration (ms),ISRC\n\
+    Primera,Artista de prueba,200000,AAA111\n\
+    Segunda,Artista de prueba,200000,\n\
+    Tercera (Live),Artista de prueba,200000,\n\
+    No existe,Nadie conocido,200000,\n";
+
+#[test]
+fn import_with_review() {
+    let t = T::new("importar");
+    *t.net.catalog.lock().unwrap() = vec![track("1", "Primera"), track("2", "Segunda"), track("3", "Tercera")];
+    let r = t.app.import_file("Mi lista.csv", CSV.as_bytes()).unwrap();
+    assert_eq!((r.len(), r[0].name.as_str(), r[0].total), (1, "Mi lista", 4));
+    let id = r[0].playlist;
+    t.until("buscarlas todas", |a| a.import_progress(id).unwrap().is_none_or(|p| p.pending == 0));
+    let titles = |a: &App| a.playlist(id).unwrap().iter().map(|e| e.song.title.clone()).collect::<Vec<_>>();
+    assert_eq!(titles(&t.app), ["Primera", "Segunda"]);
+    let review = t.app.review().unwrap();
+    assert_eq!(review.iter().map(|r| r.entry.wanted.title.as_str()).collect::<Vec<_>>(), ["Tercera (Live)", "No existe"]);
+    // Se elige una para la tercera y se descarta la otra.
+    t.app.accept_review(review[0].id, &track("3v", "Tercera (en directo)")).unwrap();
+    t.app.dismiss_review(review[1].id).unwrap();
+    assert_eq!(titles(&t.app), ["Primera", "Segunda", "Tercera (en directo)"]);
+    assert!(t.app.review().unwrap().is_empty());
+    assert!(t.events.lock().unwrap().iter().any(|e| matches!(e, Event::Import { playlist } if *playlist == id)));
+}
+
+#[test]
+fn import_survives_network_and_restart() {
+    let d = dir("importar-corte");
+    let net: Arc<Net> = Arc::default();
+    *net.catalog.lock().unwrap() = vec![track("1", "Primera"), track("2", "Segunda")];
+    *net.offline.lock().unwrap() = true;
+    let t = open(&d, net.clone());
+    let id = t.app.import_file("x.csv", CSV.as_bytes()).unwrap()[0].playlist;
+    sleep(Duration::from_millis(200));
+    assert_eq!(t.app.import_progress(id).unwrap().unwrap().pending, 4, "sin red no se da ninguna por perdida");
+    drop(t);
+    *net.offline.lock().unwrap() = false;
+    let t = open(&d, net);
+    t.until("seguir donde iba", |a| a.import_progress(id).unwrap().is_none_or(|p| p.pending == 0));
+    assert_eq!(t.app.playlist(id).unwrap().len(), 2);
+}
+
+#[test]
+fn import_links_and_bad_input() {
+    let t = T::new("enlaces");
+    *t.net.catalog.lock().unwrap() = vec![track("dQw4w9WgXcQ", "Del enlace")];
+    let r =
+        t.app.import_file("enlaces.txt", b"https://youtu.be/dQw4w9WgXcQ\nhttps://www.youtube.com/watch?v=aaaaaaaaaaa\n").unwrap();
+    t.until("los dos", |a| a.playlist(r[0].playlist).unwrap().len() == 2);
+    assert_eq!(t.app.playlist(r[0].playlist).unwrap()[0].song.title, "Del enlace");
+    assert!(t.app.import_link("https://open.spotify.com/playlist/x").unwrap_err().message.contains("CSV"));
+    assert!(t.app.import_link("hola").is_err());
+}
+
+fn lrc_reply(synced: &str) -> Vec<u8> {
+    serde_json::json!({
+        "id": 7, "trackName": "Canción a", "artistName": "Artista de prueba", "albumName": "", "duration": 200.0,
+        "instrumental": false, "plainLyrics": "x", "syncedLyrics": synced
+    })
+    .to_string()
+    .into_bytes()
+}
+
+#[test]
+fn lyrics_are_fetched_once_and_can_be_corrected() {
+    let t = T::new("letras");
+    // Texto inventado para la prueba.
+    let body = lrc_reply("[00:01.00]夜の空\n[00:05.00]二行目");
+    t.web.set("/api/get", Fake::Reply(200, body.clone()));
+    t.web.set("/api/search", Fake::Reply(200, [b"[", &body[..], b"]"].concat()));
+    let id = t.app.remember(&[track("a", "Canción a")]).unwrap()[0];
+    t.app.play(vec![id], Some(0));
+    // Se busca sola al sonar.
+    let t0 = Instant::now();
+    while !t.events.lock().unwrap().iter().any(|e| matches!(e, Event::Lyrics { song } if *song == id)) {
+        assert!(t0.elapsed() < Duration::from_secs(5));
+        sleep(Duration::from_millis(10));
+    }
+    let calls = t.web.calls.load(std::sync::atomic::Ordering::SeqCst);
+    let v = t.app.lyrics(id).unwrap();
+    assert_eq!((v.sync, v.lines.len(), v.source.as_deref(), v.chosen), (Quality::Line, 2, Some("lrclib"), false));
+    assert_eq!(v.lines[0].reading.as_ref().unwrap().latin, "yoru no sora");
+    assert_eq!(t.web.calls.load(std::sync::atomic::Ordering::SeqCst), calls, "ya estaba guardada");
+    // Lectura corregida, desfase y letra a mano.
+    let v = t.app.fix_reading(id, "空", "から").unwrap();
+    assert_eq!(v.lines[0].reading.as_ref().unwrap().latin, "yoru no kara");
+    t.app.lyrics_offset(id, -350).unwrap();
+    assert_eq!(t.app.lyrics(id).unwrap().offset_ms, -350);
+    let text = t.app.lyrics_text(id).unwrap().replace("二行目", "三行目");
+    let v = t.app.write_lyrics(id, &text).unwrap();
+    assert_eq!((v.lines[1].line.text.as_str(), v.chosen, v.source.as_deref()), ("三行目", true, Some("mano")));
+    assert_eq!((v.offset_ms, v.lines[1].line.start_ms), (-350, Some(5000)));
+    let v = t.app.reset_lyrics(id).unwrap();
+    assert_eq!((v.lines[1].line.text.as_str(), v.chosen), ("二行目", false));
+    let o = t.app.lyrics_options(id, Some("Canción a"), None).unwrap();
+    assert!(t.app.choose_lyrics(id, &o[0]).unwrap().chosen);
+}
+
+#[test]
+fn lyrics_missing_or_offline() {
+    let t = T::new("sin-letra");
+    let id = t.app.remember(&[track("a", "Canción a")]).unwrap()[0];
+    // Sin red es un error y no se apunta nada; si de verdad no hay, sí.
+    assert_eq!(t.app.lyrics(id).unwrap_err().kind, ErrorKind::Offline);
+    t.web.set("/api/get", Fake::Reply(404, b"{}".to_vec()));
+    t.web.set("/api/search", Fake::Reply(200, b"[]".to_vec()));
+    let v = t.app.lyrics(id).unwrap();
+    assert!(v.source.is_none() && v.lines.is_empty());
+    let calls = t.web.calls.load(std::sync::atomic::Ordering::SeqCst);
+    t.app.lyrics(id).unwrap();
+    assert_eq!(t.web.calls.load(std::sync::atomic::Ordering::SeqCst), calls);
+}
+
+#[test]
+fn folders_settings_and_devices() {
+    let t = T::new("ajustes");
+    let d = dir("ajustes-musica");
+    std::fs::write(d.join("no es música.mp3"), b"nada").unwrap();
+    let r = t.app.add_folder(d.to_str().unwrap()).unwrap();
+    assert_eq!((r.total, r.unreadable), (1, 1));
+    assert!(t.app.add_folder("Z:\\no\\existe").is_err());
+    t.app.add_folder(d.to_str().unwrap()).unwrap();
+    assert_eq!(t.app.folders().len(), 1);
+    t.app.remove_folder(d.to_str().unwrap()).unwrap();
+    assert!(t.app.folders().is_empty());
+    t.app.set_settings(&Settings { cache_mb: 1, close_to_tray: false, prefetch_lyrics: false }).unwrap();
+    assert_eq!(t.app.settings(), Settings { cache_mb: 100, close_to_tray: false, prefetch_lyrics: false });
+    t.app.set_device_delay(Some("cascos"), 180).unwrap();
+    assert_eq!((t.app.device_delay(Some("cascos")), t.app.device_delay(None)), (180, 0));
+    // Mandar órdenes con la app cerrada no la rompe.
+    t.app.close();
+    t.app.send(Command::Next);
+    assert_eq!(t.app.player().status, Status::Stopped);
+}

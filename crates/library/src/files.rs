@@ -106,6 +106,15 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>, depth: u32) -> std::io::Result<()> {
 }
 
 impl Library {
+    /// Deja de usar los archivos de una carpeta. Las canciones siguen, por si están en listas.
+    pub fn forget_folder(&self, dir: &Path) -> Result<()> {
+        self.db().execute(
+            "UPDATE source_ref SET available=0 WHERE source='local' AND substr(ext_id, 1, length(?1))=?1",
+            [prefix(dir)],
+        )?;
+        Ok(())
+    }
+
     /// Pone al día una carpeta de música. Solo lee los archivos nuevos o cambiados.
     pub fn scan(&self, dir: &Path, progress: &mut dyn FnMut(u32, u32)) -> Result<ScanResult> {
         let mut files = Vec::new();
@@ -179,7 +188,7 @@ impl Library {
             progress(((batch as u32 + 1) * 64).min(r.total), r.total);
         }
         // Los borrados se marcan, no se eliminan: la canción puede estar en listas.
-        let prefix = format!("{}{}", dir.to_string_lossy().trim_end_matches(['/', '\\']), std::path::MAIN_SEPARATOR);
+        let prefix = prefix(dir);
         let db = self.db();
         let gone: Vec<String> = db
             .prepare("SELECT ext_id FROM source_ref WHERE source='local' AND available=1 AND substr(ext_id, 1, length(?1))=?1")?
@@ -194,6 +203,10 @@ impl Library {
         r.removed = gone.len() as u32;
         Ok(r)
     }
+}
+
+fn prefix(dir: &Path) -> String {
+    format!("{}{}", dir.to_string_lossy().trim_end_matches(['/', '\\']), std::path::MAIN_SEPARATOR)
 }
 
 /// Grabación ya conocida que es la misma sin ninguna duda.
