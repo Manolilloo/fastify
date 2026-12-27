@@ -308,6 +308,9 @@ fn session_comes_back_after_closing() {
     one.wait("salto", |s| s.clock.position_ms >= 90_000.0);
     // Cierre brusco: solo cuenta lo que ya estuviera guardado.
     sleep(ms(150));
+    // Avanzar no vuelve a escribir la cola, que puede ser de miles de canciones.
+    let saved: serde_json::Value = one.lib.setting("session").unwrap();
+    assert!(saved["position_ms"].as_u64().unwrap() < 90_000);
     let two = Rig::with(r.dir.join("2"), Arc::new(Library::open(&path).unwrap().0), r.net.clone(), fast());
     let s = two.engine.state();
     assert_eq!((s.status, s.volume, s.has_next), (Status::Paused, 0.2, true));

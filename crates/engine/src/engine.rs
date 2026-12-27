@@ -215,9 +215,10 @@ struct Playing {
     from: Option<String>,
 }
 
+/// La última sesión. La cola solo se escribe cuando cambia; por dónde va, aparte en `position`, cada poco.
 #[derive(serde::Serialize, serde::Deserialize)]
-struct Session {
-    queue: Queue,
+struct Session<Q> {
+    queue: Q,
     position_ms: u32,
 }
 
@@ -262,6 +263,8 @@ struct Actor {
     shown: PlayerState,
     shown_queue: (Vec<Item>, Option<usize>),
     current_song: Option<Song>,
+    /// La cola que ya está guardada.
+    saved: Option<Queue>,
 }
 
 const MAX_FAILURES: u32 = 4;
@@ -272,7 +275,10 @@ impl Actor {
         let lib = &d.library;
         let seed = Clock::now_ms() as u64;
         let (q, resume_ms) =
-            lib.setting::<Session>("session").map_or_else(|| (Queue::new(seed), 0), |s| (s.queue, s.position_ms));
+            lib.setting::<Session<Queue>>("session").map_or_else(|| (Queue::new(seed), 0), |s| (s.queue, s.position_ms));
+        // Es posterior a la cola guardada, si habla de la misma canción.
+        let later = lib.setting::<(Option<u64>, u32)>("position").filter(|p| p.0 == q.current().map(|i| i.uid));
+        let resume_ms = later.map_or(resume_ms, |p| p.1);
         let volume = lib.setting("volume").unwrap_or(0.5f32).clamp(0.0, 1.0);
         let device = lib.setting::<Option<String>>("device").flatten();
         let check_at = (!d.timing.check.is_zero()).then(|| {
@@ -316,6 +322,7 @@ impl Actor {
             shown: PlayerState::default(),
             shown_queue: (Vec::new(), None),
             current_song: None,
+            saved: None,
             d,
         }
     }
@@ -976,8 +983,13 @@ impl Actor {
     }
 
     fn save(&mut self) {
-        let s = Session { queue: self.q.clone(), position_ms: self.position() };
-        let _ = self.d.library.set_setting("session", &s);
+        let position_ms = self.position();
+        if self.saved.as_ref() != Some(&self.q)
+            && self.d.library.set_setting("session", &Session { queue: &self.q, position_ms }).is_ok()
+        {
+            self.saved = Some(self.q.clone());
+        }
+        let _ = self.d.library.set_setting("position", &(self.q.current().map(|i| i.uid), position_ms));
     }
 
     fn snapshot(&self) -> PlayerState {
