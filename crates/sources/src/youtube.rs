@@ -2,7 +2,7 @@
 //! No es una API pública: todo lo que se lee aquí puede cambiar sin aviso, así que nada se da por supuesto.
 
 use crate::{
-    AlbumHit, AlbumPage, ArtistHit, ArtistPage, Catalog, PlaylistPage, SearchKind, SearchResults,
+    AlbumHit, AlbumPage, ArtistHit, ArtistPage, Catalog, Names, PlaylistPage, SearchKind, SearchResults,
     gate::{Gate, Pace},
     http::{Http, Request, check_status},
 };
@@ -31,10 +31,14 @@ impl YouTube {
         Self { pace: Pace::Background, ..self.clone() }
     }
 
-    fn call(&self, endpoint: &str, mut body: Value) -> Result<Value, SourceError> {
-        // En inglés las etiquetas («Song», «Album») son estables; los títulos no se traducen.
+    fn call(&self, endpoint: &str, body: Value) -> Result<Value, SourceError> {
+        // En inglés las etiquetas («Song», «Album») son estables. Los artistas y algún título sí se traducen: `names`.
+        self.call_in("en", endpoint, body)
+    }
+
+    fn call_in(&self, lang: &str, endpoint: &str, mut body: Value) -> Result<Value, SourceError> {
         body["context"] =
-            json!({"client": {"clientName": "WEB_REMIX", "clientVersion": "1.20261215.01.00", "hl": "en", "gl": "ES"}});
+            json!({"client": {"clientName": "WEB_REMIX", "clientVersion": "1.20261215.01.00", "hl": lang, "gl": "ES"}});
         let req = Request::post(format!("{BASE}{endpoint}?prettyPrint=false"), body.to_string().into_bytes())
             .header("Content-Type", "application/json")
             .header("Origin", "https://music.youtube.com")
@@ -168,6 +172,21 @@ impl Catalog for YouTube {
         let title = joined(&h["title"]);
         let (tracks, unavailable) = self.shelf(d)?;
         Ok(PlaylistPage { id: id.into(), title, tracks, unavailable })
+    }
+
+    fn names(&self, id: &str, lang: &str) -> Result<Option<Names>, SourceError> {
+        let d = self.call_in(lang, "next", json!({"videoId": id}))?;
+        let mut rows = Vec::new();
+        walk(&d, "playlistPanelVideoRenderer", &mut rows);
+        Ok(rows.into_iter().find(|r| r["videoId"].as_str() == Some(id)).map(|r| {
+            // «Artista, Otro • Disco • 2025»: los nombres están antes del primer punto y no siempre enlazan.
+            let line = joined(&r["longBylineText"]);
+            let mut artists: Vec<String> = artist_runs(&r["longBylineText"]).into_iter().map(|a| a.name).collect();
+            if artists.is_empty() {
+                artists.extend(line.split(" • ").next().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()));
+            }
+            Names { title: joined(&r["title"]), artists }
+        }))
     }
 }
 

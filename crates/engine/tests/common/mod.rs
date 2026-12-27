@@ -14,7 +14,7 @@ use mp_engine::{
 use mp_library::{Library, Opened};
 use mp_lyrics::lrclib::LrcLib;
 use mp_sources::{
-    AlbumPage, ArtistPage, Catalog, Playable, PlaylistPage, Resolver, SearchKind, SearchResults,
+    AlbumPage, ArtistPage, Catalog, Names, Playable, PlaylistPage, Resolver, SearchKind, SearchResults,
     http::{Http, Request, Response},
 };
 use mp_sources::{gate::Gate, http::FakeHttp};
@@ -48,6 +48,9 @@ pub struct Net {
     /// Cuánto tarda cada trozo.
     pub drip: Mutex<Duration>,
     pub free: Mutex<Option<u64>>,
+    /// Nombre del artista en su idioma.
+    pub native: Mutex<Option<String>>,
+    pub native_calls: Mutex<u32>,
 }
 
 /// Lo que trae el audio de mentira en cada posición.
@@ -127,6 +130,11 @@ impl Catalog for Net {
         self.check()?;
         let tracks = if k == SearchKind::Songs { self.catalog.lock().unwrap().clone() } else { vec![] };
         Ok(SearchResults { tracks, ..Default::default() })
+    }
+    fn names(&self, _: &str, _: &str) -> Result<Option<Names>, SourceError> {
+        *self.native_calls.lock().unwrap() += 1;
+        self.check()?;
+        Ok(self.native.lock().unwrap().clone().map(|a| Names { title: "Canción a".into(), artists: vec![a] }))
     }
     fn album(&self, _: &str) -> Result<AlbumPage, SourceError> {
         unimplemented!()

@@ -156,6 +156,28 @@ fn lyrics_are_fetched_once_and_can_be_corrected() {
 }
 
 #[test]
+fn lyrics_under_the_original_name() {
+    let t = T::new("letras-nombre");
+    let rec =
+        String::from_utf8(lrc_reply("[00:01.00]夜の空\n[00:05.00]二行目")).unwrap().replace("Artista de prueba", "見本の歌手");
+    t.web.set("artist_name=Artista", Fake::Reply(200, b"[]".to_vec()));
+    t.web.set("?q=", Fake::Reply(200, b"[]".to_vec()));
+    t.web.set("track_name=", Fake::Reply(200, format!("[{rec}]").into_bytes()));
+    let ids = t.app.remember(&[track("a", "Canción a"), track("b", "Canción a")]).unwrap();
+    // Si no se puede preguntar el nombre, no se da por «sin letra»: se probará luego.
+    *t.net.offline.lock().unwrap() = true;
+    assert_eq!(t.app.lyrics(ids[0]).unwrap_err().kind, ErrorKind::Offline);
+    assert!(!t.app.lyrics_options(ids[0], None, None).unwrap()[0].trusted);
+    *t.net.offline.lock().unwrap() = false;
+    *t.net.native.lock().unwrap() = Some("見本の歌手".into());
+    assert_eq!(t.app.lyrics(ids[0]).unwrap().lines.len(), 2);
+    // Aprendido: con otra canción suya no se vuelve a preguntar.
+    let n = *t.net.native_calls.lock().unwrap();
+    assert_eq!(t.app.lyrics(ids[1]).unwrap().lines.len(), 2);
+    assert_eq!(*t.net.native_calls.lock().unwrap(), n);
+}
+
+#[test]
 fn lyrics_missing_or_offline() {
     let t = T::new("sin-letra");
     let id = t.app.remember(&[track("a", "Canción a")]).unwrap()[0];

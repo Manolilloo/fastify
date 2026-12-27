@@ -64,6 +64,15 @@ fn album_plays_the_song_and_not_its_video() {
 }
 
 #[test]
+fn names_as_written_at_home() {
+    let n = |f: &str, id: &str, lang| yt(FakeHttp::default().file("/next", dir().join(f))).names(id, lang).unwrap();
+    assert_eq!(n("nombre-ja.json", "m2RxinPd0gQ", "ja").unwrap().artists, ["梅田サイファー"]);
+    let k = n("nombre-ko.json", "eH6aQDDa0iU", "ko").unwrap();
+    assert_eq!((k.title.as_str(), k.artists), ("십이월 이십오일의 고백", vec!["정승환".to_string()]));
+    assert_eq!(n("nombre-ko.json", "otrootrootr", "ko"), None, "solo vale la respuesta de ese vídeo");
+}
+
+#[test]
 fn artist() {
     let p = yt(FakeHttp::default().file("/browse", dir().join("artista.json"))).artist("UCx").unwrap();
     assert_eq!(p.artist.name, "YOASOBI");

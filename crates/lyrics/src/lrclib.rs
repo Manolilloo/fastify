@@ -7,9 +7,12 @@ use crate::{
 use mp_core::{
     ArtistRef, ErrorKind, SourceError, SourceRef, Track,
     matching::{Verdict, Wanted, compare, parse_title},
-    text::scripts,
+    text::{fold, is_han, is_hangul, is_hiragana, is_katakana, scripts},
 };
-use mp_sources::http::{Http, Request, fetch};
+use mp_sources::{
+    Names,
+    http::{Http, Request, fetch},
+};
 use serde::{Deserialize, Serialize};
 use std::{
     sync::{Arc, Mutex},
@@ -88,37 +91,133 @@ impl LrcLib {
 
     /// Letras posibles, la mejor primero. Vacío si no hay ninguna.
     pub fn find(&self, w: &Wanted) -> Result<Vec<Candidate>, SourceError> {
+        self.find_with(w, &[], &mut |_| Ok(None))
+    }
+
+    /// Igual, sabiendo otros nombres del artista. `names` da el título y los artistas en otro idioma, y solo se
+    /// llama si con lo demás no hay ninguna de fiar.
+    pub fn find_with(
+        &self,
+        w: &Wanted,
+        aliases: &[String],
+        names: &mut dyn FnMut(&str) -> Result<Option<Names>, SourceError>,
+    ) -> Result<Vec<Candidate>, SourceError> {
+        let title = search_title(&w.title);
         let artist = w.artists.first().map(String::as_str).unwrap_or_default();
-        let base = parse_title(&w.title);
-        // Los títulos dobles de YouTube («打上花火 - Uchiagehanabi») no existen en LRCLIB: se busca el primero.
-        let title = if base.tags.is_empty() { first_name(&w.title) } else { w.title.clone() };
-        let mut all = self.search(&format!("/search?track_name={}&artist_name={}", enc(&title), enc(artist)), w)?;
-        if !all.iter().any(|c| c.trusted) {
-            // Con el artista escrito de otra manera, la búsqueda general encuentra más.
-            let q = format!("{title} {artist}");
-            for c in self.search(&format!("/search?q={}", enc(q.trim())), w)? {
-                if !all.iter().any(|a| a.id == c.id) {
-                    all.push(c);
-                }
+        let mut s = Search { lib: self, wants: vec![w.clone()], found: Vec::new() };
+        if s.ask(&by_name(&title, artist))? {
+            return Ok(s.done());
+        }
+        for a in aliases {
+            s.wants.push(Wanted { artists: vec![a.clone()], ..w.clone() });
+            if s.ask(&by_name(&title, a))? {
+                return Ok(s.done());
             }
         }
+        // Con el artista escrito de otra manera, la búsqueda general encuentra más.
+        if s.ask(&format!("/search?q={}", enc(format!("{title} {artist}").trim())))? || artist.is_empty() {
+            return Ok(s.done());
+        }
+        // YouTube da «UMEDA CYPHER» y la letra está como «梅田サイファー»: por el título sale, pero sin confirmar.
+        if s.ask(&by_name(&title, ""))? {
+            return Ok(s.done());
+        }
+        for lang in s.languages() {
+            let Some(n) = names(lang)? else { continue };
+            let Some(first) = n.artists.first().cloned() else { continue };
+            let known = |x: &Wanted| fold(&x.artists.join(" ")) == fold(&n.artists.join(" "));
+            let (same_title, same_artist) = (fold(&n.title) == fold(&w.title), s.wants.iter().any(known));
+            if same_title && same_artist {
+                continue;
+            }
+            s.wants.push(Wanted { artists: n.artists.clone(), ..w.clone() });
+            s.wants.push(Wanted { title: n.title.clone(), artists: n.artists, ..w.clone() });
+            // Puede que ya estuviera entre las que salieron por el título.
+            if s.sure() || s.ask(&by_name(&search_title(&n.title), &first))? {
+                break;
+            }
+        }
+        Ok(s.done())
+    }
+
+    /// Búsqueda escrita por el usuario: se enseña todo lo que salga, aunque no se parezca a la canción.
+    pub fn by_hand(&self, w: &Wanted) -> Result<Vec<Candidate>, SourceError> {
+        let artist = w.artists.first().map(String::as_str).unwrap_or_default();
+        let mut all = self.search(&by_name(&w.title, artist))?;
+        if all.is_empty() {
+            all = self.search(&format!("/search?q={}", enc(format!("{} {artist}", w.title).trim())))?;
+        }
+        let mut all: Vec<Candidate> = all.iter().filter_map(|r| candidate(r, std::slice::from_ref(w), true)).collect();
         rank(&mut all, w);
         Ok(all)
     }
 
-    fn search(&self, path: &str, w: &Wanted) -> Result<Vec<Candidate>, SourceError> {
+    fn search(&self, path: &str) -> Result<Vec<Record>, SourceError> {
         let v = self.get(path)?;
-        let r: Vec<Record> = serde_json::from_slice(&v)
-            .map_err(|e| SourceError::new(ErrorKind::Outdated, format!("LRCLIB ha respondido algo ilegible: {e}")))?;
-        Ok(r.into_iter().filter_map(|r| candidate(r, w)).collect())
+        serde_json::from_slice(&v)
+            .map_err(|e| SourceError::new(ErrorKind::Outdated, format!("LRCLIB ha respondido algo ilegible: {e}")))
     }
+}
+
+/// Lo que se lleva encontrado, y todas las formas de escribir la canción que se conocen.
+struct Search<'a> {
+    lib: &'a LrcLib,
+    wants: Vec<Wanted>,
+    found: Vec<Record>,
+}
+
+impl Search<'_> {
+    /// Hace una búsqueda. Cierto si ya hay alguna de fiar.
+    fn ask(&mut self, path: &str) -> Result<bool, SourceError> {
+        for r in self.lib.search(path)? {
+            if !self.found.iter().any(|f| f.id == r.id) {
+                self.found.push(r);
+            }
+        }
+        Ok(self.sure())
+    }
+
+    fn done(&self) -> Vec<Candidate> {
+        let mut all: Vec<Candidate> = self.found.iter().filter_map(|r| candidate(r, &self.wants, false)).collect();
+        rank(&mut all, &self.wants[0]);
+        all
+    }
+
+    fn sure(&self) -> bool {
+        self.done().iter().any(|c| c.trusted)
+    }
+
+    /// En qué idiomas preguntar el nombre original, según el título y las que cuadran en título y duración.
+    fn languages(&self) -> &'static [&'static str] {
+        let near = self.done().into_iter().map(|c| c.artist);
+        let text = near.chain([self.wants[0].title.clone()]).collect::<String>();
+        if text.chars().any(is_hangul) {
+            &["ko"]
+        } else if text.chars().any(|c| is_hiragana(c) || is_katakana(c)) {
+            &["ja"]
+        } else if text.chars().any(is_han) {
+            &["ja", "zh-TW"]
+        } else {
+            &["ja", "ko"]
+        }
+    }
+}
+
+fn by_name(title: &str, artist: &str) -> String {
+    let artist = if artist.is_empty() { String::new() } else { format!("&artist_name={}", enc(artist)) };
+    format!("/search?track_name={}{artist}", enc(title))
+}
+
+/// Los títulos dobles de YouTube («打上花火 - Uchiagehanabi») no existen en LRCLIB: se busca el primero.
+fn search_title(t: &str) -> String {
+    if parse_title(t).tags.is_empty() { first_name(t) } else { t.to_string() }
 }
 
 /// Primer nombre de un título doble, sin colaboraciones ni paréntesis que no describan una versión.
 fn first_name(t: &str) -> String {
     let cut = t.split(" - ").next().unwrap_or(t);
     let low = cut.to_lowercase();
-    let end = ["(feat", "(ft.", "(with ", "[feat", " feat. "].iter().filter_map(|m| low.find(m)).min();
+    let end = ["(feat", "(ft.", "(with ", "[feat", "（feat", " feat. "].iter().filter_map(|m| low.find(m)).min();
     match end {
         Some(i) if low.len() == cut.len() && i > 0 => cut[..i].trim().to_string(),
         _ => cut.trim().to_string(),
@@ -153,8 +252,8 @@ fn read(r: &Record) -> Option<Lyrics> {
     (!best.lines.iter().all(|l| l.text.is_empty())).then_some(best)
 }
 
-fn candidate(r: Record, w: &Wanted) -> Option<Candidate> {
-    let lyrics = read(&r)?;
+/// `wants`: la canción con cada nombre que se le conoce. `every`: también las que no se parecen.
+fn candidate(r: &Record, wants: &[Wanted], every: bool) -> Option<Candidate> {
     let t = Track {
         title: r.track_name.clone().unwrap_or_default(),
         artists: vec![ArtistRef { name: r.artist_name.clone().unwrap_or_default(), id: None }],
@@ -165,19 +264,30 @@ fn candidate(r: Record, w: &Wanted) -> Option<Candidate> {
         source: SourceRef { source: "lrclib".into(), id: r.id.to_string() },
         video: false,
     };
-    let m = compare(w, &t);
-    // Con el tiempo clavado, el nombre en otro alfabeto se acepta: la búsqueda ya ha casado lo demás.
-    let near = matches!((w.duration_ms, t.duration_ms), (Some(a), Some(b)) if a.abs_diff(b) <= 3000);
-    let trusted = m.verdict == Verdict::Sure || (near && m.verdict == Verdict::Doubtful && m.same_name);
-    (m.verdict != Verdict::No || near).then(|| Candidate {
+    let near = matches!((wants[0].duration_ms, t.duration_ms), (Some(a), Some(b)) if a.abs_diff(b) <= 3000);
+    let fit = |w: &Wanted| {
+        let m = compare(w, &t);
+        // Con el tiempo clavado basta con que cuadre lo demás, pero el artista hay que haberlo confirmado:
+        // dos canciones distintas pueden llamarse y durar igual.
+        let trusted = !w.artists.is_empty()
+            && !m.artist_unverified
+            && (m.verdict == Verdict::Sure || (near && m.verdict == Verdict::Doubtful && m.same_name));
+        (trusted, m)
+    };
+    let (trusted, m) =
+        wants.iter().map(fit).max_by(|a, b| (a.0, a.1.verdict).cmp(&(b.0, b.1.verdict)).then(a.1.score.total_cmp(&b.1.score)))?;
+    if !(every || near || m.verdict != Verdict::No) {
+        return None;
+    }
+    Some(Candidate {
         id: r.id.to_string(),
         title: t.title.clone(),
         artist: t.artist_line(),
-        album: r.album_name,
+        album: r.album_name.clone(),
         duration_ms: t.duration_ms,
         score: m.score,
         trusted,
-        lyrics,
+        lyrics: read(r)?,
     })
 }
 
@@ -274,7 +384,72 @@ mod tests {
         assert_eq!(first_name("Worth It (feat. Kid Ink)"), "Worth It");
         let (l, h) = lib(serde_json::json!([]), serde_json::json!([]));
         assert!(l.find(&want("Nada", "Nadie", 100)).unwrap().is_empty());
-        assert_eq!(h.calls.load(Ordering::Relaxed), 2);
+        assert_eq!(h.calls.load(Ordering::Relaxed), 3);
+    }
+
+    fn floor(second: serde_json::Value) -> (LrcLib, Arc<FakeHttp>) {
+        let real = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../pruebas/lrclib-floor-killer.json");
+        let h = Arc::new(
+            FakeHttp::default()
+                .on("artist_name=", Fake::Reply(200, b"[]".to_vec()))
+                .on("?q=", Fake::Reply(200, second.to_string().into_bytes()))
+                .file("track_name=", real),
+        );
+        (LrcLib::new(h.clone()).without_waiting(), h)
+    }
+    const OURS: [&str; 3] = ["31344090", "41959924", "39673389"];
+
+    #[test]
+    fn original_name_of_the_artist() {
+        let (l, h) = floor(serde_json::json!([]));
+        let w = want("FLOOR KILLER (feat. Cosaqu, KennyDoes, TAKE-M & peko)", "UMEDA CYPHER", 185);
+        // Sin confirmar quién es, salen pero dudosas.
+        let c = l.find(&w).unwrap();
+        assert!(OURS.iter().all(|i| c.iter().any(|c| c.id == *i)));
+        assert!(!c.iter().any(|c| c.trusted), "sin confirmar el artista no se pone sola");
+        let mut asked = Vec::new();
+        h.calls.store(0, Ordering::Relaxed);
+        let c = l
+            .find_with(&w, &[], &mut |lang| {
+                asked.push(lang.to_string());
+                let title = "FLOOR KILLER（feat. Cosaqu、KennyDoes、テークエム、peko）".into();
+                Ok(Some(Names { title, artists: vec!["梅田サイファー".into()] }))
+            })
+            .unwrap();
+        assert!(c[0].trusted && OURS.contains(&c[0].id.as_str()) && c[0].lyrics.sync == Sync::Line);
+        assert_eq!(c.iter().filter(|c| c.trusted).count(), 3, "ni la instrumental ni las de otros");
+        assert_eq!((asked, h.calls.load(Ordering::Relaxed)), (vec!["ja".to_string()], 3), "la letra ya había salido");
+        // Con el nombre ya sabido no hace falta preguntar.
+        let c = l.find_with(&w, &["梅田サイファー".into()], &mut |_| panic!("ya se sabe")).unwrap();
+        assert!(c[0].trusted);
+    }
+
+    #[test]
+    fn same_title_by_others_stays_theirs() {
+        let native = |a: &str| {
+            let a = a.to_string();
+            move |_: &str| Ok(Some(Names { title: "Floor Killer".into(), artists: vec![a.clone()] }))
+        };
+        // La de Norton Beat no está en LRCLIB: se queda sin letra, no con la de otro.
+        let (l, _) = floor(serde_json::json!([]));
+        let c = l.find_with(&want("Floor Killer", "Norton Beat", 215), &[], &mut native("Norton Beat")).unwrap();
+        assert!(!c.iter().any(|c| c.trusted), "{c:?}");
+        // Ni aunque durase lo mismo.
+        let c = l.find_with(&want("Floor Killer", "Norton Beat", 184), &[], &mut native("Norton Beat")).unwrap();
+        assert!(!c.iter().any(|c| c.trusted), "{c:?}");
+        // La de Merm4id coge la suya y nunca la nuestra.
+        let c = l.find_with(&want("Floor Killer", "Merm4id", 338), &[], &mut native("Merm4id")).unwrap();
+        assert!(c[0].trusted && c[0].artist.to_lowercase().starts_with("merm4id"));
+        assert!(!c.iter().any(|c| c.trusted && OURS.contains(&c.id.as_str())));
+    }
+
+    #[test]
+    fn typed_by_hand() {
+        let (l, _) = floor(serde_json::json!([]));
+        let w = Wanted { title: "Floor Killer".into(), duration_ms: Some(1000), ..Default::default() };
+        let c = l.by_hand(&w).unwrap();
+        assert_eq!(c.len(), 19, "se enseña todo");
+        assert!(!c.iter().any(|c| c.trusted), "sin artista, ninguna es segura");
     }
 
     #[test]

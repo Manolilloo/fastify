@@ -95,4 +95,14 @@ pub trait Catalog: Send + Sync {
     fn album(&self, id: &str) -> Result<AlbumPage, SourceError>;
     fn artist(&self, id: &str) -> Result<ArtistPage, SourceError>;
     fn playlist(&self, id: &str) -> Result<PlaylistPage, SourceError>;
+    /// Título y artistas de una canción tal como se escriben en un idioma (`ja`, `ko`, `zh-TW`).
+    fn names(&self, _id: &str, _lang: &str) -> Result<Option<Names>, SourceError> {
+        Ok(None)
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Names {
+    pub title: String,
+    pub artists: Vec<String>,
 }

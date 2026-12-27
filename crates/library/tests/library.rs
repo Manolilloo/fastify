@@ -307,6 +307,18 @@ fn killed_while_writing() {
 }
 
 #[test]
+fn other_names_of_an_artist() {
+    let l = Library::in_memory().unwrap();
+    let a = ArtistRef { name: "UMEDA CYPHER".into(), id: Some("UCx".into()) };
+    l.add_alias(&a, "umeda cypher").unwrap();
+    assert!(l.aliases(&a).unwrap().is_empty(), "el mismo nombre no es otro nombre");
+    l.add_alias(&a, "梅田サイファー").unwrap();
+    l.add_alias(&a, "梅田サイファー").unwrap();
+    assert_eq!(l.aliases(&a).unwrap(), ["梅田サイファー"]);
+    assert!(l.aliases(&ArtistRef { id: None, ..a }).unwrap().is_empty());
+}
+
+#[test]
 fn downloads_queue() {
     use mp_library::DownloadState::*;
     let l = Library::in_memory().unwrap();

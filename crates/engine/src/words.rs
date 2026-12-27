@@ -9,6 +9,7 @@ use mp_lyrics::{
     lrclib::{Candidate, LrcLib},
     reading::{LineReading, read_line},
 };
+use mp_sources::Catalog;
 use serde::Serialize;
 use std::{
     path::Path,
@@ -44,6 +45,7 @@ pub struct LyricsView {
 pub struct Words {
     lib: Arc<Library>,
     lrclib: LrcLib,
+    catalog: Arc<dyn Catalog>,
     /// De una en una: si la piden a la vez la interfaz y la precarga, se busca una sola vez.
     busy: Mutex<()>,
 }
@@ -53,8 +55,8 @@ fn db(e: DbError) -> SourceError {
 }
 
 impl Words {
-    pub fn new(lib: Arc<Library>, lrclib: LrcLib) -> Self {
-        Self { lib, lrclib, busy: Mutex::default() }
+    pub fn new(lib: Arc<Library>, lrclib: LrcLib, catalog: Arc<dyn Catalog>) -> Self {
+        Self { lib, lrclib, catalog, busy: Mutex::default() }
     }
 
     fn known(&self, song: i64) -> Result<Option<StoredLyrics>, SourceError> {
@@ -90,12 +92,32 @@ impl Words {
                 return self.lib.set_lyrics(id, "archivo", None, Some(&l), false).map_err(db);
             }
         }
-        let found = self.lrclib.find(&wanted(&song))?;
+        let found = self.find(&song, true)?;
         match found.iter().find(|c| c.trusted) {
             Some(c) => self.lib.set_lyrics(id, "lrclib", Some(&c.id), Some(&c.lyrics), false),
             None => self.lib.set_lyrics(id, "ninguna", None, None, false),
         }
         .map_err(db)
+    }
+
+    /// `strict`: si no se puede preguntar el nombre original, falla en vez de dar la canción por «sin letra».
+    fn find(&self, song: &Song, strict: bool) -> Result<Vec<Candidate>, SourceError> {
+        let artist = song.artists.first();
+        let aliases = artist.map(|a| self.lib.aliases(a)).transpose().map_err(db)?.unwrap_or_default();
+        let video = song.sources.iter().find(|s| s.source == "youtube").map(|s| s.id.as_str());
+        self.lrclib.find_with(&wanted(song), &aliases, &mut |lang| {
+            let Some(id) = video else { return Ok(None) };
+            match self.catalog.names(id, lang) {
+                Ok(n) => {
+                    if let (Some(a), Some(name)) = (artist, n.as_ref().and_then(|n| n.artists.first())) {
+                        self.lib.add_alias(a, name).map_err(db)?;
+                    }
+                    Ok(n)
+                }
+                Err(e) if strict && e.kind.retryable() => Err(e),
+                Err(_) => Ok(None),
+            }
+        })
     }
 
     fn view(&self, id: i64) -> Result<LyricsView, SourceError> {
@@ -119,16 +141,21 @@ impl Words {
         })
     }
 
-    /// Todas las que podrían ser, para elegir otra. `text` cambia lo que se busca.
+    /// Todas las que podrían ser, para elegir otra. Con `title` o `artist` se busca justo eso; un artista vacío
+    /// busca solo por título.
     pub fn options(&self, id: i64, title: Option<&str>, artist: Option<&str>) -> Result<Vec<Candidate>, SourceError> {
-        let mut w = wanted(&self.song(id)?);
+        let song = self.song(id)?;
+        if title.is_none() && artist.is_none() {
+            return self.find(&song, false);
+        }
+        let mut w = wanted(&song);
         if let Some(t) = title.filter(|t| !t.trim().is_empty()) {
             w.title = t.trim().into();
         }
-        if let Some(a) = artist.filter(|t| !t.trim().is_empty()) {
-            w.artists = vec![a.trim().into()];
+        if let Some(a) = artist {
+            w.artists = Some(a.trim().to_string()).filter(|a| !a.is_empty()).into_iter().collect();
         }
-        self.lrclib.find(&w)
+        self.lrclib.by_hand(&w)
     }
 
     pub fn choose(&self, id: i64, c: &Candidate) -> Result<LyricsView, SourceError> {

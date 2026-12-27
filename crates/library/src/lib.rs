@@ -21,7 +21,7 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-const MIGRATIONS: &[&str] = &[include_str!("schema.sql"), include_str!("downloads.sql")];
+const MIGRATIONS: &[&str] = &[include_str!("schema.sql"), include_str!("downloads.sql"), include_str!("names.sql")];
 const BACKUPS: usize = 3;
 const DAY: i64 = 86_400;
 

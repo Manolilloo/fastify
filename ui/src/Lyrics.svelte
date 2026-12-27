@@ -10,6 +10,8 @@
   let view = $state<View | null>(null);
   let delay = $state(0);
   let options = $state<Option[]>([]);
+  /** Lo que se busca en «Otra letra». */
+  let ask = $state<{ title: string; artist: string; busy: boolean } | null>(null);
   let edit = $state<string | null>(null);
   let now = $state(0);
   let box = $state<HTMLElement>();
@@ -19,7 +21,7 @@
 
   $effect(() => {
     app.lyrics;
-    [view, options, edit] = [null, [], null];
+    [view, options, edit, ask] = [null, [], null, null];
     const id = song;
     if (id) api<View>("lyrics", { song: id }).then((v) => id === song && (view = v ?? null));
   });
@@ -42,8 +44,18 @@
 
   const change = async (cmd: string, args: Record<string, unknown> = {}) => {
     const v = await api<View>(cmd, { song, ...args });
-    if (v) [view, options, edit] = [v, [], null];
+    if (v) [view, options, edit, ask] = [v, [], null, null];
   };
+  /** Sin nada escrito, lo que encuentra sola; escrito, justo eso. */
+  async function search(typed: boolean) {
+    const s = app.player?.song;
+    if (!s) return;
+    ask ??= { title: s.title, artist: s.artists[0]?.name ?? "", busy: false };
+    ask.busy = true;
+    const r = await api<Option[]>("lyrics_options", { song: s.id, title: typed ? ask.title : null, artist: typed ? ask.artist : null });
+    if (s.id !== song || !ask) return;
+    [options, ask.busy] = [r ?? [], false];
+  }
   const offset = async (ms: number) => {
     if (view && (await api("lyrics_offset", { song, ms })) !== undefined) view.offset_ms = ms;
   };
@@ -62,10 +74,19 @@
     · Retraso del dispositivo:
     <input type="number" step="10" value={delay} style="width: 70px" aria-label="Retraso del dispositivo"
       onchange={(e) => { delay = +e.currentTarget.value; api("set_device_delay", { device, ms: delay }); }} /> ms
-    · <button onclick={async () => (options = (await api<Option[]>("lyrics_options", { song, title: null, artist: null })) ?? [])}>Otra letra</button>
+    · <button onclick={() => search(false)}>Otra letra</button>
     <button onclick={async () => (edit = (await api<string>("lyrics_text", { song })) ?? "")}>Escribir a mano</button>
     <button onclick={() => change("reset_lyrics")}>Volver a la automática</button>
   </p>
+  {#if ask}
+    <form onsubmit={(e) => { e.preventDefault(); search(true); }}>
+      <input bind:value={ask.title} size="30" aria-label="Título" placeholder="Título" />
+      <input bind:value={ask.artist} size="24" aria-label="Artista" placeholder="Artista (vacío, cualquiera)" />
+      <button disabled={ask.busy || !ask.title.trim()}>Buscar letra</button>
+      <button type="button" onclick={() => ([ask, options] = [null, []])}>Cerrar</button>
+      {ask.busy ? "Buscando…" : options.length ? `${options.length} encontradas` : "Ninguna"}
+    </form>
+  {/if}
   {#each options as o}
     <div><button onclick={() => change("choose_lyrics", { option: o })}>Usar</button>
       {o.title} — {o.artist} · {time(o.duration_ms)} · {o.lyrics.sync} {o.trusted ? "" : "· dudosa"}</div>

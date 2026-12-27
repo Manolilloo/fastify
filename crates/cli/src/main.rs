@@ -1,7 +1,7 @@
 //! Programa de consola para probar la lógica sin ventana.
 
-use mp_core::Track;
 use mp_core::format_ms;
+use mp_core::{Track, matching::Wanted};
 use mp_engine::{App, Command, Event, Paths, Status};
 use mp_sources::{
     Catalog, Resolver, SearchKind,
@@ -29,7 +29,7 @@ fn main() {
         ["salidas", folder] => outputs(folder),
         _ => {
             eprintln!(
-                "Uso:\n  mp buscar <texto>\n  mp abrir <id de vídeo>\n  mp emparejar <lista.csv> <salida.json>\n  mp letras <lista.csv> <salida.json>\n  mp sonar <emparejado.json> <salida.json> <cuántas>   mide cuánto tarda en sonar cada una\n  mp larga <emparejado.json> <minutos>                 suena sin parar y apunta cada corte\n  mp salidas <carpeta con música>                      pasa por todas las salidas de audio sin parar\nCon MP_SILENT=1 no sale sonido por los altavoces."
+                "Uso:\n  mp buscar <texto>\n  mp abrir <id de vídeo>\n  mp emparejar <lista.csv> <salida.json>\n  mp letras <emparejado.json> <salida.json>\n  mp sonar <emparejado.json> <salida.json> <cuántas>   mide cuánto tarda en sonar cada una\n  mp larga <emparejado.json> <minutos>                 suena sin parar y apunta cada corte\n  mp salidas <carpeta con música>                      pasa por todas las salidas de audio sin parar\nCon MP_SILENT=1 no sale sonido por los altavoces."
             );
             std::process::exit(2);
         }
@@ -88,12 +88,26 @@ fn match_file(file: &str, out: &str) -> R {
 
 /// Mide qué letras hay para una lista. Guarda cifras, no letras.
 fn lyrics_file(file: &str, out: &str) -> R {
-    let lists = import::parse_file(file, &std::fs::read(file)?)?;
-    let lib = mp_lyrics::lrclib::LrcLib::new(Arc::new(RealHttp::default()));
+    let list: Vec<serde_json::Value> = serde_json::from_slice(&std::fs::read(file)?)?;
+    let (lib, cat) = (mp_lyrics::lrclib::LrcLib::new(Arc::new(RealHttp::default())), yt());
     let mut rows = Vec::new();
-    for e in lists.iter().flat_map(|l| &l.entries) {
-        let w = &e.wanted;
-        rows.push(match lib.find(w) {
+    let tracks = list.iter().filter_map(|r| serde_json::from_value::<Track>(r["found"]["candidates"][0]["track"].clone()).ok());
+    for t in tracks {
+        // Con los nombres que da YouTube, como hace la app.
+        let w = &Wanted {
+            title: t.title.clone(),
+            artists: t.artists.iter().map(|a| a.name.clone()).collect(),
+            album: t.album.as_ref().map(|a| a.name.clone()),
+            duration_ms: t.duration_ms,
+            isrc: None,
+        };
+        let mut asked = Vec::new();
+        let found = lib.find_with(w, &[], &mut |lang| {
+            let n = cat.names(&t.source.id, lang)?;
+            asked.push(n.clone().map(|n| (n.title, n.artists)));
+            Ok(n)
+        });
+        rows.push(match found {
             Ok(c) => {
                 let best = c.first().filter(|c| c.trusted);
                 let unread = best.map(|b| {
@@ -101,7 +115,7 @@ fn lyrics_file(file: &str, out: &str) -> R {
                     let read = |t: &str| mp_lyrics::reading::read_line(t, l.language.as_deref(), &[]);
                     l.lines.iter().filter(|x| read(&x.text).is_some_and(|r| r.latin.chars().any(|c| c as u32 > 0x2FF))).count()
                 });
-                serde_json::json!({"title": w.title, "artist": w.artists.first(), "found": c.len(), "trusted": c.iter().filter(|c| c.trusted).count(),
+                serde_json::json!({"title": w.title, "artist": w.artists.first(), "asked": asked, "found": c.len(), "trusted": c.iter().filter(|c| c.trusted).count(),
                     "sync": best.map(|b| b.lyrics.sync), "lang": best.and_then(|b| b.lyrics.language.clone()), "lines": best.map(|b| b.lyrics.lines.len()),
                     "delta_ms": best.and_then(|b| Some(b.duration_ms? as i64 - w.duration_ms? as i64)), "match": best.map(|b| format!("{} — {}", b.title, b.artist)), "sin_leer": unread})
             }

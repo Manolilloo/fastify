@@ -137,7 +137,7 @@ La portada incrustada de una canción propia está en `http://cover.localhost/<i
 | Orden | Datos | Devuelve |
 |---|---|---|
 | `lyrics` | `song` | La letra (abajo), buscándola si hace falta |
-| `lyrics_options` | `song`, `title`, `artist` (`null` para los de la canción) | Otras letras posibles |
+| `lyrics_options` | `song`, `title`, `artist` (los dos `null`: lo que encuentra sola; si no, se busca justo eso, y un artista vacío es cualquiera) | Otras letras posibles, con `trusted` |
 | `choose_lyrics` | `song`, `option`: una de las anteriores | La letra |
 | `lyrics_text` | `song` | La letra en LRC, para corregirla |
 | `write_lyrics` | `song`, `text`: LRC o sin tiempos; vacío, ninguna | La letra |

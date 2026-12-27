@@ -225,7 +225,7 @@ impl App {
         let cache = AudioCache::new(p.audio_dir, u64::from(settings.cache_mb) << 20, p.http.clone(), p.resolver)
             .map_err(|e| bad(format!("no se puede preparar la caché: {e}")))?;
         let cache = Arc::new(cache);
-        let words = Arc::new(Words::new(lib.clone(), p.lrclib));
+        let words = Arc::new(Words::new(lib.clone(), p.lrclib, p.catalog.clone()));
         let emit: Arc<dyn Fn(Event) + Send + Sync> = Arc::new(emit);
 
         // La letra de lo que suena se busca aparte, sin frenar al motor.

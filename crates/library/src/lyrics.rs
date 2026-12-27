@@ -1,4 +1,5 @@
 use crate::{Library, Result, now};
+use mp_core::{ArtistRef, text::fold};
 use mp_lyrics::{Lyrics, reading::Fix};
 use rusqlite::{OptionalExtension, params};
 use serde::Serialize;
@@ -12,6 +13,10 @@ pub struct StoredLyrics {
     /// La ha elegido o escrito el usuario.
     pub chosen: bool,
     pub fetched_at: i64,
+}
+
+fn alias_key(a: &ArtistRef) -> String {
+    a.id.clone().unwrap_or_else(|| fold(&a.name))
 }
 
 impl Library {
@@ -47,6 +52,20 @@ impl Library {
     /// Olvida la letra guardada, para volver a buscarla.
     pub fn forget_lyrics(&self, song: i64) -> Result<()> {
         self.db().execute("DELETE FROM lyrics WHERE recording_id=?1", [song])?;
+        Ok(())
+    }
+
+    /// Otros nombres de un artista.
+    pub fn aliases(&self, artist: &ArtistRef) -> Result<Vec<String>> {
+        let db = self.db();
+        let mut q = db.prepare_cached("SELECT name FROM artist_alias WHERE artist=?1")?;
+        Ok(q.query_map([alias_key(artist)], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn add_alias(&self, artist: &ArtistRef, name: &str) -> Result<()> {
+        if fold(name) != fold(&artist.name) {
+            self.db().execute("INSERT OR IGNORE INTO artist_alias VALUES (?1, ?2)", [&alias_key(artist), name])?;
+        }
         Ok(())
     }
 
