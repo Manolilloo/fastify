@@ -11,4 +11,6 @@ start "" target\release\reproductor.exe
 exit /b 0
 :fallo
 echo No se ha podido compilar.
+tasklist /fi "imagename eq reproductor.exe" | find "reproductor.exe" >nul && echo La app esta abierta y hay cambios: sal de ella desde su icono de la bandeja y vuelve a intentarlo.
+pause
 exit /b 1

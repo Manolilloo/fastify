@@ -427,7 +427,7 @@ impl Inner {
             let n = resp
                 .body
                 .read(&mut buf[..max])
-                .map_err(|e| SourceError::new(ErrorKind::Transient, format!("se ha cortado la descarga: {e}")))?;
+                .map_err(|_| SourceError::new(ErrorKind::Transient, "se ha cortado la descarga"))?;
             if n == 0 {
                 return Err(SourceError::new(ErrorKind::Transient, "se ha cortado la descarga").into());
             }

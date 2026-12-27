@@ -270,7 +270,9 @@ pub fn classify(stderr: &str) -> SourceError {
         (ErrorKind::Transient, "yt-dlp ha fallado")
     };
     let detail: String = line.trim_start_matches("ERROR:").trim().chars().take(160).collect();
-    SourceError::new(kind, if detail.is_empty() { msg.to_string() } else { format!("{msg} ({detail})") })
+    // El detalle, en inglés, solo cuando no se sabe bien qué ha pasado.
+    let known = !(kind == ErrorKind::Outdated || msg == "yt-dlp ha fallado");
+    SourceError::new(kind, if known || detail.is_empty() { msg.to_string() } else { format!("{msg} ({detail})") })
 }
 
 fn parse(stdout: &[u8]) -> Result<Playable, SourceError> {

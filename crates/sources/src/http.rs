@@ -140,8 +140,13 @@ fn net_error(e: ureq::Error) -> SourceError {
         E::Timeout(ureq::Timeout::Resolve | ureq::Timeout::Connect) => ErrorKind::Offline,
         _ => ErrorKind::Transient,
     };
-    // El detalle puede llevar el enlace entero: basta con el tipo de fallo.
-    SourceError::new(kind, e.to_string())
+    // El detalle técnico viene en inglés y puede llevar el enlace entero: basta con decir qué ha pasado.
+    let what = match (&e, kind) {
+        (_, ErrorKind::Offline) => "no hay conexión",
+        (E::Timeout(_), _) => "el servidor tarda demasiado en responder",
+        _ => "se ha cortado la conexión",
+    };
+    SourceError::new(kind, what)
 }
 
 fn key(r: &Request) -> String {
