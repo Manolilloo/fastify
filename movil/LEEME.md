@@ -27,8 +27,10 @@ En un móvil de 120 Hz (Xiaomi 24090RA29G, WebView 159) el JavaScript de la pág
 - Nada de variables CSS que cambien en cada cuadro, ni `filter:blur` animado.
 - Lo que el cine tapa sigue pintado: esconderlo obliga a pintarlo entero al empezar a bajar el dedo.
 - `MainActivity.kt` pide el modo de pantalla con más Hz.
+- `ui/src/movil/manchas.ts` mueve el fondo. Lo que gasta es rehacer la pantalla, no cuántas manchas haya: todas dan el paso a la vez, 20 por segundo. Con cada una a su compás, el gasto era más del doble.
+- Mientras se abre, se cierra o se arrastra el modo cine (`stage.moving`), el fondo espera, el videoclip se funde con la portada y no se cambian los colores de la app.
 
-Para medir: `FASTIFY_MIRA=1 bash movil/compila.sh arm64 final` deja conectarse por cable a la página con la misma firma. Esa no se reparte. Los cuadros de verdad salen de `dumpsys SurfaceFlinger --latency`; `requestAnimationFrame` engaña, porque se queda en 60.
+Para medir: `FASTIFY_MIRA=1 bash movil/compila.sh arm64 final` deja conectarse por cable a la página con la misma firma. Esa no se reparte. Los cuadros de verdad salen de `dumpsys SurfaceFlinger --latency`; `requestAnimationFrame` engaña, porque se queda en 60. Con música, contar solo los cuadros del gesto: antes y después el fondo va a 20 a propósito.
 
 ## Compilar
 

@@ -6,6 +6,7 @@ import { prefs } from "./prefs.svelte";
 import { side } from "./side.svelte";
 import { untrack } from "svelte";
 import { phone } from "./device";
+import { hush } from "../movil/manchas";
 import { Trip } from "../movil/viaje";
 
 type Box = { x: number; y: number; w: number; h: number; r: number };
@@ -25,10 +26,12 @@ const draw = () => {
 };
 const [gx, gy, gw, gh, gr] = [0.05, 0.05, 0.05, 0.05, 0.05].map((eps) => new Spring(0, draw, { resp: 0.5, eps }));
 /** `mode`: qué se ve de la letra. Es lo que eligió el usuario, salvo que la canción no tenga letra o no tenga tiempos. */
-export const stage = $state({ seen: false, mode: "nada" as "nada" | "una" | "toda" });
+export const stage = $state({ /** En el móvil, mientras se abre, se cierra o se arrastra. */ moving: false, seen: false, mode: "nada" as "nada" | "una" | "toda" });
 /** Reparte `--p` solo a quien lo usa. Puesto en la raíz, cada fotograma recalcularía el estilo de la app entera. */
 export const spread = () => { if (phone) return trip.place(); const p = open.v.toFixed(4); for (const e of document.querySelectorAll<HTMLElement>("#velo,#cabeza,#vista,#panel,#musica,#musica .letra,#musica .dicho,#viajera .foto,#ficha,#lado,#barra,#pestanas")) e.style.setProperty("--p", p); };
 const trip = new Trip(() => (el ? { cover: el, card } : undefined), (v, still) => {
+  hush(!still);
+  if (stage.moving === still) stage.moving = !still;
   root.toggleAttribute("data-tapada", still && v > 0.98);
   const see = !still || v > 0.004;
   if (see !== shown) stage.seen = shown = see;

@@ -196,7 +196,7 @@
   {/if}
 </section>
 <div id="viajera" aria-hidden="true" bind:this={traveller}>
-  <div class="foto">{#if t}{#key t.id}<div class="naipe" in:flip={{}} out:flip={{ out: true }}><Cover src={coverOf(t, true)} name={t.title} lazy={false} fine={phone} /><Clip song={t.id} on={ui.music && !disc} /></div>{/key}{/if}</div>
+  <div class="foto">{#if t}{#key t.id}<div class="naipe" in:flip={{}} out:flip={{ out: true }}><Cover src={coverOf(t, true)} name={t.title} lazy={false} fine={phone} /><Clip song={t.id} on={(phone ? stage.seen : ui.music) && !disc} /></div>{/key}{/if}</div>
 </div>
 <div id="ficha" role="group" aria-label="Lo que suena" inert={!ui.music} bind:this={card}>
   {#if t}

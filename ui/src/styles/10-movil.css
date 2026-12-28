@@ -1,6 +1,6 @@
 /* MÓVIL: solo existe en la versión de Android (`data-movil` lo pone vite.config). La de escritorio no lo cumple nunca. */
 /* Lo que se mueve va en su propia capa y solo cambia de sitio o de opacidad; nada desenfoca lo de detrás ni recorta la pantalla entera en cada fotograma. */
-[data-movil]{--sup:0px;--inf:0px;--tecla:0px;--izq:0px;--borde:.5rem;--alto:3.625rem;--pest:3.25rem;--mar:1rem;--sep:1.625rem;--fila:round(3.625rem,1px);--mini:2.75rem;--cab:calc(var(--sup) + 3.25rem);--pie:calc(var(--inf) + var(--pest) + var(--alto) + .5rem);--t4:clamp(1.625rem,7.4vw,2.25rem);--difuso:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;overscroll-behavior:none;
+[data-movil]{--sup:0px;--inf:0px;--tecla:0px;--izq:0px;--borde:.5rem;--alto:3.625rem;--pest:3.75rem;--mar:1rem;--sep:1.625rem;--fila:round(3.625rem,1px);--mini:2.75rem;--cab:calc(var(--sup) + 3.25rem);--pie:calc(var(--inf) + var(--pest) + var(--alto) + .875rem);--t4:clamp(1.625rem,7.4vw,2.25rem);--difuso:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;overscroll-behavior:none;
   /* modo cine: lo que ocupan los mandos y lo que queda para la portada */
   --cpie:calc(var(--inf) + 15.75rem);--csup:calc(var(--sup) + 3.75rem);--libre:calc(100vh - var(--csup) - var(--cpie))}
 [data-movil][data-densidad=compacta]{--fila:round(3.375rem,1px);--mini:2.5rem}
@@ -16,21 +16,24 @@
 [data-movil] #vista{mask:none;padding:calc(var(--cab) + .5rem) var(--mar) calc(var(--pie) + 1.5rem);scrollbar-width:none;transform:none;will-change:opacity;opacity:1}
 [data-movil][data-tecla] #vista{padding-bottom:calc(var(--tecla) + 2rem)}
 [data-movil] #vista:has(.portico){padding-top:calc(var(--sup) + .75rem)}
-[data-movil] #velo{opacity:1}
+[data-movil] #velo{opacity:1;will-change:opacity}#fondo canvas{position:absolute;will-change:transform,opacity}[data-movil] #fondo{overflow:hidden;contain:strict;background:var(--base)}
 [data-movil] #cabeza{left:0;right:0;height:var(--cab);display:flex;align-items:center;gap:.5rem;padding:var(--sup) var(--mar) 0;translate:none;opacity:1;will-change:opacity}
-[data-movil] #cabeza::before{content:"";position:absolute;z-index:-1;inset:0 0 -1rem;pointer-events:none;background:linear-gradient(var(--base) calc(100% - 2.25rem),color-mix(in oklab,var(--base) 80%,#0000) calc(100% - 1.5rem),#0000)}
+[data-movil] #cabeza::before{content:"";position:absolute;z-index:-1;inset:0 0 -1rem;pointer-events:none;background:linear-gradient(var(--base) calc(100% - 2.25rem),color-mix(in oklab,var(--base) 80%,#0000) calc(100% - 1.5rem),#0000);opacity:0;transition:opacity .22s}[data-movil] #cabeza.pasa::before{opacity:1}
 [data-movil] #cabeza:has(#atras):not(:has(h1))::before{inset:0 0 auto;height:calc(var(--sup) + 1rem);background:linear-gradient(color-mix(in oklab,var(--base) 80%,#0000) 40%,#0000)}
 [data-movil] #cabeza h1{flex:1;font-size:1.5rem;font-weight:660;letter-spacing:-.035em;line-height:1.2}
 [data-movil] #atras{margin-left:-.375rem;background:color-mix(in oklab,var(--base) 62%,#0000)}[data-movil] #busca{flex:1;min-width:0;background:var(--capa3)}[data-movil] #busca .lup{width:3rem}
 [data-movil] #sorpresa{display:inline-grid;place-items:center;width:2.75rem;height:2.75rem;padding:0;background:none;box-shadow:none}[data-movil] #sorpresa span{display:none}[data-movil] #cabeza .bi:last-child{margin-right:-.625rem}
 [data-movil] #pestanas{position:fixed;z-index:39;inset:auto 0 0;height:calc(var(--pest) + var(--inf));padding:0 .5rem var(--inf);display:grid;grid-template-columns:repeat(var(--n),1fr);will-change:transform,opacity}
-#pestanas::before{content:"";position:absolute;z-index:-1;inset:calc(var(--alto)*-1 - .75rem) 0 0;pointer-events:none;background:linear-gradient(#0000,color-mix(in oklab,var(--base) 90%,#0000) 30%,var(--base) 54%)}
-#pestanas button{position:relative;display:grid;justify-items:center;align-content:center;gap:.25rem;color:var(--suave);font-size:.6875rem;font-weight:540;transition:color var(--rap)}#pestanas .ic{width:1.5rem;height:1.5rem;transition:scale .35s var(--salta)}#pestanas button:active .ic{scale:.86}#pestanas [aria-current=page]{color:var(--texto)}#pestanas [aria-current=page] .ic{color:var(--luz)}
-#pestanas .marca{position:absolute;left:.5rem;top:.4375rem;width:calc((100% - 1rem)/var(--n));height:1.875rem;display:grid;place-items:center;transform:translateX(calc(var(--k)*100%));transition:transform .45s var(--sale)}#pestanas .marca::before{content:"";width:3.5rem;height:100%;border-radius:1rem;background:color-mix(in oklab,var(--luz) 20%,#0000)}
-#pestanas b{position:absolute;top:.25rem;left:calc(50% + .375rem);min-width:1.125rem;height:1.125rem;padding:0 .3125rem;border-radius:.5625rem;background:var(--luz);color:var(--base);font-size:.6875rem;line-height:1.125rem;text-align:center}
+#pestanas::before{content:"";position:absolute;z-index:-1;inset:calc(var(--alto)*-1 - 1.5rem) 0 0;pointer-events:none;background:linear-gradient(#0000,color-mix(in oklab,var(--base) 38%,#0000) 26%,color-mix(in oklab,var(--base) 64%,#0000) 42%,color-mix(in oklab,var(--base) 97%,#0000) 49%,var(--base))}
+#pestanas button{position:relative;display:grid;justify-items:center;align-content:center;gap:.1875rem;color:var(--suave);font-size:.6875rem;line-height:.875rem;font-weight:540;transition:color var(--rap)}#pestanas .ic{width:1.375rem;height:1.375rem;transition:scale .35s var(--salta)}#pestanas button:active .ic{scale:.86}#pestanas [aria-current=page]{color:var(--texto)}#pestanas [aria-current=page] .ic{color:var(--luz)}
+#pestanas .marca{position:absolute;left:.5rem;top:.25rem;width:calc((100% - 1rem)/var(--n));height:calc(var(--pest) - .5rem);display:grid;place-items:center;transform:translateX(calc(var(--k)*100%));transition:transform .45s var(--sale)}#pestanas .marca::before{content:"";width:min(100% - .5rem,5rem);height:100%;border-radius:calc(1.125rem*var(--redondo));background:color-mix(in oklab,var(--luz) 18%,#0000);box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--luz) 14%,#0000)}
+#pestanas b{position:absolute;top:.375rem;left:calc(50% + .375rem);min-width:1.125rem;height:1.125rem;padding:0 .3125rem;border-radius:.5625rem;background:var(--luz);color:var(--base);font-size:.6875rem;line-height:1.125rem;text-align:center}
+
+/* al mover el modo cine, el videoclip se funde con la portada: una foto viaja más suelta que un vídeo, y es lo que enseña la barra */
+[data-movil] .clip:not(.ve){visibility:hidden;transition:opacity .16s,visibility 0s .16s}
 
 /* reproductor pequeño */
-[data-movil] #barra{bottom:calc(var(--inf) + var(--pest));padding:0 .375rem 0 .5rem;border-radius:calc(1.125rem*var(--redondo));display:flex;gap:.25rem;overflow:hidden;background:color-mix(in oklab,var(--base) 86%,var(--luz));will-change:opacity}
+[data-movil] #barra{bottom:calc(var(--inf) + var(--pest) + .375rem);padding:0 .375rem 0 .5rem;border-radius:calc(1.125rem*var(--redondo));display:flex;gap:.25rem;overflow:hidden;background:color-mix(in oklab,color-mix(in oklab,var(--base) 80%,var(--luz)) 46%,#0000);backdrop-filter:blur(1rem) saturate(1.4);box-shadow:inset 0 0 0 1px #ffffff1f,inset 0 1px 0 #ffffff24;will-change:opacity}[data-movil][data-ahorro] #barra{backdrop-filter:none;background:color-mix(in oklab,var(--base) 86%,var(--luz))}
 [data-movil][data-estado=nada] #barra{opacity:0!important;pointer-events:none}
 [data-movil] #barra>:not(.avance){margin:0}[data-movil] #huecoBarra{width:2.625rem;height:2.625rem;flex:none;align-self:center;border-radius:calc(.625rem*var(--redondo))}
 [data-movil] #barra .quien{flex:1;height:100%;padding-left:.5rem}[data-movil] .quien span{color:inherit}[data-movil] .quien small{display:block;color:var(--suave);font-size:var(--t1)}[data-movil] .quien small.av{color:var(--aviso)}

@@ -3,6 +3,7 @@
   import { app, call, now, position } from "../lib/api.svelte";
   import { watchFilm } from "../lib/film";
   import { prefs } from "../lib/prefs.svelte";
+  import { stage } from "../lib/stage.svelte";
   type Found = { duration_ms: number | null; synced: boolean };
   let { song, on }: { song: number; on: boolean } = $props();
   let el = $state<HTMLVideoElement>(), found = $state.raw<Found | null>(null), seen = $state(false), hidden = $state(document.hidden);
@@ -30,13 +31,14 @@
   $effect(() => { if (el && seen) return watchFilm(el, song, () => prefs.back !== "vivo" || prefs.motion === "sutil"); });
   $effect(() => {
     if (!el) return;
-    if (run && mine()) { if (found?.synced) place(); el.play().catch(() => {}); } else el.pause();
+    // Con el dedo moviendo el modo cine, el vídeo espera: ese medio segundo es para que el gesto vaya suelto.
+    if (run && mine() && !stage.moving) { if (found?.synced) place(); el.play().catch(() => {}); } else el.pause();
   });
 </script>
 
 <svelte:document onvisibilitychange={() => (hidden = document.hidden)} />
 {#if want && found}
   <!-- svelte-ignore a11y_media_has_caption -->
-  <video class={["clip", { ve: seen }]} src="http://clip.localhost/{id}" crossorigin="anonymous" muted playsinline disablepictureinpicture preload="auto" aria-hidden="true" tabindex="-1" bind:this={el} {@attach free}
+  <video class={["clip", { ve: seen && !stage.moving }]} src="http://clip.localhost/{id}" crossorigin="anonymous" muted playsinline disablepictureinpicture preload="auto" aria-hidden="true" tabindex="-1" bind:this={el} {@attach free}
     onloadedmetadata={() => place(true)} onplaying={() => (seen = true)} ontimeupdate={() => place()} onerror={() => { found = null; seen = false; on = false; }}></video>
 {/if}

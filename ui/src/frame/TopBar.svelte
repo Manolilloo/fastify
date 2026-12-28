@@ -12,6 +12,10 @@
   let box = $state<HTMLInputElement>()!;
   /** En el móvil, las pantallas de las pestañas llevan su nombre arriba; en las demás está la flecha de volver. */
   const TITLES: Partial<Record<Name, string>> = { home: "Inicio", library: "Biblioteca", friends: "Amigos", settings: "Ajustes" };
+  /** En el móvil, la franja de detrás del título solo sale cuando algo pasa por debajo. */
+  let under = $state(false);
+  const look = (e: Event) => { const v = getView(); if (e.target === v) under = v.scrollTop > 6; };
+  $effect(() => { if (!phone) return; here(); under = false; addEventListener("scroll", look, { capture: true, passive: true }); return () => removeEventListener("scroll", look, true); });
   $effect(() => { finder.box = box; });
   // Con la música abierta el campo no se ve: que no se quede con el teclado.
   $effect(() => { if (ui.music) box?.blur(); });
@@ -47,7 +51,7 @@
 {/snippet}
 
 {#if phone}
-  <header id="cabeza" inert={phone && ui.music}>
+  <header id="cabeza" class={{ pasa: under }} inert={ui.music}>
     {#if here().name === "search"}{@render field()}
     {:else if TITLES[here().name]}
       {#if here().name === "settings"}<Bi i="atras" t="Atrás" id="atras" onclick={back} />{/if}

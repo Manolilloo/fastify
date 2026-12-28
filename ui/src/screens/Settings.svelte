@@ -77,7 +77,7 @@
     {#if see("look")}
     <section id="a-look"><h2>Aspecto</h2>
       {#snippet s1()}<p class="verso">Así se verá el fondo</p>{/snippet}{@render sample(s1)}
-      {#snippet back()}<Tabs tabs={[["vivo", "En movimiento"], ["quieto", "Quieto"], ["solido", "Un color"]]} value={prefs.back} label="Fondo" onpick={set("back")} />{/snippet}{@render row("Fondo", "La portada desenfocada, con vida mientras suena la música, quieta o solo su color.", back)}
+      {#snippet back()}<Tabs tabs={[["vivo", "En movimiento"], ["quieto", "Quieto"], ["solido", "Un color"]]} value={prefs.back} label="Fondo" onpick={set("back")} />{/snippet}{@render row("Fondo", prefs.saver && prefs.back === "vivo" ? "Ahora no se mueve porque tienes puesto Bajo consumo, en Movimiento y batería." : "La portada desenfocada, con vida mientras suena la música, quieta o solo su color.", back)}
       {#if prefs.back !== "solido"}
         {#snippet blur()}<span class="val">{pct(prefs.blur)}</span><Slider label="Desenfoque" value={prefs.blur} text={pct(prefs.blur)} onset={set("blur")} />{/snippet}{@render row("Desenfoque", "De casi reconocer la portada a solo sus colores.", blur)}
         {#snippet veil()}<span class="val">{pct(prefs.veil)}</span><Slider label="Opacidad" value={prefs.veil} text={pct(prefs.veil)} onset={set("veil")} />{/snippet}{@render row("Opacidad", "Más opaco oscurece el fondo y se lee mejor.", veil)}

@@ -1,9 +1,11 @@
 // Los colores de un videoclip: se mira un fotograma diminuto cada pocos segundos, nunca el vídeo entero.
+import { phone } from "./device";
 import { film } from "./scene.svelte";
 import { hueOf } from "./prefs.svelte";
 
 /** Cada cuánto se mira, y cuánto tarda el fondo en llegar al fotograma nuevo: así siempre se está fundiendo, muy despacio. */
-export const EVERY = 2600;
+/** En el móvil, la mitad de veces: leer el vídeo para la app unos 40 ms. */
+export const EVERY = phone ? 5200 : 2600;
 const W = 160, H = 90, S = 32, BINS = 24;
 
 /** Sigue un vídeo ya en marcha. `once`: solo el primer fotograma que valga, para el fondo quieto. Devuelve cómo parar. */

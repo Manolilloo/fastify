@@ -2,10 +2,10 @@
 import { phone } from "./device";
 
 const DEFAULTS = {
-  v: 4,
+  v: 5,
   color: "cover" as "cover" | "fixed", hue: 255,
   /** El fondo: en movimiento, quieto o un color; cuánto se desenfoca y cuánto lo tapa el velo, de 0 a 1. */
-  back: "vivo" as "vivo" | "quieto" | "solido", blur: 0.7, veil: phone ? 0.45 : 0.35,
+  back: "vivo" as "vivo" | "quieto" | "solido", blur: 0.7, veil: 0.35,
   scale: 1, corners: 1, density: "normal" as "normal" | "compacta",
   search: "centro" as "centro" | "ancha", raised: true,
   motion: "equilibrado" as "sutil" | "equilibrado" | "expresivo", saver: false,
@@ -35,6 +35,8 @@ const read = (): Partial<Prefs> => {
     if (p.v === 2) Object.assign(p, { v: 3, align: "centro" });
     // El fondo es ahora la portada girando: con el velo de antes casi no se veía. Solo a quien no lo haya tocado.
     if (p.v === 3) Object.assign(p, { v: 4, veil: p.veil === 0.5 ? 0.35 : p.veil });
+    // En el móvil el velo venía más oscuro que en el ordenador y apagaba los colores.
+    if (p.v === 4) Object.assign(p, { v: 5, veil: phone && p.veil === 0.45 ? 0.35 : p.veil });
     return p.v ? p : { color: p.color ?? "cover", hue: p.hue ?? 255, face: p.face ?? "normal", size: p.size ?? 1, density: p.density ?? "normal", motion: p.motion ?? "equilibrado", saver: !!p.saver, furigana: p.furigana ?? true };
   } catch { return {}; }
 };

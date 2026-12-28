@@ -38,12 +38,13 @@ export class Trip {
       gone: { opacity: gone },
       tabs: { opacity: gone, transform: `translate3d(0,${(clamp(p) * 60).toFixed(2)}%,0)` },
       music: { opacity: String(clamp(p * 1.9 - 0.72)) },
+      veil: { opacity: String(1 - clamp(p) * 0.4) },
       round: { borderRadius: `${((r * SIZE) / (w || 1)).toFixed(1)}px` },
     };
   }
   private parts() {
     const e = this.el(), q = (s: string) => [...document.querySelectorAll<HTMLElement>(s)];
-    return e ? ([["cover", [e.cover]], ["card", [e.card]], ["gone", q("#vista,#cabeza,#barra")], ["tabs", q("#pestanas")], ["music", q("#musica")], ["round", [e.cover]]] as const) : [];
+    return e ? ([["cover", [e.cover]], ["card", [e.card]], ["gone", q("#vista,#cabeza,#barra")], ["tabs", q("#pestanas")], ["music", q("#musica")], ["veil", q("#velo")], ["round", [e.cover]]] as const) : [];
   }
   /** Deja todo puesto en su sitio, sin moverse. */
   place(p = this.p, box = this.big) {
