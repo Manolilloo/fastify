@@ -1,6 +1,6 @@
-<p align="center"><img src="docs/media/cabecera.svg" alt="El logo de Fastify, una F con forma de ola; el nombre, que se ilumina como la letra de una canción; y debajo, la silueta de una canción que avanza" width="100%"></p>
+<p align="center"><a name="instalar"></a><img src="docs/media/cabecera.svg" alt="El logo de Fastify, una F con forma de ola; el nombre, que se ilumina como la letra de una canción; y debajo, la silueta de una canción que avanza" width="100%"></p>
 
-<p align="center"><a name="instalar" href="https://github.com/Manolilloo/fastify/releases/latest/download/Fastify-Setup.exe"><img src="docs/media/descargar.svg" alt="Escuchar también: descargar el instalador de Fastify para Windows" width="560"></a></p>
+<p align="center"><a href="https://github.com/Manolilloo/fastify/releases/latest/download/Fastify-Setup.exe"><img src="docs/media/descargar.svg" alt="Escuchar también: descargar el instalador de Fastify para Windows" width="560"></a></p>
 
 **Fastify es un reproductor de música para Windows.** Buscas una canción y suena, gratis, sin anuncios y sin crear una cuenta. La música sale de YouTube Music; las letras, de LRCLIB. Está hecho para uso propio y de unos amigos.
 
