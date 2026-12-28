@@ -20,6 +20,8 @@ const LISTENING: u8 = 2;
 /// Lo que sale junto al nombre en la lista de gente: el artista, como con Spotify, o el título si no se sabe.
 const SHOW_ARTIST: u8 = 1;
 const SHOW_TITLE: u8 = 2;
+/// El botón de debajo de la tarjeta. Discord no deja probar los propios: los ve la otra gente. Hasta 32 letras.
+const BUTTON: (&str, &str) = ("⭐ Dale una estrella", "https://github.com/Manolilloo/fastify");
 /// Letras que admite Discord en cada texto, y en la dirección de una imagen.
 const LONGEST: usize = 128;
 const LONGEST_URL: usize = 256;
@@ -137,6 +139,7 @@ fn fits(t: &str) -> String {
 fn activity(l: &Listening, start: i64) -> Value {
     let mut a = json!({"type": LISTENING, "details": fits(&l.title), "state": fits(&l.artist), "instance": false});
     a["status_display_type"] = if l.artist.trim().is_empty() { SHOW_TITLE } else { SHOW_ARTIST }.into();
+    a["buttons"] = json!([{"label": BUTTON.0, "url": BUTTON.1}]);
     a["timestamps"] = json!({"start": start});
     if let Some(ms) = l.duration_ms {
         a["timestamps"]["end"] = (start + i64::from(ms / 1000)).into();
@@ -228,6 +231,8 @@ mod tests {
         assert_eq!((a["type"].as_u64(), a["details"].as_str(), a["state"].as_str()), (Some(2), Some("Una"), Some("Grupo")));
         assert_eq!(a["status_display_type"], SHOW_ARTIST);
         assert_eq!(a["timestamps"], json!({"start": 1000, "end": 1200}));
+        assert_eq!(a["buttons"], json!([{"label": BUTTON.0, "url": BUTTON.1}]));
+        assert!(BUTTON.0.chars().count() <= 32);
         assert_eq!(a["assets"], json!({"large_image": "https://c/1", "large_text": "Disco"}));
         // Una portada de este ordenador no le sirve a nadie más.
         let own =

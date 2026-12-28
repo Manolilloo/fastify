@@ -34,7 +34,8 @@ Medida en este PC con una biblioteca pequeña: 187-210 MB en Inicio, 226-242 con
 [instalador.ps1](../scripts/instalador.ps1) crea `Fastify_<versión>_x64-setup.exe`, de unos 65 MB (unos 207 instalada). Se instala por usuario, sin permisos de administrador. Lleva yt-dlp y libmpv con sus licencias. El programa va en `%LOCALAPPDATA%\Fastify` y los datos en `%LOCALAPPDATA%\propio.musicplayer`, así que una versión nueva no los toca. La carpeta de datos no lleva el nombre de la app a propósito: si cambia, no se pierde nada.
 
 - **Probado:** lo empaquetado, copiado a otra carpeta y sin datos, se abre, encuentra sus piezas y pone una canción.
-- **Sin probar:** instalar, actualizar y desinstalar de verdad, y otro PC.
+- **Instalado de verdad** por el usuario el 28-12-2026 (0.2.0): se abre y va bien.
+- **Sin probar:** desinstalar, y otro PC.
 - **Falta:** firma digital (Windows avisa al abrirlo).
 
 El **icono** es la F morada. Se dibuja en `src-tauri/icons/icono.svg`; hasta 32 píxeles se usa `icono-pequeno.svg`, con los brazos más separados. De ellos salen `icon.ico` (la de 32 va la primera, que es la que Tauri usa en la ventana y la bandeja) y `docs/media/icono-1024.png`, para Discord.
@@ -44,8 +45,8 @@ El **icono** es la F morada. Se dibuja en `src-tauri/icons/icono.svg`; hasta 32 
 `crates/update` busca una versión nueva en las publicaciones de GitHub, comprueba la firma del autor y la huella, la descarga y la pone al cerrar o al pulsar «Reiniciar ahora». Al abrir la nueva, una portada cuenta los cambios de [novedades.json](../ui/src/novedades.json).
 
 - **Probado:** con un servidor, una clave y un instalador de mentira, desde que la encuentra hasta que se cierra y lo ejecuta. También la portada de novedades.
-- **Apagadas de momento.** Faltan dos cosas del usuario: crear la clave con `scripts\firma.ps1 -Crear` y un sitio público, porque el repositorio es privado.
-- **Sin probar:** una actualización con el instalador de verdad, y [version.ps1](../scripts/version.ps1) entero, que necesita la clave.
+- **Clave creada el 28-12-2026.** La parte pública va en `src-tauri/firma.pub`; la privada está en `%USERPROFILE%\.fastify`, fuera del proyecto. La primera versión publicada es la 0.2.1.
+- **Sin probar:** una actualización con el instalador de verdad. [version.ps1](../scripts/version.ps1) ya se ha ejecutado entero: la firma y la huella de la 0.2.0 son correctas, y una ficha alterada se rechaza.
 - La copia del proyecto avisa, pero no se instala sola: eso lo hace la instalada.
 - La clave privada se guarda en `%USERPROFILE%\.fastify`, fuera del proyecto. Si se pierde, las copias ya instaladas no aceptarán más versiones.
 

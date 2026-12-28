@@ -37,7 +37,7 @@ El fondo, los botones y el texto toman el color de la portada. Inicio reúne lo 
 - **Sigue sola:** al acabar una canción suelta, viene otra parecida.
 - **Panel del artista** con `Ctrl+D`: la letra, sus vídeos y quién es, al lado de lo que estés mirando.
 - **Ventana pequeña** con `Ctrl+M`, siempre a la vista mientras haces otra cosa.
-- **En Discord:** tu perfil enseña la canción, la portada y por dónde va. Se quita en Ajustes.
+- **En Discord:** tu perfil enseña la canción, la portada y por dónde va, con un botón que trae hasta aquí. Se quita en Ajustes.
 - **En la bandeja:** cierras la ventana y la música no se corta. Funciona con las teclas multimedia.
 
 ## Un ecualizador que se dibuja
@@ -64,13 +64,13 @@ Fondo, desenfoque, color, tamaño, esquinas, tipo de letra, cantidad de movimien
 
 ## Instalar
 
-Fastify es para Windows 11. Todavía no hay ninguna versión publicada aquí: puedes [compilarla tú](#para-desarrolladores) o usar el instalador que te pase quien te haya enseñado la app. Trae todo lo que hace falta y no pide permisos de administrador.
+**[Descargar Fastify](https://github.com/Manolilloo/fastify/releases/latest/download/Fastify-Setup.exe)** (65 MB, para Windows 11). Trae todo lo que hace falta y no pide permisos de administrador.
 
-1. Abre el instalador.
-2. No lleva firma digital, así que Windows puede avisar de que no lo reconoce. Si te fías de quien te lo pasa, pulsa **Más información** y **Ejecutar de todas formas**.
+1. Abre `Fastify-Setup.exe`.
+2. No lleva firma digital, así que Windows puede avisar de que no lo reconoce. Si te fías, pulsa **Más información** y **Ejecutar de todas formas**.
 3. Para desinstalarla, ve a Configuración › Aplicaciones. Tu música y tus listas se conservan, salvo que marques que se borren.
 
-La app está preparada para actualizarse sola, pero no lo hará hasta que se publique aquí una versión firmada. Mientras tanto, para poner una nueva, abre su instalador encima.
+Las versiones nuevas se descargan solas y se ponen al cerrar la app o cuando tú digas. Antes comprueba que las ha firmado el autor. Se puede apagar en Ajustes.
 
 ## Tus datos
 
@@ -84,7 +84,7 @@ Fastify se conecta con:
 | LRCLIB | Letras | El título y el artista |
 | Spotify | Traer una lista, solo si pegas su enlace | El enlace, sin iniciar sesión |
 | Discord | Enseñar lo que suena, si lo tienes abierto en el mismo ordenador | La canción, el artista, el álbum y la portada |
-| GitHub | Buscar una vez al día una versión nueva de yt-dlp | Nada tuyo |
+| GitHub | Buscar versiones nuevas de Fastify y de yt-dlp | Nada tuyo |
 
 ## Lo que aún falla
 

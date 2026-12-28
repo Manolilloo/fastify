@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.2.1",
+    "title": "Fastify ya se actualiza sola",
+    "items": [
+      { "kind": "new", "title": "Una estrella desde Discord", "text": "La tarjeta de tu perfil lleva un botón que abre el proyecto en GitHub." },
+      { "kind": "new", "title": "Descarga en GitHub", "text": "El instalador está en github.com/Manolilloo/fastify, para quien lo quiera." }
+    ]
+  },
+  {
     "version": "0.2.0",
     "title": "Cada canción tiene ahora su propia silueta",
     "items": [
