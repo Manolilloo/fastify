@@ -9,5 +9,6 @@ import "./styles/5-screens.css";
 import "./styles/6-app.css";
 import "./styles/7-side.css";
 import "./styles/8-update.css";
+import "./styles/9-friends.css";
 
 mount(App, { target: document.getElementById("app")! });

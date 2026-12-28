@@ -1,0 +1,13 @@
+{
+  "name": "fastify-amigos",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "pruebas": "node --test \"pruebas/*.test.js\"",
+    "local": "wrangler dev --port 8790",
+    "publicar": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}

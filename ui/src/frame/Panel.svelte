@@ -3,6 +3,7 @@
   import { app, hours, lang, many, sized } from "../lib/api.svelte";
   import { groupMenu, listGroup, newList, shownLists } from "../lib/actions.svelte";
   import type { Icon } from "../lib/icons";
+  import { fr } from "../lib/friends.svelte";
   import { go, here, ui, type Name } from "../lib/nav.svelte";
   import { downloaded, status, up } from "../lib/updates.svelte";
   import Cover from "../parts/Cover.svelte";
@@ -28,6 +29,9 @@
   onpointerenter={(e) => { if (e.pointerType !== "touch" && !document.documentElement.dataset.arrastra) show(true, 160); }} onpointerleave={() => { if (!seen()) show(false, 220); }}
   onfocusin={(e) => { if ((e.target as Element).matches(":focus-visible")) show(true, 0); }} onfocusout={() => setTimeout(() => { if (!seen() && !el.matches(":hover")) show(false, 0); }, 60)}>
   {#each TOP as x (x[3])}{@render item(x)}{/each}
+  {#if fr.on}
+    <button class="it" aria-current={at("friends", "") ? "page" : undefined} onclick={() => go("friends")}><span class="cu"><Ic n="gente" />{#if fr.now.received.length}<i class="aviso-g" aria-hidden="true">{fr.now.received.length}</i>{/if}</span><span class="tx"><b class="corta">Amigos</b>{#if fr.now.received.length}<small class="corta">{fr.now.received.length === 1 ? "1 solicitud" : `${fr.now.received.length} solicitudes`}</small>{/if}</span></button>
+  {/if}
   <hr />
   <div class="lista">
     {#each shownLists() as l (l.id)}

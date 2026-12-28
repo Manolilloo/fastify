@@ -318,6 +318,19 @@ Van fuera de `api`: son órdenes propias de la ventana, como sus botones.
 
 `phase` es `off` (sin clave de firma), `idle`, `checking`, `current`, `downloading`, `ready`, `installing`, `manual` (hay una nueva, pero esta copia no está instalada) o `error`. Cada cambio llega por el evento de ventana `update`, no por el canal `mp`. Con el ajuste `updates` quitado solo se busca a mano. Lo descargado se pone también al cerrar la app.
 
+## Perfil y amigos
+
+Van aparte de `api`, con `invoke("friends", { request: { cmd, args } })`. Los errores llegan igual. Habla con el servicio de [`servicio/`](../servicio/README.md).
+
+| Orden | Datos | Devuelve |
+|---|---|---|
+| `state` | | Lo último que se sabe, sin red: `{ me: { code, name }, friends, received, sent }`, con `me` nulo si no hay perfil. `null` si esta copia no tiene servicio |
+| `refresh`, `create`, `rename`, `add`, `accept`, `decline`, `cancel`, `remove` | `name` o `code` | Lo mismo, recién traído |
+| `find` | `code` | `{ code, name, relation }`: `me`, `friend`, `received`, `sent` o `none` |
+| `erase` | | Todo vacío |
+
+Cada persona es `{ code, name, at }`. La interfaz pregunta al abrir, al volver a la ventana y cada tres minutos mientras está a la vista.
+
 ## Eventos
 
 Todos llegan por el canal `mp`, con `type`. Perder uno no rompe nada: se puede volver a preguntar.

@@ -60,7 +60,8 @@ Medido el 27-12-2026; las cifras están en [docs/ESTADO.md](docs/ESTADO.md).
 ## Reglas
 
 - **YouTube en una sola pieza**, sustituible. Si falla, siguen funcionando archivos, listas y letras.
-- **Sin iniciar sesión** en Google ni usar cuentas ajenas. Sin saltarse DRM. Sin servidor propio y sin donaciones.
+- **Sin iniciar sesión** en Google ni usar cuentas ajenas. Sin saltarse DRM. Sin donaciones.
+- **Un solo servicio propio**, el de perfiles y amigos (`servicio/`), decidido por el usuario el 28-12-2026. Es opcional, guarda lo mínimo y la música nunca pasa por él.
 - **No usar los servidores ni las claves de Kernl** u otras apps.
 - **No copiar código** de proyectos AGPL, GPL o EUPL (Limusic, Kopuz, Nuclear, Sunder). Leerlos para aprender, sí.
 - yt-dlp y libmpv, solo de su origen oficial y comprobando la huella del archivo.

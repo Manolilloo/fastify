@@ -6,6 +6,7 @@
   import { followLyrics } from "./lib/lyrics.svelte";
   import { calm, enter, wake } from "./lib/motion";
   import { arriveBack } from "./lib/flight";
+  import { followFriends, fr } from "./lib/friends.svelte";
   import { back, forward, getView, here, nav, settle, ui, type Name } from "./lib/nav.svelte";
   import { applyPrefs } from "./lib/prefs.svelte";
   import { followShape } from "./lib/shape.svelte";
@@ -24,11 +25,13 @@
   import Queue from "./frame/Queue.svelte";
   import TopBar from "./frame/TopBar.svelte";
   import Update from "./frame/Update.svelte";
+  import Welcome from "./frame/Welcome.svelte";
   import Menu from "./parts/Menu.svelte";
   import Toasts from "./parts/Toasts.svelte";
   import Album from "./screens/Album.svelte";
   import Artist from "./screens/Artist.svelte";
   import Downloads from "./screens/Downloads.svelte";
+  import Friends from "./screens/Friends.svelte";
   import Home from "./screens/Home.svelte";
   import Import from "./screens/Import.svelte";
   import Library from "./screens/Library.svelte";
@@ -40,8 +43,8 @@
   import type { Component } from "svelte";
   import type { Place } from "./lib/nav.svelte";
 
-  const SCREENS: Record<Name, Component<{ place: Place }>> = { home: Home, search: Search, library: Library, list: List, album: Album, artist: Artist, song: Song, outside: Outside, downloads: Downloads, import: Import, settings: Settings };
-  const PANT: Record<Name, string> = { home: "inicio", search: "buscar", library: "biblioteca", list: "lista", album: "album", artist: "artista", song: "cancion", outside: "lista", downloads: "descargas", import: "importar", settings: "ajustes" };
+  const SCREENS: Record<Name, Component<{ place: Place }>> = { home: Home, search: Search, library: Library, list: List, album: Album, artist: Artist, song: Song, outside: Outside, downloads: Downloads, import: Import, settings: Settings, friends: Friends };
+  const PANT: Record<Name, string> = { home: "inicio", search: "buscar", library: "biblioteca", list: "lista", album: "album", artist: "artista", song: "cancion", outside: "lista", downloads: "descargas", import: "importar", settings: "ajustes", friends: "amigos" };
   const place = $derived(here()), Screen = $derived(SCREENS[place.name]);
   let slot = $state<HTMLElement>();
 
@@ -50,6 +53,7 @@
   followMusic();
   followShape();
   followUpdates();
+  followFriends();
   start().then(loadEq);
   // El estilo lee de aquí cómo está todo.
   $effect(() => {
@@ -100,6 +104,7 @@
   <LyricsSheet />
 </div>
 {#if !ui.mini}<Update />{/if}
+{#if fr.welcome && !ui.mini}<Welcome />{/if}
 {#if up.sheet}<News {...up.sheet} />{/if}
 <Toasts />
 <Menu />

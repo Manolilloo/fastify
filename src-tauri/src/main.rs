@@ -6,6 +6,7 @@ mod folder;
 use mp_core::{ErrorKind, SourceError};
 use mp_discord::{Listening, Presence};
 use mp_engine::{App, Command, Event, Paths, PlayerState, Status};
+use mp_friends::Friends;
 use mp_keys::{Card, Cover, Key, MediaKeys};
 use mp_sources::http::RealHttp;
 use mp_update::{Order, Updater};
@@ -24,6 +25,7 @@ use tauri::{
 
 type Shared = Arc<OnceLock<App>>;
 type Updates = Arc<OnceLock<Updater>>;
+type Circle = Arc<OnceLock<Friends>>;
 
 /// Única puerta de la interfaz: una orden de la lista cerrada de `docs/API.md`.
 #[tauri::command]
@@ -273,6 +275,25 @@ async fn update_restart(h: AppHandle, u: State<'_, Updates>) -> Result<(), Strin
     Ok(())
 }
 
+/// El servicio de perfiles y amigos (`servicio/`). Vacío, la app no los enseña.
+const FRIENDS: &str = "";
+
+fn friends_at() -> String {
+    // Para probarlo desde el proyecto con el servicio en local. La instalada no lo mira.
+    let other = std::env::var("MP_FRIENDS").ok().filter(|_| cfg!(not(feature = "instalada")));
+    other.unwrap_or_else(|| FRIENDS.into())
+}
+
+#[tauri::command]
+async fn friends(c: State<'_, Circle>, request: mp_friends::Ask) -> Result<serde_json::Value, SourceError> {
+    let c = c.inner().clone();
+    let run = move || match c.get() {
+        Some(f) => f.answer(request),
+        None => Err(SourceError::new(ErrorKind::Transient, "la app aún está abriendo")),
+    };
+    tauri::async_runtime::spawn_blocking(run).await.unwrap_or_else(|e| Err(SourceError::new(ErrorKind::Fatal, e.to_string())))
+}
+
 /// Como Spotify: en pausa no se está escuchando nada.
 fn listening(s: &PlayerState) -> Option<Listening> {
     let x = s.song.as_ref().filter(|_| matches!(s.status, Status::Playing | Status::Loading))?;
@@ -286,7 +307,7 @@ fn listening(s: &PlayerState) -> Option<Listening> {
     })
 }
 
-fn setup(h: &AppHandle, shared: &Shared, updates: &Updates) -> Result<(), Box<dyn std::error::Error>> {
+fn setup(h: &AppHandle, shared: &Shared, updates: &Updates, circle: &Circle) -> Result<(), Box<dyn std::error::Error>> {
     let k = shared.clone();
     // En una copia de prueba las teclas siguen siendo de la app de verdad.
     let wanted = std::env::var_os("MP_NO_KEYS").is_none();
@@ -322,6 +343,7 @@ fn setup(h: &AppHandle, shared: &Shared, updates: &Updates) -> Result<(), Box<dy
     let wanted = move || s.get().is_some_and(|a| a.settings().updates);
     let updater = Updater::start(order(&places), Arc::new(RealHttp::default()), wanted, move |st| drop(out.emit("update", st)));
     let _ = updates.set(updater);
+    let _ = circle.set(Friends::open(&friends_at(), Arc::new(RealHttp::default()), places.data.join("amigos.json")));
 
     let item = |id: &str, t: &str| MenuItem::with_id(h, id, t, true, None::<&str>);
     let menu = Menu::with_items(
@@ -361,6 +383,7 @@ fn main() {
     let shared: Shared = Arc::default();
     let (s, c, v) = (shared.clone(), shared.clone(), shared.clone());
     let updates: Updates = Arc::default();
+    let circle: Circle = Arc::default();
     let mut context = tauri::generate_context!();
     // Con otros datos es otra app: puede estar abierta a la vez que la normal.
     if std::env::var_os("MP_DATA").is_some() {
@@ -377,6 +400,7 @@ fn main() {
         .manage(shared.clone())
         .manage(Big::default())
         .manage(updates.clone())
+        .manage(circle.clone())
         .invoke_handler(tauri::generate_handler![
             api,
             window,
@@ -385,7 +409,8 @@ fn main() {
             has_discord,
             update_state,
             update_check,
-            update_restart
+            update_restart,
+            friends
         ])
         // Portadas incrustadas en archivos propios: http://cover.localhost/<número de canción>
         .register_asynchronous_uri_scheme_protocol("cover", move |_, r, done| {
@@ -433,7 +458,7 @@ fn main() {
         })
         .setup({
             let u = updates.clone();
-            move |a| setup(a.handle(), &s, &u)
+            move |a| setup(a.handle(), &s, &u, &circle)
         })
         .build(context)
         .expect("no se puede arrancar")

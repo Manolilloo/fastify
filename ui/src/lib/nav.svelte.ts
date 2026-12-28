@@ -2,7 +2,7 @@
 import { smooth } from "./motion";
 import { takeOff } from "./flight";
 
-export type Name = "home" | "search" | "library" | "list" | "album" | "artist" | "song" | "outside" | "downloads" | "import" | "settings";
+export type Name = "home" | "search" | "library" | "list" | "album" | "artist" | "song" | "outside" | "downloads" | "import" | "settings" | "friends";
 /** Lo que ya se sabe de la pantalla (nombre, portada) mientras llega el resto. */
 export type Hint = { title?: string; cover?: string | null; sub?: string; q?: string; tab?: string; item?: unknown };
 /** `data` es lo que la pantalla ya cargó: al volver sale sin esperas. */
@@ -13,7 +13,7 @@ let path = $state.raw<Place[]>([{ n: 0, name: "home", arg: "", y: 0, hint: {} }]
 /** Lo que se ha dejado al volver, para «adelante». */
 let ahead: Place[] = [];
 /** Estas cuelgan siempre de Inicio; lo demás, de donde se abrió. */
-const ROOTS = new Set<Name>(["search", "library", "settings"]);
+const ROOTS = new Set<Name>(["search", "library", "settings", "friends"]);
 export const nav = { get canBack() { return path.length > 1; }, turned: 1 };
 export const ui = $state({ music: false, full: false, queue: false, eq: false, mini: "" as "" | "square" | "thin", rename: 0, panel: false });
 export const here = () => path[path.length - 1];

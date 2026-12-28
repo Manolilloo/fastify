@@ -25,6 +25,15 @@ const fit = (v: number[]) => Array.from({ length: N + 1 }, (_, i) => {
 
 /** Una silueta inventada, para donde no hay canción: la portada de cada versión y los avisos. */
 export const wave = (seed: number) => draw(fit(Array.from({ length: 200 }, (_, i) => { const x = i / 199; return 255 * Math.min(1, Math.max(0, 0.52 + 0.3 * Math.sin(x * 11 + seed) + 0.24 * Math.sin(x * 27 + seed * 2.3) + 0.12 * Math.sin(x * 61 + seed * 3.1))); })));
+/** La de una persona: sus golpes y sus pausas salen de `seed`, para que dos no se parezcan. */
+export function mark(seed: number) {
+  let n = seed + 1;
+  const luck = () => { n = (n * 48271) % 2147483647; return (n % 10007) / 10007; };
+  for (let i = 0; i < 4; i++) luck();
+  const count = 4 + Math.floor(luck() * 5);
+  const hits = Array.from({ length: count }, (_, i) => ({ at: (i + 0.2 + luck() * 0.6) / count, tall: 0.35 + luck() * 0.65, wide: 0.018 + luck() * 0.055 }));
+  return draw(fit(Array.from({ length: 200 }, (_, i) => { const x = i / 199; return 255 * Math.min(1, hits.reduce((v, h) => Math.max(v, h.tall * Math.exp(-(((x - h.at) / h.wide) ** 2) / 2)), 0.1 + 0.08 * Math.sin(x * 40 + seed))); })));
+}
 export const flat = draw(FLAT);
 
 /** Se llama una vez, desde App. Mientras la canción no está entera en el disco no hay silueta: se vuelve a mirar al rato. */

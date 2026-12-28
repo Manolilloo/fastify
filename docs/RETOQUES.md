@@ -114,4 +114,5 @@ Lo que más le importa: que el **Inicio** quede muy bonito, que las **animacione
 - [x] El fondo y los colores salen del videoclip cuando se ve en el modo cine; al salir, vuelven a la portada.
 - [x] «Sorpréndeme» en el hueco junto al buscador. Con la ventana estrecha queda solo el dado y, por debajo de 1020 px, se quita.
 - [x] README: botón de descarga animado bajo la cabecera y en Instalar, que es donde lleva el botón de Discord.
-- [ ] Perfil, amigos y sesiones para escuchar juntos: hace falta un servicio en internet, por decidir. La app de móvil, más adelante.
+- [x] Perfil con nombre la primera vez, código `#` de 5 signos que no se repite, y amigos por código o por nombre y código. Hecho; falta publicar el servicio.
+- [ ] Sesiones para escuchar juntos. La app de móvil, más adelante.
