@@ -21,6 +21,11 @@ jobs:
   compila:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    strategy:
+      matrix:
+        include:
+          - { arq: arm64, abi: arm64-v8a, ndk: aarch64 }
+          - { arq: x86_64, abi: x86_64, ndk: x86_64 }
     steps:
       - uses: actions/checkout@v7
         with:
@@ -38,6 +43,9 @@ jobs:
         run: |
           sed -i 's/--enable-{gpl,version3}/--disable-gpl --disable-nonfree --enable-version3/' scripts/ffmpeg.sh
           sed -i 's/-Dlibmpv=true/-Dgpl=false -Dlibmpv=true/' scripts/mpv.sh
+          # libmpv lleva mbedtls dentro (por curl), y al ser una librería compartida lo necesita así.
+          sed -i 's/^make -j$cores no_test/make -j$cores CFLAGS="-O2 -fPIC" no_test/' scripts/mbedtls.sh
+          grep -- -fPIC scripts/mbedtls.sh
           grep -- --disable-gpl scripts/ffmpeg.sh
           grep -- -Dgpl=false scripts/mpv.sh
       - name: Código fuente, el de esa fecha
@@ -57,26 +65,23 @@ jobs:
           done
       - name: Compilar
         working-directory: buildscripts
-        run: |
-          ./buildall.sh --arch arm64 mpv
-          ./buildall.sh --arch x86_64 mpv
+        run: ./buildall.sh --arch ${{ matrix.arq }} mpv
       - name: Recoger y comprobar la licencia
         working-directory: buildscripts
         run: |
           NDK=$(echo "$PWD"/sdk/android-ndk-*/toolchains/llvm/prebuilt/linux-x86_64)
-          for p in arm64:arm64-v8a:aarch64 x86_64:x86_64:x86_64; do
-            IFS=: read -r a abi t <<< "$p"
-            mkdir -p "$GITHUB_WORKSPACE/sale/$abi"
-            for l in mpv avcodec avdevice avfilter avformat avutil swresample swscale; do
-              "$NDK/bin/llvm-strip" --strip-all -o "$GITHUB_WORKSPACE/sale/$abi/lib$l.so" "$(readlink -f prefix/$a/lib/lib$l.so)"
-            done
-            cp "$NDK/sysroot/usr/lib/$t-linux-android/libc++_shared.so" "$GITHUB_WORKSPACE/sale/$abi/"
-            strings "$GITHUB_WORKSPACE/sale/$abi/libavcodec.so" | grep "libavcodec license: LGPL version 3 or later"
-            ! strings "$GITHUB_WORKSPACE"/sale/$abi/*.so | grep -- --enable-gpl
+          S="$GITHUB_WORKSPACE/sale/${{ matrix.abi }}"
+          mkdir -p "$S"
+          for l in mpv avcodec avdevice avfilter avformat avutil swresample swscale; do
+            "$NDK/bin/llvm-strip" --strip-all -o "$S/lib$l.so" "$(readlink -f prefix/${{ matrix.arq }}/lib/lib$l.so)"
           done
+          cp "$NDK/sysroot/usr/lib/${{ matrix.ndk }}-linux-android/libc++_shared.so" "$S/"
+          strings "$S/libavcodec.so" > codec.txt
+          grep "libavcodec license: LGPL version 3 or later" codec.txt
+          if grep -- --enable-gpl codec.txt; then exit 1; fi
           { for d in ffmpeg mpv dav1d libass libplacebo; do echo "$d $(git -C deps/$d rev-parse HEAD)"; done; cat include/depinfo.sh; } > "$GITHUB_WORKSPACE/sale/VERSIONES.txt"
           cd "$GITHUB_WORKSPACE/sale" && sha256sum */*.so | tee SHA256SUMS.txt
       - uses: actions/upload-artifact@v7
         with:
-          name: libmpv-android-lgpl
+          name: libmpv-lgpl-${{ matrix.abi }}
           path: sale/
