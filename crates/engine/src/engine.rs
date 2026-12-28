@@ -64,7 +64,76 @@ pub enum Command {
     Refresh(i64),
     /// Seguir con música parecida cuando se acaba lo puesto.
     Autoplay(bool),
+    /// Entra en una jam, o se entera de algo que ha cambiado en ella.
+    Share(Shared),
+    /// Sale de la jam: vuelve la cola propia, en pausa por donde iba.
+    Unshare,
 }
+
+impl Command {
+    /// Cambia lo que suena. En una jam no se hace aquí: se le pide a quien la lleva.
+    pub fn for_everyone(&self) -> bool {
+        use Command as C;
+        !matches!(self, C::Volume(_) | C::Mute(_) | C::Device(_) | C::Refresh(_) | C::Autoplay(_) | C::Share(_) | C::Unshare)
+    }
+}
+
+/// Lo que toca oír en una jam. Lo decide el servicio: el motor solo se pone a la par.
+#[derive(Clone, Debug)]
+pub struct Shared {
+    pub items: Vec<Item>,
+    pub current: Option<u64>,
+    /// Por dónde tiene que ir, con la hora de este PC. Anda solo si está sonando.
+    pub clock: Clock,
+    /// Hay que tenerla abierta y en pausa: arranca cuando la tengan todos.
+    pub hold: bool,
+    /// A este PC le toca buscar música parecida cuando quede poca.
+    pub fill: bool,
+    pub tell: Tell,
+}
+
+/// Lo que el motor le cuenta a la jam de una canción, por su `uid`.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Moment {
+    /// Ya puede sonar.
+    Ready,
+    /// Aquí no va a sonar.
+    Broken,
+    /// Ha terminado, a esta hora de este PC.
+    Ended(f64),
+    /// Música parecida para seguir.
+    More(Vec<i64>),
+}
+
+#[derive(Clone)]
+pub struct Tell(pub Arc<dyn Fn(u64, Moment) + Send + Sync>);
+impl std::fmt::Debug for Tell {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Tell")
+    }
+}
+
+/// Una jam en marcha.
+struct Following {
+    goal: Shared,
+    /// La cola propia y por dónde iba, para la vuelta.
+    own: (Queue, u32),
+    /// La que ha terminado aquí y aún no lo sabe el servicio.
+    ended: Option<u64>,
+    broken: Option<u64>,
+    /// Veces seguidas que se ha visto fuera de sitio.
+    off: u32,
+    moved: Option<Instant>,
+    /// Saltos hechos en esta canción: cada uno se oye, así que cada vez se espera más.
+    moves: u32,
+    /// Lo que tarda en volver a sonar después de un salto.
+    lag: f64,
+    look_at: Option<Instant>,
+}
+
+/// Por debajo de esto no se nota ni con dos altavoces en la misma habitación.
+const APART: f64 = 90.0;
+const LOOK: Duration = Duration::from_millis(500);
 
 enum Msg {
     Command(Command),
@@ -318,6 +387,7 @@ struct Actor {
     current_song: Option<Song>,
     /// La cola que ya está guardada.
     saved: Option<Queue>,
+    shared: Option<Following>,
 }
 
 const MAX_FAILURES: u32 = 4;
@@ -387,6 +457,7 @@ impl Actor {
             listened: Vec::new(),
             current_song: None,
             saved: None,
+            shared: None,
             d,
         }
     }
@@ -395,7 +466,8 @@ impl Actor {
         self.apply_device(self.player.devices());
         self.publish();
         loop {
-            let due = [self.load_at, self.next_at, self.retry_at, self.save_at, self.check_at, self.similar_at]
+            let look_at = self.shared.as_ref().and_then(|f| f.look_at);
+            let due = [self.load_at, self.next_at, self.retry_at, self.save_at, self.check_at, self.similar_at, look_at]
                 .into_iter()
                 .flatten()
                 .min();
@@ -451,6 +523,9 @@ impl Actor {
         if due(&mut self.next_at) {
             self.prepare_next();
         }
+        if self.shared.as_mut().is_some_and(|f| due(&mut f.look_at)) {
+            self.tune();
+        }
         if due(&mut self.check_at) {
             self.check_at = Some(now + self.d.timing.check);
             self.update_tool();
@@ -466,8 +541,13 @@ impl Actor {
     // ---- órdenes ----
 
     fn command(&mut self, c: Command) {
+        if self.shared.is_some() && c.for_everyone() {
+            return;
+        }
         self.save_soon();
         match c {
+            Command::Share(s) => return self.share(s),
+            Command::Unshare => return self.unshare(),
             Command::Play { songs, start, from } => {
                 self.q.replace(&songs, start);
                 self.q.set_from(from);
@@ -542,6 +622,12 @@ impl Actor {
             }
             Command::Autoplay(on) => {
                 self.autoplay = on;
+                if let Some(f) = &mut self.shared {
+                    if !on {
+                        f.own.0.drop_auto();
+                    }
+                    return;
+                }
                 self.new_queue();
                 if !on {
                     self.q.drop_auto();
@@ -606,6 +692,143 @@ impl Actor {
         }
     }
 
+    // ---- jam ----
+
+    fn share(&mut self, goal: Shared) {
+        if self.shared.is_none() {
+            let own = (self.q.clone(), self.position());
+            self.unload();
+            self.q = Queue::default();
+            self.want = false;
+            self.new_queue();
+            self.shared = Some(Following {
+                goal: goal.clone(),
+                own,
+                ended: None,
+                broken: None,
+                off: 0,
+                moved: None,
+                moves: 0,
+                lag: 0.0,
+                look_at: None,
+            });
+            self.save();
+        }
+        // La que suena aquí puede ir un paso por delante: ha encadenado antes de que lo diga el servicio.
+        let here = self.q.current().map(|i| i.uid).filter(|u| goal.items.iter().any(|i| i.uid == *u));
+        if self.q.items() != goal.items {
+            self.q = Queue::shared(goal.items.clone(), here);
+            self.dry = false;
+        }
+        if let Some(f) = &mut self.shared {
+            f.goal = goal;
+        }
+        self.align();
+        self.plan_next();
+    }
+
+    fn unshare(&mut self) {
+        let Some(f) = self.shared.take() else { return };
+        self.unload();
+        self.q = f.own.0;
+        self.want = false;
+        self.new_queue();
+        self.go(f.own.1);
+    }
+
+    fn tell(&self, uid: u64, m: Moment) {
+        if let Some(f) = &self.shared {
+            (f.goal.tell.0)(uid, m);
+        }
+    }
+
+    /// Pone lo que toca, por donde toca.
+    fn align(&mut self) {
+        let Some(f) = &mut self.shared else { return };
+        let (g, here) = (&f.goal, self.q.current().map(|i| i.uid));
+        let Some(uid) = g.current else {
+            self.unload();
+            self.q.clear();
+            self.want = false;
+            return;
+        };
+        let (at, want) = (g.clock.position(), g.clock.rate > 0.0);
+        if f.ended == Some(uid) {
+            let long = self.q.items().iter().find(|i| i.uid == uid).map(|i| i.song);
+            let long = long.and_then(|s| self.d.library.song(s).ok().flatten()).and_then(|s| s.duration_ms);
+            // Aquí ya ha acabado y falta que lo diga el servicio. Si han vuelto atrás, no.
+            if want && long.is_none_or(|d| at > f64::from(d) - 10_000.0) {
+                return;
+            }
+        }
+        f.ended = None;
+        f.broken = f.broken.filter(|b| *b == uid);
+        let lost = self.now.is_none()
+            && f.broken.is_none()
+            && self.searching.is_none()
+            && self.load_at.is_none()
+            && self.retry_at.is_none();
+        if here != Some(uid) || lost {
+            (f.off, f.moves, f.moved) = (0, 0, None);
+            self.q.jump(uid);
+            self.want = want;
+            self.failures = 0;
+            self.go(at as u32);
+        } else if want != self.want {
+            self.want = want;
+            self.player.pause(!want);
+        }
+        self.tune();
+    }
+
+    /// Compara por dónde va con por dónde debería ir, y salta solo si se nota.
+    fn tune(&mut self) {
+        let uid = self.q.current().map(|i| i.uid);
+        let Some(f) = self.shared.as_mut().filter(|f| f.goal.current == uid) else { return };
+        let Some(p) = self.now.as_ref().filter(|p| p.started) else { return };
+        let (goal, want) = (f.goal.clock.position(), f.goal.clock.rate > 0.0);
+        if want {
+            f.look_at = Some(Instant::now() + LOOK);
+            if p.buffering || p.clock.rate == 0.0 {
+                return;
+            }
+        }
+        let drift = p.clock.position() - goal;
+        let since = f.moved.map_or(Duration::MAX, |t| t.elapsed());
+        if !want {
+            // Se mueve una vez: puede que el archivo no llegue justo hasta ahí.
+            if drift.abs() > 40.0 && since > LOOK {
+                f.moved = Some(Instant::now());
+                self.seek(goal as u32);
+            }
+            if self.shared.as_ref().is_some_and(|f| f.goal.hold) {
+                self.tell(uid.unwrap_or_default(), Moment::Ready);
+            }
+            return;
+        }
+        if drift.abs() <= APART {
+            f.off = 0;
+            // Ya está en su sitio: basta con echar un vistazo de vez en cuando.
+            f.look_at = Some(Instant::now() + LOOK * 4);
+            return;
+        }
+        // Recién saltado, el reloj aún no se ha asentado.
+        if since < LOOK * 2 {
+            return;
+        }
+        if f.off == 0 && f.moves > 0 {
+            f.lag = (f.lag - drift).clamp(0.0, 1500.0);
+        }
+        f.off += 1;
+        let patience = LOOK * 2 * 2u32.pow(f.moves.min(5));
+        if f.off < 2 && drift.abs() < 2000.0 || since < patience {
+            return;
+        }
+        (f.off, f.moves, f.moved) = (0, f.moves + 1, Some(Instant::now()));
+        let to = goal + f.lag;
+        self.seek(to as u32);
+    }
+
     // ---- poner una canción ----
 
     /// Empieza la actual de la cola, sin pedirla todavía si se está saltando deprisa.
@@ -622,7 +845,7 @@ impl Actor {
         };
         self.current_song = self.d.library.song(it.song).ok().flatten();
         let hurry = self.last_start.replace(Instant::now()).is_some_and(|t| t.elapsed() < self.d.timing.skipping);
-        if !self.want {
+        if !self.want && self.shared.is_none() {
             return;
         }
         let ready = self.current_song.as_ref().and_then(|s| self.pick(s, &[])).is_some_and(|s| self.ready(&s));
@@ -676,7 +899,8 @@ impl Actor {
         self.stalled = None;
         self.errors.remove(&source.id);
         let m = Media { token: self.token, kind: kind_of(&source) };
-        let start_ms = self.resume_ms;
+        // Mientras se abría, los demás han seguido.
+        let start_ms = self.shared.as_ref().map_or(self.resume_ms, |f| f.goal.clock.position() as u32);
         self.now = Some(Playing {
             token: self.token,
             duration_ms: song.duration_ms,
@@ -762,12 +986,16 @@ impl Actor {
     }
 
     fn can_follow(&self) -> bool {
+        if let Some(f) = &self.shared {
+            return f.goal.fill && self.autoplay && !self.dry && self.q.current().is_some();
+        }
         self.autoplay && !self.dry && self.q.repeat() == Repeat::Off && self.q.current().is_some()
     }
 
     /// Una automática que no arranca porque no hay red. No la ha elegido nadie: mejor otra que sí pueda sonar.
     fn cut_off(&self) -> bool {
         self.want
+            && self.shared.is_none()
             && self.stalled == Some(ErrorKind::Offline)
             && self.now.as_ref().is_some_and(|p| !p.started)
             && self.q.current().is_some_and(|i| i.auto && self.gave_way != Some(i.uid))
@@ -842,6 +1070,14 @@ impl Actor {
             self.go_on = None;
             return;
         }
+        if self.shared.is_some() {
+            // La cola es de todos: se propone, y ya llegará con el resto.
+            self.dry = true;
+            if !songs.is_empty() {
+                self.tell(0, Moment::More(songs));
+            }
+            return;
+        }
         self.dry = songs.is_empty();
         if self.can_follow() {
             if offline {
@@ -882,6 +1118,15 @@ impl Actor {
                 (self.problem, self.retries, self.stalled) = (None, 0, None);
                 self.plan_next();
                 self.save_soon();
+                self.tune();
+            }
+            PlayerEvent::Finished { token } if self.is_now(token) && self.shared.is_some() => {
+                let uid = self.q.current().map(|i| i.uid).unwrap_or_default();
+                if let Some(f) = &mut self.shared {
+                    (f.ended, f.off, f.moves, f.moved) = (Some(uid), 0, 0, None);
+                }
+                self.tell(uid, Moment::Ended(Clock::now_ms()));
+                if self.next.is_some() { self.chain() } else { self.unload() }
             }
             PlayerEvent::Finished { token } if self.is_now(token) => {
                 if let Some(p) = &mut self.now {
@@ -928,6 +1173,10 @@ impl Actor {
             PlayerEvent::Devices(d) => self.apply_device(d),
             PlayerEvent::Sound => (self.d.emit)(Event::Sound),
             PlayerEvent::Dead { message } => {
+                if let (Some(i), Some(f)) = (self.q.current(), &mut self.shared) {
+                    f.broken = Some(i.uid);
+                    self.tell(i.uid, Moment::Broken);
+                }
                 self.now = None;
                 self.want = false;
                 self.problem = Some(Problem { kind: ErrorKind::Missing, message });
@@ -1060,6 +1309,9 @@ impl Actor {
 
     /// Esta no va a sonar: se pasa a la siguiente, salvo que ya fallen todas.
     fn give_up(&mut self, e: SourceError) {
+        if self.shared.is_some() {
+            return self.stop_with(e);
+        }
         self.failures += 1;
         let title = self.current_song.as_ref().map(|s| s.title.clone()).unwrap_or_default();
         if self.failures >= MAX_FAILURES || self.q.peek(false).is_none_or(|n| Some(n) == self.q.current()) {
@@ -1072,6 +1324,13 @@ impl Actor {
     }
 
     fn stop_with(&mut self, e: SourceError) {
+        if let Some(uid) = self.q.current().map(|i| i.uid).filter(|_| self.shared.is_some()) {
+            // Los demás la siguen oyendo: aquí se espera a la siguiente.
+            if let Some(f) = &mut self.shared {
+                f.broken = Some(uid);
+            }
+            self.tell(uid, Moment::Broken);
+        }
         self.want = false;
         self.now = None;
         self.next = None;
@@ -1193,13 +1452,12 @@ impl Actor {
     }
 
     fn save(&mut self) {
-        let position_ms = self.position();
-        if self.saved.as_ref() != Some(&self.q)
-            && self.d.library.set_setting("session", &Session { queue: &self.q, position_ms }).is_ok()
-        {
-            self.saved = Some(self.q.clone());
+        // En una jam se guarda la cola propia: es la que tiene que estar al volver.
+        let (q, position_ms) = self.shared.as_ref().map_or((&self.q, self.position()), |f| (&f.own.0, f.own.1));
+        if self.saved.as_ref() != Some(q) && self.d.library.set_setting("session", &Session { queue: q, position_ms }).is_ok() {
+            self.saved = Some(q.clone());
         }
-        let _ = self.d.library.set_setting("position", &(self.q.current().map(|i| i.uid), position_ms));
+        let _ = self.d.library.set_setting("position", &(q.current().map(|i| i.uid), position_ms));
     }
 
     fn snapshot(&self) -> PlayerState {
@@ -1209,6 +1467,7 @@ impl Actor {
         let waiting = self.stalled.is_some() || self.retry_at.is_some();
         let status = match &self.now {
             _ if song.is_none() => Status::Stopped,
+            _ if self.shared.as_ref().is_some_and(|f| f.goal.hold && f.broken.is_none()) => Status::Loading,
             _ if !self.want => Status::Paused,
             // Al saltar a un trozo sin bajar, mpv no dice que espera: se nota en que el reloj no anda.
             Some(p) if p.started && !p.buffering && !(p.clock.rate == 0.0 && self.stalled.is_some()) => Status::Playing,

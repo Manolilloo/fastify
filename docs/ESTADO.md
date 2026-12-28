@@ -25,6 +25,8 @@ El **videoclip** de la tarjeta se busca entre los vídeos del artista y solo val
 
 Los **perfiles y amigos** (`crates/friends` y `servicio/`) están hechos y probados con el servicio en este ordenador y cuatro personas a la vez, también con él caído. El servicio está publicado en Cloudflare desde el 28-12-2026 y contesta en unos 50 ms. Falta que el usuario lo pruebe, contarlo en el README y sacar versión: la 0.2.3 no los lleva.
 
+Las **jams** (`crates/jam`, `servicio/src/ronda.js` y el modo `Shared` de `crates/engine`) sirven para escuchar lo mismo a la vez. Por el servicio no pasa música: dice qué canción toca y por dónde va, y cada uno la pone en su PC. Con tres motores de verdad en este ordenador ([a_la_vez.rs](../crates/jam/examples/a_la_vez.rs)) se separan 12 ms al entrar a mitad y entre 0 y 1 ms en lo demás. Está sin medir entre casas distintas, y el servicio publicado aún no las lleva.
+
 La **línea de tiempo** dibuja la silueta de cada canción, medida con una libmpv aparte: 0,4-0,7 s la primera vez. Hasta que llega, es una línea recta. Con ella, Inicio con el panel gasta un 6 % de un núcleo y 276 MB, sonando a 1920×1080. El 105-115 % de un núcleo que da a veces el vinilo sale solo al simular tamaños de ventana con las herramientas de prueba: con 20 cambios de tamaño reales y 8 de canción o pausa no pasó de 31 %.
 
 La interfaz está en `ui/src`: `screens/` (una por pantalla), `frame/` (barra, panel, cola, música y ventana pequeña), `parts/` (piezas que usan todas), `lib/` (datos, acciones y movimiento) y `styles/` (los colores, tamaños y tiempos, en `1-tokens.css`). La ventana va sin el marco de Windows: sus botones, la ventana pequeña y el selector de carpetas son órdenes de `src-tauri`, fuera de la API.

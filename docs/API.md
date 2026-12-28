@@ -350,3 +350,11 @@ Todos llegan por el canal `mp`, con `type`. Perder uno no rompe nada: se puede v
 | `song_page` | `song` | Ha llegado algo más de esa pantalla: pedirla con `song_page` |
 | `home` | | Hay sugerencias o búsquedas nuevas, o la renovación ha fallado: pedirlo con `home` |
 | `colors` | `colors`: `{ dirección: "#rrggbb" }`, o `song:<id>` si la portada va dentro del archivo | Colores recién calculados, en tandas |
+
+## Jams
+
+`invoke("jam", { request: { cmd, args } })`: `state`, `open` (la propia, con lo que esté sonando), `join { code }`, `leave`, `control { open }` y `kick { code }` (estas dos, solo quien la lleva). Devuelve la vista `{ phase, me, host, open, people: [{ code, name, here }], by }`; `phase` es `off`, `joining`, `on` o `lost`, y `by` dice quién ha puesto cada `uid` de la cola.
+
+El evento `jam` trae `{ type: "view", view }`, `{ type: "did", code, name, what, title, n, mine }`, `{ type: "no", message }` o `{ type: "bye", message }`. La pantalla se guía por el evento: la respuesta de la orden puede ser más vieja.
+
+Mientras se está dentro, las órdenes de siempre de `api` (poner, pausa, saltar, cola) van a la jam. `shuffle` y `repeat` fallan. Al salir vuelve la cola propia, en pausa y donde estaba.

@@ -60,7 +60,7 @@ fn a_song_goes_on_with_music_like_it() {
     assert_eq!(asked(&t), ["una"]);
     // Lo del usuario va antes que lo automático.
     let mine = t.app.remember(&[by("m", "Mía", "Yo")]).unwrap();
-    t.app.enqueue(mine, false);
+    t.app.enqueue(mine, false).unwrap();
     assert_eq!(titles(&t.app.queue())[..3], ["Una", "Mía", "Lluvia"]);
     t.player.end();
     playing(&t, "Mía");

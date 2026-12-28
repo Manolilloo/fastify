@@ -4,7 +4,7 @@
 use crate::{
     clips::{Clip, ClipPart, Clips},
     downloads::{self, Asked, Downloads, DownloadsView, Free},
-    engine::{Command, Deps, Engine, Timing},
+    engine::{Command, Deps, Engine, Shared, Timing},
     equalizer::Equalizer,
     event::{Event, PlayerState, Status},
     home::{Home, HomeView},
@@ -191,7 +191,14 @@ pub struct Parts {
     pub timing: Timing,
 }
 
+/// Quien lleva la música en una jam.
+pub trait Leader: Send + Sync {
+    /// Lo que ha pedido el usuario para todos.
+    fn order(&self, c: Command) -> Result<()>;
+}
+
 pub struct App {
+    leader: Mutex<Option<Arc<dyn Leader>>>,
     lib: Arc<Library>,
     engine: Engine,
     cache: Arc<AudioCache>,
@@ -384,6 +391,7 @@ impl App {
         let equalizer = Equalizer::new(lib.clone(), Box::new(engine.equalizer()));
         let importer = Importer::new(lib.clone(), p.batch_catalog, disc, blocked, emit.clone(), retry);
         let app = Self {
+            leader: Mutex::default(),
             lib,
             engine,
             cache,
@@ -548,7 +556,33 @@ impl App {
         self.engine.clock()
     }
     pub fn send(&self, c: Command) {
-        self.engine.send(c);
+        let _ = self.order(c);
+    }
+    /// En una jam, lo que cambia la música para todos se le pide a ella.
+    pub fn order(&self, c: Command) -> Result<()> {
+        let leader = self.leader.lock().unwrap_or_else(|e| e.into_inner()).clone().filter(|_| c.for_everyone());
+        match leader {
+            Some(l) => l.order(c),
+            None => {
+                self.engine.send(c);
+                Ok(())
+            }
+        }
+    }
+    /// Entra en una jam. Desde aquí la música llega con `share`.
+    pub fn follow(&self, l: Arc<dyn Leader>) {
+        *self.leader.lock().unwrap_or_else(|e| e.into_inner()) = Some(l);
+    }
+    pub fn share(&self, s: Shared) {
+        self.engine.send(Command::Share(s));
+    }
+    /// Sale de ella: vuelve la cola propia.
+    pub fn unfollow(&self) {
+        *self.leader.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        self.engine.send(Command::Unshare);
+    }
+    pub fn songs_by_id(&self, ids: &[i64]) -> Result<HashMap<i64, Song>> {
+        self.lib.songs_by_id(ids.iter().copied()).map_err(Into::into)
     }
     pub fn play(&self, songs: Vec<i64>, start: Option<usize>) {
         self.send(Command::Play { songs, start, from: None });
@@ -556,11 +590,11 @@ impl App {
     /// Una canción suelta. Si está puesto `autoplay`, detrás va música parecida.
     pub fn play_track(&self, t: &Track) -> Result<i64> {
         let id = self.lib.upsert(t)?;
-        self.play(vec![id], Some(0));
+        self.order(Command::Play { songs: vec![id], start: Some(0), from: None })?;
         Ok(id)
     }
-    pub fn enqueue(&self, songs: Vec<i64>, next: bool) {
-        self.send(if next { Command::PlayNext(songs) } else { Command::Append(songs) });
+    pub fn enqueue(&self, songs: Vec<i64>, next: bool) -> Result<()> {
+        self.order(if next { Command::PlayNext(songs) } else { Command::Append(songs) })
     }
     pub fn set_repeat(&self, r: Repeat) {
         self.send(Command::Repeat(r));

@@ -26,6 +26,9 @@ pub struct Person {
     pub name: String,
     /// Desde cuándo sois amigos o cuándo se pidió, en milisegundos Unix.
     pub at: i64,
+    /// Tiene una jam abierta.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub jam: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -113,6 +116,12 @@ impl Friends {
         let saved = fs::read(&file).ok().and_then(|b| serde_json::from_slice::<Saved>(&b).ok());
         let saved = saved.filter(|x| Some(&x.service) == service.as_ref()).unwrap_or_default();
         Self { service, http, file, saved: Mutex::new(saved), turn: Mutex::default() }
+    }
+
+    /// Con qué se entra en una jam: el servicio, la clave y el código propio. Nada sin perfil.
+    pub fn pass(&self) -> Option<(String, String, String)> {
+        let s = held(&self.saved);
+        Some((self.service.clone()?, s.secret.clone(), s.view.me.as_ref()?.code.clone()))
     }
 
     pub fn answer(&self, ask: Ask) -> Result<serde_json::Value, SourceError> {

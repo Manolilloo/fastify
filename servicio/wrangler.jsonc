@@ -9,6 +9,6 @@
   "send_metrics": false,
   // Sin registros: ni quién llama ni qué pide.
   "observability": { "enabled": false },
-  "durable_objects": { "bindings": [{ "name": "SALA", "class_name": "Sala" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Sala"] }]
+  "durable_objects": { "bindings": [{ "name": "SALA", "class_name": "Sala" }, { "name": "JAM", "class_name": "Jam" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Sala"] }, { "tag": "v2", "new_sqlite_classes": ["Jam"] }]
 }

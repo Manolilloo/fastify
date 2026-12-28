@@ -7,6 +7,7 @@
   import { calm, enter, wake } from "./lib/motion";
   import { arriveBack } from "./lib/flight";
   import { followFriends, fr } from "./lib/friends.svelte";
+  import { followJam } from "./lib/jam.svelte";
   import { back, forward, getView, here, nav, settle, ui, type Name } from "./lib/nav.svelte";
   import { applyPrefs } from "./lib/prefs.svelte";
   import { followShape } from "./lib/shape.svelte";
@@ -54,6 +55,7 @@
   followShape();
   followUpdates();
   followFriends();
+  followJam();
   start().then(loadEq);
   // El estilo lee de aquí cómo está todo.
   $effect(() => {

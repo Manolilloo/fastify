@@ -7,6 +7,7 @@ use mp_core::{ErrorKind, SourceError};
 use mp_discord::{Listening, Presence};
 use mp_engine::{App, Command, Event, Paths, PlayerState, Status};
 use mp_friends::Friends;
+use mp_jam::Jams;
 use mp_keys::{Card, Cover, Key, MediaKeys};
 use mp_sources::http::RealHttp;
 use mp_update::{Order, Updater};
@@ -285,12 +286,26 @@ fn friends_at() -> String {
 }
 
 #[tauri::command]
-async fn friends(c: State<'_, Circle>, request: mp_friends::Ask) -> Result<serde_json::Value, SourceError> {
-    let c = c.inner().clone();
+async fn friends(c: State<'_, Circle>, j: State<'_, Jams>, request: mp_friends::Ask) -> Result<serde_json::Value, SourceError> {
+    let (c, j) = (c.inner().clone(), j.inner().clone());
     let run = move || match c.get() {
-        Some(f) => f.answer(request),
+        Some(f) => {
+            // Sin perfil no se puede estar en una jam.
+            if matches!(request, mp_friends::Ask::Erase) {
+                j.leave();
+            }
+            f.answer(request)
+        }
         None => Err(SourceError::new(ErrorKind::Transient, "la app aún está abriendo")),
     };
+    tauri::async_runtime::spawn_blocking(run).await.unwrap_or_else(|e| Err(SourceError::new(ErrorKind::Fatal, e.to_string())))
+}
+
+/// Escuchar lo mismo a la vez. Contesta con cómo queda la jam.
+#[tauri::command]
+async fn jam(j: State<'_, Jams>, request: mp_jam::Ask) -> Result<mp_jam::View, SourceError> {
+    let j = j.inner().clone();
+    let run = move || j.answer(request);
     tauri::async_runtime::spawn_blocking(run).await.unwrap_or_else(|e| Err(SourceError::new(ErrorKind::Fatal, e.to_string())))
 }
 
@@ -410,7 +425,8 @@ fn main() {
             update_state,
             update_check,
             update_restart,
-            friends
+            friends,
+            jam
         ])
         // Portadas incrustadas en archivos propios: http://cover.localhost/<número de canción>
         .register_asynchronous_uri_scheme_protocol("cover", move |_, r, done| {
@@ -458,14 +474,22 @@ fn main() {
         })
         .setup({
             let u = updates.clone();
-            move |a| setup(a.handle(), &s, &u, &circle)
+            move |a| {
+                let h = a.handle().clone();
+                a.manage(Jams::new(s.clone(), circle.clone(), move |e| drop(h.emit("jam", e))));
+                setup(a.handle(), &s, &u, &circle)
+            }
         })
         .build(context)
         .expect("no se puede arrancar")
-        .run(move |_, e| match e {
+        .run(move |h, e| match e {
             // Sin ventanas la app sigue en la bandeja; solo se sale al pedirlo.
             RunEvent::ExitRequested { api, code: None, .. } => api.prevent_exit(),
             RunEvent::Exit => {
+                // Que los demás lo sepan ya, y que quede guardada la cola propia.
+                if let Some(j) = h.try_state::<Jams>() {
+                    j.leave();
+                }
                 if let Some(a) = shared.get() {
                     a.close();
                 }

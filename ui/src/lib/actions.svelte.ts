@@ -1,5 +1,6 @@
 // Qué pasa al pulsar algo: poner, encolar, guardar en listas, descargar. Todas las pantallas llaman aquí.
 import { api, app, artists, call, coverOf, cut, downloadOf, hasFile, isLiked, isSong, keyOf, loadDownloads, loadLists, loadQueue, many, offline, bytes, sourcesOf } from "./api.svelte";
+import { hands, hostName } from "./jam.svelte";
 import { openMenu, type Ops } from "./menu.svelte";
 import { back, go, isAt, placeKey } from "./nav.svelte";
 import { later, toast } from "./toast.svelte";
@@ -31,9 +32,11 @@ export async function play(ts: Item[], start = 0, from?: From, o: { shuffle?: bo
     for (let i = ts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ts[i], ts[j]] = [ts[j], ts[i]]; }
   }
   const at = { start, from: from?.origin ?? null };
-  if (ts.every(isSong)) await api("play", { songs: ts.map((t) => (t as Song).id), ...at });
-  else await api("play_tracks", { tracks: ts.map(track), ...at });
+  const ok = ts.every(isSong) ? await api("play", { songs: ts.map((t) => (t as Song).id), ...at }) : await api("play_tracks", { tracks: ts.map(track), ...at });
+  if (ok !== undefined) offered(ts[start]);
 }
+/** En una jam que lleva otro, poner algo es proponerlo: que no parezca que no ha pasado nada. */
+const offered = (t: Item) => { if (!hands()) toast(`«${cut(t.title)}» va a la cola: la música la lleva ${hostName()}`, { icon: "cola" }); };
 let given = "";
 /** Elige la app: una de tus mezclas, distinta de la última; si aún no hay, algo recomendado o tu propia música. */
 export async function surprise() {
@@ -50,7 +53,7 @@ export async function surprise() {
 export async function playOne(t: Item) {
   if (sourcesOf(t).every((s) => s.source === "local") || offline()) return play([t], 0, { name: t.title });
   [playedFrom.name, playedFrom.seed] = ["", t.title];
-  await api("play_track", { track: track(t) });
+  if ((await api("play_track", { track: track(t) })) !== undefined) offered(t);
 }
 export async function enqueue(ts: Item[], next: boolean) {
   if (!ts.length) return;

@@ -3,9 +3,10 @@
   import { api, app, artists, isLiked, now, playing } from "../lib/api.svelte";
   import { like, songMenu } from "../lib/actions.svelte";
   import { eq } from "../lib/eq.svelte";
+  import { jam, together } from "../lib/jam.svelte";
   import { pass, rise, spin, trace } from "../lib/motion";
   import { ui } from "../lib/nav.svelte";
-  import { cycleRepeat, next, previous, toggleShuffle } from "../lib/player";
+  import { cycleRepeat, fixed, next, previous, toggleShuffle } from "../lib/player";
   import { side, toggleSide } from "../lib/side.svelte";
   import { dragBar } from "../lib/stage.svelte";
   import { setMini } from "../lib/window";
@@ -34,15 +35,16 @@
   </button>
   <div class="mandos">
     {#if t}<Heart on={isLiked(t)} onclick={() => like(t)} />{:else}<Bi i="cor" t="Me gusta" title={undefined} data-t="Me gusta" data-hace="gusta" />{/if}
-    <Bi i="azar" t="Aleatorio" title={undefined} data-t={p?.shuffle ? "Dejar de mezclar" : "Aleatorio"} data-hace="azar" aria-pressed={!!p?.shuffle} onclick={(e) => { trace(e); toggleShuffle(); }} />
+    <Bi i="azar" t="Aleatorio" title={undefined} data-t={p?.shuffle ? "Dejar de mezclar" : "Aleatorio"} data-hace="azar" aria-pressed={!fixed() && !!p?.shuffle} disabled={fixed()} onclick={(e) => { trace(e); toggleShuffle(); }} />
     <Bi i="ant" t="Anterior" title={undefined} data-t="Anterior" data-hace="ant" onclick={(e) => { pass(e, -1); previous(); }} />
     <button class="toca" aria-label={playing() ? "Pausa" : "Reproducir"} data-t={playing() ? "Pausa (espacio)" : "Reproducir (espacio)"} data-marcha={playing() || undefined} onclick={() => api("toggle")}><PlayIcon on={playing()} /></button>
     <Bi i="sig" t="Siguiente" title={undefined} data-t="Siguiente" data-hace="sig" disabled={!p?.has_next} onclick={(e) => { pass(e, 1); next(); }} />
-    <Bi i="rep" t={again} title={undefined} data-t={again} data-hace="rep" data-modo={p?.repeat} aria-pressed={p?.repeat !== "off"} onclick={(e) => { spin(e); cycleRepeat(); }} />
+    <Bi i="rep" t={again} title={undefined} data-t={again} data-hace="rep" data-modo={p?.repeat} aria-pressed={!fixed() && p?.repeat !== "off"} disabled={fixed()} onclick={(e) => { spin(e); cycleRepeat(); }} />
     <Bi i="cine" t="Modo cine (Ctrl+↑)" title={undefined} data-t="Modo cine (Ctrl+↑)" id="bCine" onclick={() => (ui.music = true)} />
   </div>
   <div class="mas">
     {#if eq.ready}<Bi i="eq" t={`Ecualizador (Ctrl+E)${eq.enabled ? ", encendido" : ""}`} title={undefined} data-t="Ecualizador (Ctrl+E)" id="bEq" data-puesto={eq.enabled || undefined} aria-pressed={ui.eq} onclick={() => { ui.queue = false; ui.eq = !ui.eq; }} />{/if}
+    {#if together()}{const n = $derived(jam.now.people.length)}<Bi i="gente" t="Jam, {n === 1 ? "solo tú" : `${n} personas`}" title={undefined} data-t={n === 1 ? "Jam: aún solo tú" : `Jam: sois ${n}`} id="bJam" data-puesto onclick={() => { ui.eq = false; ui.queue = !ui.queue; }} />{/if}
     <Bi i="cola" t="Cola (Ctrl+J)" title={undefined} data-t="Cola (Ctrl+J)" id="bCola" aria-pressed={ui.queue} onclick={() => { ui.eq = false; ui.queue = !ui.queue; }} />
     {#if side.fits}<Bi i="lado" t="Panel del artista (Ctrl+D)" title={undefined} data-t="Panel del artista (Ctrl+D)" id="bLado" aria-pressed={side.on} onclick={toggleSide} />{/if}
     <Bi i="mini" t="Ventana pequeña (Ctrl+M)" title={undefined} data-t="Ventana pequeña (Ctrl+M)" id="bMini" onclick={() => setMini("square")} />

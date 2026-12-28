@@ -43,7 +43,7 @@ fn search_play_like_and_history() {
     assert_eq!(t.app.songs("uno", true, 10, 0).unwrap().len(), 1);
     t.app.correct(ids[0], "title", "Uno corregido").unwrap();
     t.until("título", |a| a.player().song.unwrap().title == "Uno corregido");
-    t.app.enqueue(vec![ids[0]], true);
+    t.app.enqueue(vec![ids[0]], true).unwrap();
     let q = t.app.queue();
     assert_eq!((q.index, q.items.iter().map(|i| i.song.id).collect::<Vec<_>>()), (Some(0), vec![ids[0], ids[0], ids[1]]));
     assert!(t.events.lock().unwrap().iter().any(|e| matches!(e, Event::Library)));

@@ -115,4 +115,5 @@ Lo que más le importa: que el **Inicio** quede muy bonito, que las **animacione
 - [x] «Sorpréndeme» en el hueco junto al buscador. Con la ventana estrecha queda solo el dado y, por debajo de 1020 px, se quita.
 - [x] README: botón de descarga animado bajo la cabecera y en Instalar, que es donde lleva el botón de Discord.
 - [x] Perfil con nombre la primera vez, código `#` de 5 signos que no se repite, y amigos por código o por nombre y código. Hecho y con el servicio publicado; falta sacar versión.
-- [ ] Sesiones para escuchar juntos. La app de móvil, más adelante.
+- [x] Jams para escuchar juntos: hechas y probadas en este ordenador. Falta publicar el servicio con ellas y sacar versión.
+- [ ] La app de móvil, más adelante.

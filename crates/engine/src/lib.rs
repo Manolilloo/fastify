@@ -18,7 +18,7 @@ mod recent;
 pub mod song_page;
 pub mod words;
 
-pub use app::{App, Paths};
-pub use engine::{Command, Deps, Engine, Timing};
+pub use app::{App, Leader, Paths};
+pub use engine::{Command, Deps, Engine, Moment, Shared, Tell, Timing};
 pub use event::{Event, PlayerState, Problem, Status};
 pub use mp_sources::ytdlp::find_in_path as system_ytdlp;

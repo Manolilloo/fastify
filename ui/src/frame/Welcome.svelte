@@ -38,7 +38,7 @@
         <label class="campo"><input type="text" bind:this={box} bind:value={name} maxlength={NAME} placeholder="Tu nombre" aria-label="Tu nombre" aria-invalid={!!wrong} aria-describedby="bien-m" autocomplete="off" spellcheck="false" readonly={busy} oninput={() => (wrong = "")} /></label>
         <p id="bien-m" class="malo" role="alert">{wrong}</p>
         <footer><button class="b pri" type="submit" aria-disabled={busy}>{busy ? "Creándolo…" : "Crear mi perfil"}</button><button class="b" type="button" disabled={busy} onclick={later}>Ahora no</button></footer>
-        <small>En internet se guardan tu nombre, tu código y tus amigos. Lo que escuchas, no.</small>
+        <small>En internet se guardan tu nombre, tu código y tus amigos. Lo que escuchas solo pasa por ahí mientras estés en una jam, y no se queda.</small>
       {/if}
     </form>
   </div>

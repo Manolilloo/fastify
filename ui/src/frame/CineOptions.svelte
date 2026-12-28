@@ -6,7 +6,7 @@
   import { menu, openMenu } from "../lib/menu.svelte";
   import { ui } from "../lib/nav.svelte";
   import { pass, spin, trace } from "../lib/motion";
-  import { cycleRepeat, next, previous, toggleShuffle } from "../lib/player";
+  import { cycleRepeat, fixed, next, previous, toggleShuffle } from "../lib/player";
   import type { Icon } from "../lib/icons";
   import { prefs } from "../lib/prefs.svelte";
   import { side, toggleSide } from "../lib/side.svelte";
@@ -51,11 +51,11 @@
   onfocusin={(e) => (held = (e.target as Element).matches(":focus-visible"))} onfocusout={() => (held = false)}>
   <Seek />
   <div class="fila-cine">
-    {@render b("azar", p?.shuffle ? "Quitar el aleatorio" : "Aleatorio", (e) => { trace(e); toggleShuffle(); }, { "aria-pressed": !!p?.shuffle, "data-hace": "azar" })}
+    {@render b("azar", p?.shuffle ? "Quitar el aleatorio" : "Aleatorio", (e) => { trace(e); toggleShuffle(); }, { "aria-pressed": !fixed() && !!p?.shuffle, disabled: fixed(), "data-hace": "azar" })}
     {@render b("ant", "Anterior", (e) => { pass(e, -1); previous(); })}
     <button class="bi toca" aria-label={playing() ? "Pausa" : "Reproducir"} data-t={playing() ? "Pausa" : "Reproducir"} data-marcha={playing() || undefined} onclick={() => api("toggle")}><PlayIcon on={playing()} /></button>
     {@render b("sig", "Siguiente", (e) => { pass(e, 1); next(); }, { disabled: !p?.has_next })}
-    {@render b("rep", { off: "Repetir", all: "Repitiendo todo", one: "Repitiendo esta" }[p?.repeat ?? "off"], (e) => { spin(e); cycleRepeat(); }, { "aria-pressed": p?.repeat !== "off", "data-hace": "rep", "data-modo": p?.repeat })}
+    {@render b("rep", { off: "Repetir", all: "Repitiendo todo", one: "Repitiendo esta" }[p?.repeat ?? "off"], (e) => { spin(e); cycleRepeat(); }, { "aria-pressed": !fixed() && p?.repeat !== "off", disabled: fixed(), "data-hace": "rep", "data-modo": p?.repeat })}
     <s></s>
     <!-- La marca es una sola y se desliza hasta la vista elegida. -->
     <div class="vistas" role="group" aria-label="Qué se ve" style:--k={at}>

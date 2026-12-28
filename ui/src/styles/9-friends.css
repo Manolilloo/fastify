@@ -1,9 +1,9 @@
 /* AMIGOS: el pase, su código y la gente. --t es el tono de cada persona, sacado de su código. */
-.pase,.persona{--tono:var(--luz);--tinta:var(--base)}.pase.suyo,.persona{--tono:oklch(.86 .11 var(--t));--tinta:oklch(.2 .05 var(--t))}
+.pase,.trazo{--tono:var(--luz);--tinta:var(--base)}.pase.suyo,.trazo{--tono:oklch(.86 .11 var(--t));--tinta:oklch(.2 .05 var(--t))}
 .pase{position:relative;container-type:inline-size;aspect-ratio:1.55;display:flex;flex-direction:column;overflow:hidden;border-radius:calc(1.5rem*var(--redondo));background-color:var(--tono);background-image:linear-gradient(150deg,#ffffff3d,#0000 45%,#00000026);color:var(--tinta);box-shadow:0 1.5rem 3rem -1rem #000a;transition:background-color .9s var(--sale),color .9s var(--sale)}
 .pase .arriba{display:flex;align-items:center;justify-content:space-between;height:2.75rem;margin:3.2cqw 3.6cqw 0 6.5cqw;font-size:max(.875rem,4.6cqw);font-weight:640;letter-spacing:-.03em;flex:none}.pase .bi:hover{background:#0000001f}
 .nombre-p{margin:auto 6.5cqw 0;font-size:9.6cqw;font-weight:660;letter-spacing:-.04em;line-height:1.12;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-bottom:.06em}.nombre-p.vacio{opacity:.38}
-.pase svg{display:block;flex:none;width:87cqw;height:10cqw;margin:3cqw 6.5cqw 6cqw;fill:currentColor}.pase path,.sello path{transition:d .8s var(--sale)}
+.pase svg{display:block;flex:none;width:87cqw;height:10cqw;margin:3cqw 6.5cqw 6cqw;fill:currentColor}.pase path,.trazo path{transition:d .8s var(--sale)}
 .codigo{display:flex;align-items:baseline;margin:.5cqw 6.5cqw 0;font-size:7.4cqw;font-weight:560;line-height:1.2;font-variant-numeric:tabular-nums}.codigo>i{font-style:normal;opacity:.55;margin-right:.08em}
 .rul{display:block;position:relative;width:.76em;height:1.2em;overflow:hidden;text-align:center}.rul:has(.gira){mask:linear-gradient(#0000,#000 30% 70%,#0000)}.rul b{display:block;height:1.2em;font-weight:inherit}.rul .hueco::before{content:"";position:absolute;left:14%;right:14%;bottom:.24em;height:.09em;border-radius:1em;background:currentColor;opacity:.38}
 .gira{display:block;animation:gira calc(.75s + var(--i)*.09s) linear infinite}@keyframes gira{from{transform:translateY(-95.238%)}to{transform:none}}.rul .para{animation:para .5s var(--salta) both}@keyframes para{from{transform:translateY(-70%)}}
@@ -19,7 +19,13 @@
 .anade .campo{height:3rem;border-radius:1.5rem;padding:0 1.125rem;margin-top:1rem;font-size:1.0625rem}.hallado{min-height:5rem;padding-top:.75rem}.hallado>p{color:var(--suave);padding:.25rem 1.125rem;line-height:1.45;text-wrap:pretty}.hallado>.malo{font-size:inherit}
 @media (max-width:900px){.circulo{grid-template-columns:1fr}.mio{max-width:22rem}}
 .gente{display:grid;grid-template-columns:repeat(auto-fill,minmax(19rem,1fr));gap:.375rem 1.25rem;margin-left:-.5rem}.persona{display:flex;align-items:center;gap:.875rem;min-width:0;min-height:4.25rem;padding:.5rem;border-radius:var(--r2);transition:background var(--ya)}.persona:hover{background:var(--capa1)}
-.sello{flex:none;width:3.25rem;height:3.25rem;display:grid;place-items:center;border-radius:calc(.875rem*var(--redondo));background:var(--tono);color:var(--tinta)}.sello svg{width:2.375rem;height:1.375rem;fill:currentColor}
+.trazo{flex:none;width:3.25rem;height:3.25rem;display:grid;place-items:center;border-radius:calc(.875rem*var(--redondo));background:var(--tono);color:var(--tinta)}.trazo svg{width:2.375rem;height:1.375rem;fill:currentColor}
 .quien{flex:1;min-width:0}.quien b{display:block;font-weight:560;font-size:1.0625rem}.quien small{display:block;color:var(--suave);font-size:var(--t1);font-variant-numeric:tabular-nums}
 #panel .aviso-g{position:absolute;right:.25rem;top:.375rem;min-width:1.125rem;height:1.125rem;padding:0 .3125rem;border-radius:.5625rem;background:var(--luz);color:var(--base);font-size:.71875rem;font-weight:640;line-height:1.125rem;text-align:center;font-variant-numeric:tabular-nums}
-[data-mov=sutil] :is(.pase,.pase path,.sello path){transition:none}[data-mov=sutil] .rul .para{animation:none}
+/* escuchar juntos */
+.jam header{display:flex;align-items:center;justify-content:space-between;gap:1.5rem}.jam header>div{min-width:0}.jam header p,.manda small{color:var(--suave);line-height:1.45;text-wrap:pretty}.jam header p{margin-top:.25rem}.jam header .b{flex:none}.jam .gente{margin-top:.875rem}
+.manda{display:flex;align-items:center;gap:1.5rem;width:fit-content;max-width:100%;margin-top:.875rem}.manda small{display:block;font-size:var(--t1)}
+.persona,.sellos>span{transition:background var(--ya),opacity .3s}.persona.fuera,.sellos>.fuera{opacity:.45}
+.junta{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:0 1.125rem .75rem 1.75rem}.junta .b{flex:none}.sellos{display:flex;flex-wrap:wrap;gap:.375rem;min-width:0}.sellos .mas-g{display:grid;place-items:center;min-width:2.125rem;height:2.125rem;color:var(--suave);font-size:var(--t1);font-variant-numeric:tabular-nums}
+#cola .trazo{width:2.125rem;height:2.125rem;border-radius:calc(.625rem*var(--redondo))}#cola .trazo svg{width:1.5rem;height:.875rem}#cola .fila .trazo{width:1.5rem;height:1.5rem;border-radius:calc(.4375rem*var(--redondo))}#cola .fila .trazo svg{width:1.0625rem;height:.625rem}
+[data-mov=sutil] :is(.pase,.pase path,.trazo path){transition:none}[data-mov=sutil] .rul .para{animation:none}

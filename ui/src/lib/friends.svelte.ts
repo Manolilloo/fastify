@@ -1,12 +1,13 @@
 // Perfil y amigos: lo último que se sabe, y pedir cada cosa. Sin servicio, `fr.on` es falso y nada de esto se ve.
 import { invoke } from "@tauri-apps/api/core";
 import { app, iconOf, sentence } from "./api.svelte";
+import { joinJam, justLeft, together } from "./jam.svelte";
 import { go, isAt, ui } from "./nav.svelte";
 import { toast } from "./toast.svelte";
 import type { Problem } from "./types";
 import { up } from "./updates.svelte";
 
-export type Person = { code: string; name: string; at: number };
+export type Person = { code: string; name: string; at: number; /** Está en una jam que lleva. */ jam?: boolean };
 export type Circle = { me: { code: string; name: string } | null; friends: Person[]; received: Person[]; sent: Person[] };
 export type Relation = "me" | "friend" | "received" | "sent" | "none";
 export type Found = { code: string; name: string; relation: Relation };
@@ -57,13 +58,16 @@ function take(c: Circle) {
   else if (fresh.length === 1) toast(`${fresh[0].name} quiere añadirte a sus amigos`, see);
   else if (fresh.length) toast(`Tienes ${fresh.length} solicitudes nuevas`, see);
   for (const p of c.friends) if (old.sent.some((x) => x.code === p.code)) toast(`${p.name} y tú ya sois amigos`, { icon: "gente" });
+  // Alguien ha abierto una jam mientras se estaba mirando a otro lado.
+  if (!together() && !justLeft()) for (const p of c.friends) if (p.jam && !old.friends.some((x) => x.code === p.code && x.jam)) toast(`${p.name} ha abierto una jam`, { icon: "gente", ms: 12_000, action: "Unirme", run: () => joinJam(p) });
 }
 export const copyMe = () => { const m = fr.now.me; if (m) navigator.clipboard.writeText(`${m.name}#${m.code}`).then(() => toast("Copiado. Pégaselo a quien quieras", { icon: "ok" }), () => toast(`Tu código es #${m.code}`, { icon: "info" })); };
 
 const SEEN = "perfil";
 export const later = () => { fr.welcome = false; try { localStorage.setItem(SEEN, "1"); } catch { /* volverá a preguntar */ } };
 
-const EVERY = 180_000;
+/** Una jam se abre para ahora: si se tardara más en ver, ya se habría pasado. */
+const EVERY = 60_000;
 /** Se llama una vez, desde App. */
 export async function followFriends() {
   const c = await invoke<Circle | null>("friends", { request: { cmd: "state" } }).catch(() => null);

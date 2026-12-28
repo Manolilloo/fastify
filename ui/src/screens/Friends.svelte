@@ -11,6 +11,7 @@
   import Dialog from "../parts/Dialog.svelte";
   import Empty from "../parts/Empty.svelte";
   import Field from "../parts/Field.svelte";
+  import Jam from "../parts/Jam.svelte";
   import Pass from "../parts/Pass.svelte";
   import Persona from "../parts/Persona.svelte";
   let { place: _ }: { place: Place } = $props();
@@ -70,6 +71,7 @@
       </div>
     </section>
   </div>
+  <Jam />
   {#if fr.now.received.length}
     <section class="sec"><h2>Quieren añadirte</h2><div class="gente" role="list">{#each fr.now.received as p (p.code)}<Persona {p}><Btn kind="pri" onclick={() => tell("accept", { code: p.code }).then((ok) => ok && toast(`${p.name} y tú ya sois amigos`, { icon: "gente" }))}>Aceptar</Btn><Bi i="x" t="No, gracias" onclick={() => tell("decline", { code: p.code })} /></Persona>{/each}</div></section>
   {/if}

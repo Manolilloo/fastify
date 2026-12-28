@@ -1,5 +1,5 @@
 // Las reglas de perfiles y amigos. No sabe nada de internet: recibe una base de datos y contesta.
-// Guarda el nombre, el código, la huella de la clave de cada uno y quién es amigo de quién. Nada más.
+// Guarda el nombre, el código, la huella de la clave de cada uno, quién es amigo de quién y quién tiene una jam abierta.
 
 /** Sin vocales ni signos que se confundan (0 y O, 1, I y L): se dicta bien y no salen palabras. */
 export const ALPHABET = "23456789BCDFGHJKMNPQRSTVWXYZ";
@@ -38,7 +38,7 @@ export function randomCode() {
 }
 
 /** Cuántas veces en una ventana de tiempo. Vive en memoria: nunca se escribe quién ha llamado. */
-class Pace {
+export class Pace {
   seen = new Map();
   constructor(max, ms) { this.max = max; this.ms = ms; }
   take(key, now) {
@@ -63,6 +63,8 @@ export class People {
     run("CREATE TABLE IF NOT EXISTS friends (a INTEGER NOT NULL, b INTEGER NOT NULL, since INTEGER NOT NULL, PRIMARY KEY (a, b)) WITHOUT ROWID");
     run("CREATE TABLE IF NOT EXISTS asks (src INTEGER NOT NULL, dst INTEGER NOT NULL, at INTEGER NOT NULL, declined INTEGER NOT NULL DEFAULT 0, withdrawn INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (src, dst)) WITHOUT ROWID");
     run("CREATE INDEX IF NOT EXISTS asks_dst ON asks (dst)");
+    // Una jam por persona. El número es largo y al azar: quien no ha estado dentro no puede acertarlo.
+    run("CREATE TABLE IF NOT EXISTS jams (host INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE)");
   }
 
   /** Única entrada: `key` es la huella de la clave de quien llama, nunca la clave. */
@@ -98,12 +100,39 @@ export class People {
     const list = (q) => this.run(q, me.id);
     return {
       me: { code: me.code, name: me.name },
-      friends: list("SELECT p.code, p.name, f.since AS at FROM friends f JOIN people p ON p.id = f.b WHERE f.a = ? ORDER BY p.name COLLATE NOCASE, p.code"),
+      friends: list("SELECT p.code, p.name, f.since AS at, j.id IS NOT NULL AS jam FROM friends f JOIN people p ON p.id = f.b LEFT JOIN jams j ON j.host = f.b WHERE f.a = ? ORDER BY p.name COLLATE NOCASE, p.code").map((p) => ({ ...p, jam: !!p.jam })),
       received: list("SELECT p.code, p.name, s.at FROM asks s JOIN people p ON p.id = s.src WHERE s.dst = ? AND s.declined = 0 AND s.withdrawn = 0 ORDER BY s.at DESC"),
       // Quien pide no se entera de que le han dicho que no: le sigue saliendo como enviada.
       sent: list("SELECT p.code, p.name, s.at FROM asks s JOIN people p ON p.id = s.dst WHERE s.src = ? AND s.withdrawn = 0 ORDER BY s.at DESC"),
     };
   }
+  // ---- jams ----
+  /** A qué jam va quien llama: `id`, una en la que ya estaba; `of`, la de un amigo o la suya, que se abre si no la tiene. */
+  jam(key, { id, of }, from) {
+    const now = this.now(), me = this.run("SELECT id, code, name FROM people WHERE key = ?", key)[0];
+    this.calls.take(me ? `p${me.id}` : `d${from}`, now);
+    if (!me) throw new Nope(401, "unknown", "este perfil ya no existe");
+    const who = { code: me.code, name: me.name }, over = () => new Nope(404, "over", "esa jam ya ha terminado");
+    if (id !== undefined) {
+      if (!this.run("SELECT 1 FROM jams WHERE id = ?", id).length) throw over();
+      return { id, who, start: false, known: true };
+    }
+    const p = this.other({ code: of });
+    if (p.id !== me.id && !this.close(me.id, p.id)) throw new Nope(403, "stranger", "solo puedes entrar en las jams de tus amigos");
+    const has = this.run("SELECT id FROM jams WHERE host = ?", p.id)[0];
+    if (has) return { id: has.id, who, start: p.id === me.id, known: false };
+    if (p.id !== me.id) throw new Nope(404, "over", `${p.name} no tiene ninguna jam abierta`);
+    const made = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    this.run("INSERT INTO jams (host, id) VALUES (?, ?)", me.id, made);
+    return { id: made, who, start: true, known: false };
+  }
+  jamOver(id) { this.run("DELETE FROM jams WHERE id = ?", id); }
+  /** Quien la llevaba se ha ido y ahora la lleva otra persona. */
+  jamTo(id, code) {
+    const p = this.run("SELECT id FROM people WHERE code = ?", code)[0];
+    this.whole(() => { this.jamOver(id); if (p) this.run("INSERT OR REPLACE INTO jams (host, id) VALUES (?, ?)", p.id, id); });
+  }
+
   /** La persona de ese código. Si se escribió también el nombre, tiene que ser el suyo. */
   other(args) {
     const { code, name } = readCode(args.code), p = this.run("SELECT id, code, name FROM people WHERE code = ?", code)[0];
@@ -179,6 +208,7 @@ const OPS = {
     this.run("DELETE FROM friends WHERE a = ?", me.id);
     this.run("DELETE FROM friends WHERE b = ?", me.id);
     this.run("DELETE FROM asks WHERE src = ? OR dst = ?", me.id, me.id);
+    this.run("DELETE FROM jams WHERE host = ?", me.id);
     this.run("DELETE FROM people WHERE id = ?", me.id);
     return {};
   },

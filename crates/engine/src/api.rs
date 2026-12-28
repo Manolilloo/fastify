@@ -319,7 +319,7 @@ impl App {
     pub fn handle(&self, r: Request) -> R {
         use Request as Q;
         let send = |c: Command| {
-            self.send(c);
+            self.order(c)?;
             json(())
         };
         match r {
@@ -351,11 +351,11 @@ impl App {
             Q::PlayTracks { tracks, start, from } => send(Command::Play { songs: self.remember(&tracks)?, start, from }),
             Q::PlayTrack { track } => json(self.play_track(&track)?),
             Q::Enqueue { songs, next } => {
-                self.enqueue(songs, next);
+                self.enqueue(songs, next)?;
                 json(())
             }
             Q::EnqueueTracks { tracks, next } => {
-                self.enqueue(self.remember(&tracks)?, next);
+                self.enqueue(self.remember(&tracks)?, next)?;
                 json(())
             }
             Q::Toggle => send(Command::Toggle),

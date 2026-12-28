@@ -59,6 +59,11 @@ impl Queue {
     pub fn new(seed: u64) -> Self {
         Self { seed: seed | 1, ..Default::default() }
     }
+    /// La de una jam: el orden y los números los pone el servicio.
+    pub fn shared(items: Vec<Item>, current: Option<u64>) -> Self {
+        let current = items.iter().position(|i| Some(i.uid) == current);
+        Self { items, current, seed: 1, ..Default::default() }
+    }
     pub fn items(&self) -> &[Item] {
         &self.items
     }
