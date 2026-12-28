@@ -14,7 +14,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-const SERVICE: &str = "http://127.0.0.1:8790";
+/// El servicio en local, u otro con `MP_FRIENDS`.
+fn service() -> String {
+    std::env::var("MP_FRIENDS").unwrap_or_else(|_| "http://127.0.0.1:8790".into())
+}
 
 struct Person {
     app: Arc<OnceLock<App>>,
@@ -42,7 +45,7 @@ impl Person {
         };
         let _ = app.set(App::open(&p, |_| {}).unwrap());
         let friends: Arc<OnceLock<Friends>> = Arc::default();
-        let _ = friends.set(Friends::open(SERVICE, Arc::new(RealHttp::default()), data.join("amigos.json")));
+        let _ = friends.set(Friends::open(&service(), Arc::new(RealHttp::default()), data.join("amigos.json")));
         let me = friends.get().unwrap().answer(F::Create { name: name.into() }).unwrap();
         let said: Arc<Mutex<Vec<String>>> = Arc::default();
         let s = said.clone();
@@ -58,6 +61,14 @@ impl Person {
     }
     fn uid(&self) -> Option<u64> {
         self.app().player().uid
+    }
+}
+
+/// Pase lo que pase, no se dejan perfiles de prueba.
+impl Drop for Person {
+    fn drop(&mut self) {
+        self.jam.leave();
+        println!("perfil borrado: {}", self.friends.get().unwrap().answer(F::Erase).is_ok());
     }
 }
 
@@ -169,7 +180,6 @@ fn main() {
     until("Clara, fuera", || c.jam.view().phase == Phase::Off);
     b.jam.leave();
     for p in all {
-        p.friends.get().unwrap().answer(F::Erase).unwrap();
         println!("avisos: {}", p.said.lock().unwrap().len());
         p.app().close();
     }
