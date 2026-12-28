@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="f" gradientUnits="userSpaceOnUse" x1="150" y1="780" x2="900" y2="380"><stop offset="0" stop-color="#6f36ff"/><stop offset=".34" stop-color="#9a3ff2"/><stop offset=".68" stop-color="#e048c0"/><stop offset="1" stop-color="#ff5590"/></linearGradient>
+    <radialGradient id="a" gradientUnits="userSpaceOnUse" cx="40" cy="60" r="620"><stop offset="0" stop-color="#4d0f9e"/><stop offset="1" stop-color="#4d0f9e" stop-opacity="0"/></radialGradient>
+    <radialGradient id="b" gradientUnits="userSpaceOnUse" cx="1000" cy="1010" r="560"><stop offset="0" stop-color="#8a0f86"/><stop offset="1" stop-color="#8a0f86" stop-opacity="0"/></radialGradient>
+  </defs>
+  <g><rect width="1024" height="1024" rx="236" fill="#1a0333"/><rect width="1024" height="1024" rx="236" fill="url(#a)"/><rect width="1024" height="1024" rx="236" fill="url(#b)"/></g>
+  <path fill="url(#f)" stroke="url(#f)" stroke-width="40" stroke-linejoin="round" transform="translate(-12 -20)" d="M158 872 L254 392 C282 254 376 184 500 184 C616 184 690 226 790 226 C842 226 884 214 918 196 C906 306 834 360 730 360 C632 360 582 336 500 336 C444 336 412 376 408 428 C404 484 432 520 482 520 C586 520 648 556 744 556 C792 556 830 546 860 528 C850 632 780 688 680 688 C588 688 540 664 464 664 C404 664 372 692 360 744 L333 872 Z"/>
+</svg>
