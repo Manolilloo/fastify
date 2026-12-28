@@ -99,9 +99,11 @@ fn renewed_a_few_times_a_day_and_kept_without_network() {
     let start = Instant::now();
     let h = t.app.home().unwrap();
     assert!(start.elapsed() < Duration::from_millis(300) && h.refreshing);
-    assert_eq!(h.suggestions, first.suggestions, "mientras, lo de antes");
+    // Los colores de las portadas llegan de fondo: aquí solo cuentan las canciones.
+    let songs = |h: &mp_engine::home::HomeView| h.suggestions.iter().map(|s| s.track.clone()).collect::<Vec<_>>();
+    assert_eq!(songs(&h), songs(&first), "mientras, lo de antes");
     let h = ready(&t);
-    assert_eq!(h.suggestions, first.suggestions, "sin red, también");
+    assert_eq!(songs(&h), songs(&first), "sin red, también");
     (0..10).for_each(|_| drop(ready(&t)));
     assert_eq!(asked(&t), 2, "tras un fallo no insiste");
     // Al volver a abrir la app con red, se renueva y no repite: primero las que faltaban por enseñar.

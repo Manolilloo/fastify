@@ -114,6 +114,6 @@ Lo que más le importa: que el **Inicio** quede muy bonito, que las **animacione
 - [x] El fondo y los colores salen del videoclip cuando se ve en el modo cine; al salir, vuelven a la portada.
 - [x] «Sorpréndeme» en el hueco junto al buscador. Con la ventana estrecha queda solo el dado y, por debajo de 1020 px, se quita.
 - [x] README: botón de descarga animado bajo la cabecera y en Instalar, que es donde lleva el botón de Discord.
-- [x] Perfil con nombre la primera vez, código `#` de 5 signos que no se repite, y amigos por código o por nombre y código. Hecho y con el servicio publicado; falta sacar versión.
-- [x] Jams para escuchar juntos: hechas y probadas en este ordenador. Falta publicar el servicio con ellas y sacar versión.
+- [x] Perfil con nombre la primera vez, código `#` de 5 signos que no se repite, y amigos por código o por nombre y código. Hecho, en la 0.3.0.
+- [x] Jams para escuchar juntos: servicio publicado y en la 0.3.0. Falta probarlas entre dos casas.
 - [ ] La app de móvil, más adelante.

@@ -43,6 +43,18 @@ El fondo, los botones y el texto toman el color de la portada. En el modo cine, 
 - **En Discord:** tu perfil enseña la canción, la portada y por dónde va, con un botón que trae hasta aquí. Se quita en Ajustes.
 - **En la bandeja:** cierras la ventana y la música no se corta. Funciona con las teclas multimedia.
 
+## Escuchad lo mismo a la vez
+
+<p><img src="docs/media/jam.webp" alt="La jam de Berto: suena Super Shy, de NewJeans, y se ve a las cuatro personas que están dentro, cada una con su silueta y su color, junto a la cola que comparten" width="100%"></p>
+
+Abre una jam desde Amigos y se une quien quieras. Cada uno pone la música desde su ordenador y Fastify los mantiene a la par.
+
+- **La cola es de todos**, y se ve quién ha puesto cada canción. Quien lleva la jam puede dejar que los demás solo añadan.
+- **Para tener amigos** basta un nombre: te da un código, como `#K7M2P`, y se lo pasas a quien quieras. Es opcional y no pide correo ni contraseña.
+- **Al salir**, vuelve tu cola por donde ibas.
+
+Caben 20 personas, y todas necesitan la versión 0.3.0 o una más nueva.
+
 ## Un ecualizador que se dibuja
 
 <p><img src="docs/media/ecualizador.webp" alt="El ecualizador: el ratón dibuja la curva de un trazo y después elige dos preajustes" width="100%"></p>
@@ -79,7 +91,7 @@ Las versiones nuevas se descargan solas y se ponen al cerrar la app o cuando tú
 
 ## Tus datos
 
-Tu biblioteca, tus listas, el historial y las descargas se guardan en `%LOCALAPPDATA%\propio.musicplayer` y no salen de tu ordenador. No hay cuentas ni servidor propio.
+Tu biblioteca, tus listas, el historial y las descargas se guardan en `%LOCALAPPDATA%\propio.musicplayer` y no salen de tu ordenador. El perfil es opcional: si no lo creas, no se guarda nada tuyo en internet.
 
 Fastify se conecta con:
 
@@ -89,6 +101,7 @@ Fastify se conecta con:
 | LRCLIB | Letras | El título y el artista |
 | Spotify | Traer una lista, solo si pegas su enlace | El enlace, sin iniciar sesión |
 | Discord | Enseñar lo que suena, si lo tienes abierto en el mismo ordenador | La canción, el artista, el álbum y la portada |
+| Servicio de Fastify, en Cloudflare | Amigos y jams, solo si creas un perfil | Tu nombre, tu código y quiénes son tus amigos. Durante una jam, también la cola y lo que suena, que se borran al terminar |
 | GitHub | Buscar versiones nuevas de Fastify y de yt-dlp | Nada tuyo |
 
 ## Lo que aún falla
@@ -132,9 +145,12 @@ powershell -ExecutionPolicy Bypass -File scripts\instalador.ps1
 | `crates/engine` | Cola, descargas y todo lo que une lo anterior |
 | `crates/keys` | Teclas multimedia de Windows |
 | `crates/discord` | Lo que suena, en el perfil de Discord |
+| `crates/friends` | Perfil y amigos |
+| `crates/jam` | Escuchar a la vez |
 | `crates/update` | Buscar, comprobar y poner versiones nuevas |
 | `crates/cli` | La lógica desde la consola, para probarla sin ventana |
 | `src-tauri` | La ventana y la bandeja |
+| `servicio` | El [servicio](servicio/README.md) de amigos y jams, para Cloudflare |
 | `ui` | La interfaz |
 | `diseno` | Los tres diseños entre los que se eligió |
 

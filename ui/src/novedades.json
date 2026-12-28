@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.3.0",
+    "title": "Escucha con tus amigos",
+    "items": [
+      { "kind": "new", "title": "Jams", "text": "Abre una desde Amigos y todos oís lo mismo a la vez. La cola es de todos, y se ve quién ha puesto cada canción." },
+      { "kind": "new", "title": "Tu perfil", "text": "Ponte un nombre y te damos un código. No hace falta correo ni contraseña." },
+      { "kind": "new", "title": "Amigos", "text": "Añádelos con su código. Quien lo recibe tiene que aceptar." }
+    ]
+  },
+  {
     "version": "0.2.3",
     "title": "El fondo sigue al videoclip",
     "items": [
