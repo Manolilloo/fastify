@@ -4,6 +4,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."; R="$(pwd -W 2>/dev/null || pwd)"; A="${1:-x86_64}"; V=$([ "${2:-}" = final ] && echo Release || echo Debug); G=movil/gen/android; M=$G/app/src/main
 case $A in x86_64) T=x86_64-linux-android; ABI=x86_64; F=X86_64;; arm64) T=aarch64-linux-android; ABI=arm64-v8a; F=Arm64;; *) echo "¿$A?"; exit 1;; esac
+# Lo que deja puesto scripts/instalador.ps1 es para Windows.
+unset CFLAGS CXXFLAGS CARGO_TARGET_DIR CARGO_ENCODED_RUSTFLAGS
 export PATH="$HOME/.cargo/bin:$PATH" RUSTUP_HOME="$R/herramientas/rust-android"
 export ANDROID_HOME="${ANDROID_HOME:-$(cygpath -m "$LOCALAPPDATA")/Android/Sdk}"; export NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
 export JAVA_HOME="C:/Program Files/Android/Android Studio/jbr"
