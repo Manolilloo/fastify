@@ -30,7 +30,7 @@ android {
         buildConfigField("boolean", "MIRA", (System.getenv("FASTIFY_MIRA") == "1").toString())
         buildConfigField("boolean", "DISCORD", discord.exists().toString())
         // La versión de yt-dlp que va dentro, para saber cuándo hay que sacarla otra vez.
-        buildConfigField("String", "YTDLP", "\"2026.12.12-1\"")
+        buildConfigField("String", "YTDLP", "\"2026.12.12-2\"")
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
     }
     // Las librerías, comprimidas: el archivo que se pasa a un amigo pesa la mitad.

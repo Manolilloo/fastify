@@ -298,7 +298,7 @@ Lo que se puede decir, y lo que no:
 
 **`max_volume`** (de 0,1 a 1; 0,5 de serie): cuánto suena con el volumen al máximo. 1 es sin rebajar nada.
 
-**`discord`** (encendido de serie): con Discord abierto en el mismo ordenador, el perfil dice «Escuchando Fastify» con la canción y un botón que abre el proyecto en GitHub. El número de la aplicación, que es público, está en `DISCORD_APP` (`src-tauri/src/main.rs`); vacío, ni se conecta ni sale el ajuste.
+**`discord`** (encendido de serie): con Discord abierto en el mismo ordenador, el perfil dice «Escuchando Fastify» con la canción y un botón que abre el proyecto en GitHub. El número de la aplicación, que es público, está en `DISCORD_APP` (`src-tauri/src/main.rs`); vacío, ni se conecta ni sale el ajuste. En Android nace apagado. La orden `discord_who` (fuera de esta API, como `has_discord`) dice si contesta: `{ state: "on" | "missing" | "silent", name, user }`; en Android, sin nombre.
 
 **`import_link`** acepta listas y álbumes públicos de Spotify, sin cuenta: lee los nombres de su página para insertar y los busca como los de un archivo. Enseña 100 como mucho: `capped` avisa de que pueden faltar.
 

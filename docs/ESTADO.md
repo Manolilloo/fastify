@@ -21,7 +21,7 @@ El **sonido espacial** sale en Ajustes › Sonido con lo que la lógica ha compr
 
 El **videoclip** de la tarjeta se busca entre los vídeos del artista y solo vale si lo ha subido él. Va mudo y a trozos, y nada se guarda en disco. Medido en la app real a 1280×800: 239 MB en Inicio con el panel, unos 290 en el modo cine sin vídeo y 410 con él. Procesador a 1920×1080: 44-49 % de un núcleo con letra y vídeo (35 % es la letra palabra a palabra), 22 % con el vinilo y 0,6 % en pausa. Se quita en Ajustes o con Bajo consumo.
 
-**Discord** (`crates/discord`) habla con el Discord del mismo ordenador, sin cuenta ni contraseña. El Discord de este PC acepta el número de la aplicación; en el perfil se ve bien. Junto al nombre, en la lista de gente, sale el artista.
+**Discord** (`crates/discord`) habla con el Discord del mismo ordenador, sin cuenta ni contraseña. El Discord de este PC acepta el número de la aplicación; en el perfil se ve bien. En Android va por el Discord Social SDK: probado en el móvil del usuario, también con la pantalla apagada. Junto al nombre, en la lista de gente, sale el artista.
 
 Los **perfiles y amigos** (`crates/friends` y `servicio/`) están hechos y probados con el servicio en este ordenador y cuatro personas a la vez, también con él caído. El servicio está publicado en Cloudflare desde el 28-12-2026 y contesta en unos 50 ms. Salen con la 0.3.0.
 
@@ -51,10 +51,11 @@ El **icono** es la F morada. Se dibuja en `src-tauri/icons/icono.svg`; hasta 32 
 - **Probado:** con un servidor, una clave y un instalador de mentira, desde que la encuentra hasta que se cierra y lo ejecuta. También la portada de novedades.
 - **Clave creada el 28-12-2026.** La parte pública va en `src-tauri/firma.pub`; la privada está en `%USERPROFILE%\.fastify`, fuera del proyecto. La primera versión publicada es la 0.2.1.
 - **Probado por el usuario:** la 0.2.0 instalada pasó sola a la 0.2.1. Desde la 0.2.2 la app pregunta si reiniciar en cuanto termina de descargar, también en el modo cine; espera si se está escribiendo o hay otra ventana abierta, y si se deja para luego se pone al cerrar. [version.ps1](../scripts/version.ps1) ya se ha ejecutado entero: la firma y la huella de la 0.2.0 son correctas, y una ficha alterada se rechaza.
+- **En Android** ([Version.kt](../movil/gen/android/app/src/main/java/app/fastify/Version.kt)) la pone el sistema, que pregunta la primera vez. Con datos avisa y no baja nada hasta que se pide.
 - La copia del proyecto avisa, pero no se instala sola: eso lo hace la instalada.
 - La clave privada se guarda en `%USERPROFILE%\.fastify`, fuera del proyecto. Si se pierde, las copias ya instaladas no aceptarán más versiones.
 
-Para sacar una versión: subir el número en `Cargo.toml`, contar los cambios en `novedades.json`, ejecutar `scripts\version.ps1` y publicar lo que deja en `target\publicar` con la etiqueta `v<versión>`.
+Para sacar una versión: subir el número en `Cargo.toml`, contar los cambios en `novedades.json`, ejecutar `scripts\version.ps1` y publicar **todo** lo que deja en `target\publicar`, lo de Windows y lo de Android, con la etiqueta `v<versión>`.
 
 ## Cifras medidas
 

@@ -19,6 +19,9 @@ mkdir -p $M/jniLibs/$ABI $M/assets $M/java/app/fastify/generated
 cargo build --release -p fastify-movil --target $T --target-dir target/android 2>&1 | grep -E "^(error|warning)|Finished" -A6
 cp target/android/$T/release/libfastify_movil.so herramientas/android/jniLibs/$ABI/*.so $M/jniLibs/$ABI/; rm -f $M/jniLibs/$ABI/libplayer.so
 cp movil/tauri.conf.json $M/assets/tauri.conf.json
+# Las licencias de lo ajeno viajan con la app.
+rm -rf $M/assets/avisos; mkdir -p $M/assets/avisos; cp movil/avisos/*.txt src-tauri/avisos/*GPL-*.txt ui/src/fonts/OFL.txt $M/assets/avisos/; cp LICENSE $M/assets/avisos/LICENCIA-Fastify.txt
+[ ! -f herramientas/discord/License-Notices.txt ] || cp herramientas/discord/License-Notices.txt $M/assets/avisos/Discord.txt
 # El yt-dlp oficial y las piezas que recomienda, en un solo zip. El suyo lleva una línea delante que Android no sabe saltarse.
 python -I -c "
 import glob,zipfile,sys

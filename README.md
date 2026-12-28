@@ -2,7 +2,9 @@
 
 <p align="center"><a href="https://github.com/Manolilloo/fastify/releases/latest/download/Fastify-Setup.exe"><img src="docs/media/descargar.svg" alt="Escuchar también: descargar el instalador de Fastify para Windows" width="560"></a></p>
 
-**Fastify es un reproductor de música para Windows.** Buscas una canción y suena, gratis, sin anuncios y sin crear una cuenta. La música sale de YouTube Music; las letras, de LRCLIB. Está hecho para uso propio y de unos amigos.
+<p align="center"><a href="https://github.com/Manolilloo/fastify/releases/latest/download/Fastify-Android.apk"><b>Descargar para Android</b></a> · <a href="#en-el-móvil">cómo se instala</a></p>
+
+**Fastify es un reproductor de música para Windows y Android.** Buscas una canción y suena, gratis, sin anuncios y sin crear una cuenta. La música sale de YouTube Music; las letras, de LRCLIB. Está hecho para uso propio y de unos amigos.
 
 <p><img src="docs/media/buscar.webp" alt="Se busca «yoasobi» y salen sus canciones; después se busca «karol g», se pone PROVENZA y la app cambia de color" width="100%"></p>
 
@@ -43,11 +45,24 @@ El fondo, los botones y el texto toman el color de la portada. En el modo cine, 
 - **En Discord:** tu perfil enseña la canción, la portada y por dónde va, con un botón que trae hasta aquí. Se quita en Ajustes.
 - **En la bandeja:** cierras la ventana y la música no se corta. Funciona con las teclas multimedia.
 
+## En el móvil
+
+<p align="center"><img src="docs/media/movil.webp" alt="Fastify en un móvil: la biblioteca con sus canciones, el modo cine con la portada girando como un vinilo y los ajustes por apartados" width="100%"></p>
+
+La misma app, hecha para llevarla encima: modo cine, letras, listas, descargas, amigos y jams. Sigue sonando con la pantalla apagada y se maneja desde la pantalla de bloqueo.
+
+- **Desliza hacia arriba** el reproductor y se abre el modo cine; hacia abajo, se cierra.
+- **En Discord también:** enciéndelo en Ajustes › Sonido. Hace falta la app de Discord en el móvil con tu cuenta dentro; en Fastify no se inicia sesión.
+- **Para instalarla**, abre en el móvil [Fastify-Android.apk](https://github.com/Manolilloo/fastify/releases/latest/download/Fastify-Android.apk) (unos 55 MB, desde Android 10). Android pregunta si dejas que el navegador instale aplicaciones y puede avisar de que no la conoce, porque no está en Google Play.
+- **Se actualiza sola:** baja la versión nueva con wifi y pregunta antes de ponerla. La primera vez hay que darle permiso para instalar.
+
+Probada en un Xiaomi con Android 16; en otros móviles, aún no. Para iPhone no hay versión.
+
 ## Escuchad lo mismo a la vez
 
 <p><img src="docs/media/jam.webp" alt="La jam de Berto: suena Super Shy, de NewJeans, y se ve a las cuatro personas que están dentro, cada una con su silueta y su color, junto a la cola que comparten" width="100%"></p>
 
-Abre una jam desde Amigos y se une quien quieras. Cada uno pone la música desde su ordenador y Fastify los mantiene a la par.
+Abre una jam desde Amigos y se une quien quieras. Cada uno pone la música desde su ordenador o su móvil y Fastify los mantiene a la par.
 
 - **La cola es de todos**, y se ve quién ha puesto cada canción. Quien lleva la jam puede dejar que los demás solo añadan.
 - **Para tener amigos** basta un nombre: te da un código, como `#K7M2P`, y se lo pasas a quien quieras. Es opcional y no pide correo ni contraseña.
@@ -77,7 +92,7 @@ Arrastra un punto o dibuja la curva entera de un trazo. Se abre con `Ctrl+E`.
 
 Fondo, desenfoque, color, tamaño, esquinas, tipo de letra, cantidad de movimiento y qué partes salen en Inicio. Todo se ve al momento.
 
-## Cómo se instala
+## Cómo se instala en Windows
 
 El botón de arriba descarga siempre la última versión de **[Fastify-Setup.exe](https://github.com/Manolilloo/fastify/releases/latest/download/Fastify-Setup.exe)** (65 MB, para Windows 11). Trae todo lo que hace falta y no pide permisos de administrador.
 
@@ -89,7 +104,7 @@ Las versiones nuevas se descargan solas y se ponen al cerrar la app o cuando tú
 
 ## Tus datos
 
-Tu biblioteca, tus listas, el historial y las descargas se guardan en `%LOCALAPPDATA%\propio.musicplayer` y no salen de tu ordenador. El perfil es opcional: si no lo creas, no se guarda nada tuyo en internet.
+Tu biblioteca, tus listas, el historial y las descargas se guardan en `%LOCALAPPDATA%\propio.musicplayer` y no salen de tu ordenador. En el móvil, dentro de la propia app: si la desinstalas, se borran. El perfil es opcional: si no lo creas, no se guarda nada tuyo en internet.
 
 Fastify se conecta con:
 
@@ -98,9 +113,9 @@ Fastify se conecta con:
 | YouTube Music | Buscar, escuchar, portadas y sugerencias | Lo que buscas y pones, sin iniciar sesión |
 | LRCLIB | Letras | El título y el artista |
 | Spotify | Traer una lista, solo si pegas su enlace | El enlace, sin iniciar sesión |
-| Discord | Enseñar lo que suena, si lo tienes abierto en el mismo ordenador | La canción, el artista, el álbum y la portada |
+| Discord | Enseñar lo que suena, si lo tienes en el mismo aparato. En el móvil, solo si lo enciendes | La canción, el artista, el álbum y la portada |
 | Servicio de Fastify, en Cloudflare | Amigos y jams, solo si creas un perfil | Tu nombre, tu código y quiénes son tus amigos. Durante una jam, también la cola y lo que suena, que se borran al terminar |
-| GitHub | Buscar versiones nuevas de Fastify y de yt-dlp | Nada tuyo |
+| GitHub | Buscar versiones nuevas de Fastify y, en Windows, de yt-dlp | Nada tuyo |
 
 ## Lo que aún falla
 
@@ -149,7 +164,8 @@ powershell -ExecutionPolicy Bypass -File scripts\instalador.ps1
 | `crates/cli` | La lógica desde la consola, para probarla sin ventana |
 | `src-tauri` | La ventana y la bandeja |
 | `servicio` | El [servicio](servicio/README.md) de amigos y jams, para Cloudflare |
-| `ui` | La interfaz |
+| `movil` | La [app de Android](movil/LEEME.md) |
+| `ui` | La interfaz, la misma en los dos |
 | `diseno` | Los tres diseños entre los que se eligió |
 
 El [estado del proyecto](docs/ESTADO.md) recoge lo medido, lo probado y lo que falta. Los clips usan canciones reales, pero la letra que sale es un texto nuestro, no la suya: [así se graban](docs/ESCENAS.md).
@@ -158,8 +174,8 @@ El [estado del proyecto](docs/ESTADO.md) recoge lo medido, lo probado y lo que f
 
 ## Créditos y licencia
 
-Con [yt-dlp](https://github.com/yt-dlp/yt-dlp), [mpv](https://mpv.io), [LRCLIB](https://lrclib.net), [Lindera](https://github.com/lindera/lindera), [Tauri](https://tauri.app) y [Svelte](https://svelte.dev). Las fuentes Geist y Google Sans Flex tienen [licencia OFL](ui/src/fonts/OFL.txt).
+Con [yt-dlp](https://github.com/yt-dlp/yt-dlp), [mpv](https://mpv.io), [FFmpeg](https://ffmpeg.org), [LRCLIB](https://lrclib.net), [Lindera](https://github.com/lindera/lindera), [Tauri](https://tauri.app), [Svelte](https://svelte.dev) y, en Android, [Chaquopy](https://chaquo.com/chaquopy) y los guiones de [mpv-android](https://github.com/mpv-android/mpv-android). Las fuentes Geist y Google Sans Flex tienen [licencia OFL](ui/src/fonts/OFL.txt).
 
-El código de Fastify tiene [licencia MIT](LICENSE).
+El código de Fastify tiene [licencia MIT](LICENSE). Lo ajeno que va con la app lleva la suya, y viaja con ella: [Windows](src-tauri/avisos/LEEME.txt) y [Android](movil/avisos/LEEME.txt).
 
 Fastify no tiene relación con YouTube, Google, Spotify, Dolby ni Discord, ni con el framework Fastify para Node.js. Las portadas y los nombres de las canciones que se ven aquí son de sus dueños. Reproducir YouTube fuera de sus aplicaciones va contra sus condiciones de uso: úsalo para ti, bajo tu responsabilidad, y apoya a los artistas que escuchas.

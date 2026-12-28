@@ -1,0 +1,25 @@
+Fastify es de Manolilloo, con licencia MIT (LICENCIA-Fastify.txt).
+
+La acompañan estas piezas ajenas, sin modificar:
+
+libmpv y FFmpeg
+  Compilados sin sus partes GPL. FFmpeg, con licencia LGPL 3 o posterior; mpv, LGPL 2.1 o posterior
+  (LGPL-3.0.txt, GPL-3.0.txt y LGPL-2.1.txt). Van en archivos aparte (lib/arm64-v8a) y se pueden cambiar
+  por otra versión compatible volviendo a montar la app desde su código.
+  Cómo se compilan, con las versiones exactas y de dónde sale el código fuente:
+  https://github.com/Manolilloo/fastify/blob/main/.github/workflows/libmpv-android.yml
+  Incluyen además dav1d, libass, libplacebo, FreeType, HarfBuzz, FriBidi, Fontconfig, libunibreak, libxml2,
+  Mbed TLS, curl y Lua, con licencias libres compatibles.
+
+yt-dlp 2026.12.12
+  De dominio público (Unlicense): https://github.com/yt-dlp/yt-dlp
+  Con certifi (MPL 2.0), charset-normalizer (MIT), idna (BSD), requests (Apache 2.0), urllib3 (MIT),
+  websockets (BSD) y yt-dlp-ejs. Sus licencias van dentro de yt-dlp.zip.
+
+Python 3.13 (licencia PSF) con Chaquopy (MIT): https://chaquo.com/chaquopy
+
+Discord Social SDK
+  De Discord, con sus propias condiciones. Solo se carga si se enciende en Ajustes.
+  Los avisos de lo que lleva dentro: Discord.txt.
+
+Las fuentes Geist y Google Sans Flex tienen licencia SIL OFL 1.1 (OFL.txt).

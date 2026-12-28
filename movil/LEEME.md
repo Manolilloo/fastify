@@ -53,9 +53,9 @@ La firma se hace con `~/.fastify/android.p12` y su clave, `~/.fastify/android.cl
 Todo lo que hace falta está en `herramientas/` (no se sube):
 
 - `rust-android`: Rust con los destinos de Android, aparte del del sistema (`RUSTUP_HOME`).
-- `android/jniLibs`: las librerías de la versión 2026-09-17 de [mpv-android](https://github.com/mpv-android/mpv-android/releases), con su huella comprobada.
+- `android/jniLibs`: libmpv y FFmpeg sin partes GPL, que se bajan de la [acción de GitHub](../.github/workflows/libmpv-android.yml) que los compila (`gh run download -n libmpv-lgpl-arm64-v8a`). Son las versiones de mpv-android 2026-09-17. Las suyas ya hechas llevan GPL y no se pueden repartir junto a la pieza de Discord.
 - `discord/discord_partner_sdk.aar`: el [Discord Social SDK](https://docs.discord.com/developers/discord-social-sdk) para C++, 1.10 o posterior (probado con el 1.11.25943). Se baja con una cuenta de desarrollador y sus condiciones no dejan repartirlo suelto, solo dentro de la app. Sin él todo compila igual y no sale la opción de Discord.
-- `android/bajado/yt-dlp` y `android/ruedas`: el yt-dlp oficial (2026.12.12, huella comprobada) y las piezas que recomienda, de PyPI.
+- `android/bajado/yt-dlp` y `android/ruedas`: el yt-dlp oficial (2026.12.12, huella comprobada) y las piezas que recomienda, de PyPI, menos mutagen, que es GPL y aquí no hace falta.
 
 No se usa `tauri android build` porque crea enlaces simbólicos y Windows los pide con el modo desarrollador.
 
