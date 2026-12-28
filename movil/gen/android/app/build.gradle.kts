@@ -25,6 +25,7 @@ android {
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         // La versión de yt-dlp que va dentro, para saber cuándo hay que sacarla otra vez.
+        buildConfigField("boolean", "MIRA", (System.getenv("FASTIFY_MIRA") == "1").toString())
         buildConfigField("String", "YTDLP", "\"2026.12.12-1\"")
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
     }

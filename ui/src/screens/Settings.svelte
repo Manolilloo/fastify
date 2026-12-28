@@ -15,6 +15,8 @@
   import { later, toast } from "../lib/toast.svelte";
   import type { Info, Settings } from "../lib/types";
   import { check, readNews, restart, status, up } from "../lib/updates.svelte";
+  import type { Icon } from "../lib/icons";
+  import Ic from "../parts/Ic.svelte";
   import Bi from "../parts/Bi.svelte";
   import Btn from "../parts/Btn.svelte";
   import Slider from "../parts/Slider.svelte";
@@ -22,7 +24,10 @@
   import Tabs from "../parts/Tabs.svelte";
   import AddFolder from "./AddFolder.svelte";
   import type { Snippet } from "svelte";
-  let { place: _ }: { place: Place } = $props();
+  let { place }: { place: Place } = $props();
+  /** En el móvil, cada apartado es una pantalla; en el ordenador van todos seguidos. */
+  const see = (k: string) => !phone || place.arg === k;
+  const ABOUT: [string, string, Icon, string][] = [["look", "Aspecto", "edita", "Fondo, color y tamaño"], ["lyrics", "Modo cine y letras", "texto", "Qué se ve, idioma y tipo de letra"], ["sound", "Sonido", "eq", "Ecualizador, envolvente y retraso"], ["home", "Inicio", "casa", "Qué filas salen"], ["motion", "Movimiento y batería", "reloj", "Animaciones y bajo consumo"], ["space", "Descargas y espacio", "baja", "Lo guardado y tu música"], ["app", "La app", "info", "Traer listas, historial y versión"]];
   const SECTIONS = [["look", "Aspecto"], ["home", "Inicio"], ["motion", "Movimiento"], ["lyrics", "Letras"], ["sound", "Sonido"], ["space", "Espacio y carpetas"], ["app", "La app"]];
   let s = $state<Settings | null>(null), folders = $state<string[]>([]), info = $state.raw<Info | null>(null), at = $state("look");
   const load = async () => {
@@ -63,9 +68,13 @@
 
 <!-- El sonido espacial se cambia en Windows, que no avisa: se mira otra vez al volver. -->
 <svelte:window onfocus={loadSound} />
+{#if phone && !place.arg}
+  <div class="apartados">{#each ABOUT as [k, t, i, d] (k)}<button onclick={() => go("settings", k, { title: t })}><Ic n={i} /><span><b>{t}</b><small>{d}</small></span><Ic n="abajo" /></button>{/each}</div>
+{:else}
 <div class="ajus">
   <nav aria-label="Apartados">{#each SECTIONS as [k, t]}<button aria-pressed={at === k} onclick={() => document.getElementById(`a-${k}`)?.scrollIntoView({ behavior: smooth() })}>{t}</button>{/each}</nav>
   <div>
+    {#if see("look")}
     <section id="a-look"><h2>Aspecto</h2>
       {#snippet s1()}<p class="verso">Así se verá el fondo</p>{/snippet}{@render sample(s1)}
       {#snippet back()}<Tabs tabs={[["vivo", "En movimiento"], ["quieto", "Quieto"], ["solido", "Un color"]]} value={prefs.back} label="Fondo" onpick={set("back")} />{/snippet}{@render row("Fondo", "La portada desenfocada, con vida mientras suena la música, quieta o solo su color.", back)}
@@ -82,16 +91,23 @@
       {#snippet dense()}<Tabs tabs={[["normal", "Normales"], ["compacta", "Compactas"]]} value={prefs.density} label="Filas de canciones" onpick={set("density")} />{/snippet}{@render row("Filas de canciones", "Compactas enseñan más a la vez.", dense)}
       <div style="padding-top:.875rem"><Btn i="otra" kind="sutil" onclick={() => { resetLook(); toast("Aspecto original"); }}>Dejarlo como venía</Btn></div>
     </section>
+    {/if}
+    {#if see("home")}
     <section id="a-home"><h2>Inicio</h2>
       {#each HOME as [k, t] (k)}{#snippet part()}<Switch on={!prefs.hide.includes(k)} label={t} onset={(v) => showPart(k, v)} />{/snippet}{@render row(t, "", part)}{/each}
     </section>
+    {/if}
+    {#if see("motion")}
     <section id="a-motion"><h2>Movimiento</h2>
       {#snippet mov()}<Tabs tabs={[["sutil", "Sutil"], ["equilibrado", "Equilibrado"], ["expresivo", "Expresivo"]]} value={prefs.motion} label="Animaciones" onpick={set("motion")} />{/snippet}{@render row("Animaciones", "Sutil quita los desplazamientos. Si " + (phone ? "Android" : "Windows") + " pide menos movimiento, se usa esta.", mov)}
       {#snippet saver()}<Switch on={prefs.saver} label="Bajo consumo" onset={set("saver")} />{/snippet}{@render row("Bajo consumo", "Fondo quieto, sin transparencias ni relleno palabra a palabra. Para " + (phone ? "móviles justos o con poca batería." : "portátiles justos o mientras juegas."), saver)}
     </section>
+    {/if}
+    {#if see("lyrics")}
     <section id="a-lyrics"><h2>Letras</h2>
       {#snippet s2()}<p class="verso" lang={prefs.roman === "sola" ? undefined : "ja"}>{#if prefs.roman === "sola"}Yoru no suizokukan{:else}<span class="pal"><ruby>夜<rt>よる</rt></ruby>{#if prefs.roman === "debajo"}<span class="lat">yoru</span>{/if}</span><span class="pal">の{#if prefs.roman === "debajo"}<span class="lat">no</span>{/if}</span><span class="pal"><ruby>水族館<rt>すいぞくかん</rt></ruby>{#if prefs.roman === "debajo"}<span class="lat">suizokukan</span>{/if}</span>{/if}</p>{/snippet}{@render sample(s2)}
-      {#snippet mode()}<Tabs tabs={[["toda", "Letra entera"], ["una", "Un verso"], ["nada", "Sin letra"]]} value={prefs.lyrics} label="Modo cine" onpick={set("lyrics")} />{/snippet}{@render row("Al abrir el modo cine", "", mode)}
+      {#if phone}{#snippet how()}<Tabs tabs={[["una", "Verso a verso"], ["toda", "Entera"]]} value={prefs.verse} label="Cómo se ve la letra" onpick={(v) => { prefs.verse = v; if (prefs.lyrics !== "nada") prefs.lyrics = v; }} />{/snippet}{@render row("Cómo se ve la letra", "Se enciende y se apaga en el modo cine.", how)}
+      {:else}{#snippet mode()}<Tabs tabs={[["toda", "Letra entera"], ["una", "Un verso"], ["nada", "Sin letra"]]} value={prefs.lyrics} label="Modo cine" onpick={set("lyrics")} />{/snippet}{@render row("Al abrir el modo cine", "", mode)}{/if}
       {#snippet art()}<Tabs tabs={[["vinilo", "Un vinilo"], ["carta", "La tarjeta"]]} value={prefs.art} label="Cuando no hay letra" onpick={set("art")} />{/snippet}{@render row("Cuando no hay letra", "Lo que se ve en el modo cine.", art)}
       {#snippet clip()}<Switch on={prefs.clip} label="Videoclip en la tarjeta" onset={set("clip")} />{/snippet}{@render row("Videoclip en la tarjeta", "Mudo, si el artista tiene uno. Gasta unos 5 MB por minuto de vídeo, y con Bajo consumo no se pone.", clip)}
       {#snippet roman()}<Tabs tabs={[["no", "Original"], ["debajo", "Las dos"], ["sola", "Romanizada"]]} value={prefs.roman} label="Japonés y coreano" onpick={set("roman")} />{/snippet}{@render row("Japonés y coreano", "Romanizada quita su escritura y deja solo cómo suena.", roman)}
@@ -103,6 +119,8 @@
       {#snippet breathe()}<Switch on={prefs.breathe} label="Encoger la portada en pausa" onset={set("breathe")} />{/snippet}{@render row("Encoger la portada en pausa", "", breathe)}
       {#if s}{#snippet pre()}<Switch on={s!.prefetch_lyrics} label="Buscar la letra de lo que suena" onset={(v) => { s!.prefetch_lyrics = v; save(); }} />{/snippet}{@render row("Buscar la letra de lo que suena", "Aunque no la estés mirando, para que esté lista al abrirla.", pre)}{/if}
     </section>
+    {/if}
+    {#if see("sound")}
     <section id="a-sound"><h2>Sonido</h2>
       {#if eq.ready}{#snippet equal()}<Btn i="eq" onclick={() => (ui.eq = true)}>Abrirlo</Btn><Switch on={eq.enabled} label="Ecualizador" onset={setOn} />{/snippet}{@render row("Ecualizador", eq.enabled ? `Encendido${current() ? `, con «${current()!.name}»` : ", a tu gusto"}. ${EQ_AT}` : `Apagado. ${EQ_AT}`, equal)}{/if}
       {#if !phone}{#if s?.max_volume !== undefined}{#snippet top()}<span class="val">{pct(s!.max_volume!)}</span><Slider label="Volumen máximo" value={s!.max_volume!} min={0.1} max={1} text={pct(s!.max_volume!)} onset={(v) => (s!.max_volume = Math.round(v * 50) / 50)} ondone={save} />{/snippet}{@render row("Volumen máximo", "Hasta dónde llega la barra de abajo. Bájalo si te suena demasiado fuerte, y súbelo si con tus altavoces se queda corto.", top)}{/if}{/if}
@@ -115,6 +133,8 @@
       {#if !phone}{#if app.sound}{#snippet spatial()}{/snippet}{@render row("Lo que hace Windows", describe(), spatial)}{/if}{/if}
       {#if !phone}{#if receiver}{#snippet raw()}<Switch on={s!.atmos_direct!} label="Mandar Dolby Atmos sin tocar" onset={(v) => { s!.atmos_direct = v; save(); }} />{/snippet}{@render row("Mandar Dolby Atmos sin tocar", "Solo para un receptor, tele o barra con Dolby Atmos, y solo con archivos tuyos que lo lleven. Mientras suenan, los demás programas se quedan sin esa salida. Si tu equipo no puede, la canción suena normal. Vale desde la siguiente.", raw)}{/if}{/if}
     </section>
+    {/if}
+    {#if see("space")}
     <section id="a-space"><h2>Espacio y carpetas</h2>
       {#if s}{#snippet cache()}<span class="val" style="min-width:4.4rem">{bytes(s!.cache_mb * 2 ** 20)}</span><Slider label="Memoria de lo escuchado" value={s!.cache_mb} min={100} max={8192} text={bytes(s!.cache_mb * 2 ** 20)} onset={(v) => (s!.cache_mb = Math.round(v / 50) * 50)} ondone={save} />{/snippet}{@render row("Memoria de lo escuchado", "Guarda lo último que ha sonado para no volver a pedirlo. Las descargas van aparte.", cache)}{/if}
       {#if info}{#snippet clear()}<Btn disabled={!info!.cache_bytes} onclick={async () => { const n = info!.cache_bytes; await api("clear_cache"); await load(); toast(`${bytes(Math.max(0, n - (info?.cache_bytes ?? 0)))} libres`); }}>Vaciarla</Btn>{/snippet}{@render row(info.cache_bytes ? `Ocupa ${bytes(info.cache_bytes)} ahora` : "Está vacía", "", clear)}{/if}
@@ -122,6 +142,8 @@
       {#snippet down()}<Btn i="baja" onclick={() => go("downloads")}>Ver descargas</Btn>{/snippet}{@render row("Descargas", "Lo guardado para escuchar sin conexión.", down)}
       <div style="padding-top:.875rem"><AddFolder i="suma" onadd={load}>{phone ? "Sumar la música del móvil" : "Añadir carpeta"}</AddFolder></div>
     </section>
+    {/if}
+    {#if see("app")}
     <section id="a-app"><h2>La app</h2>
       {#if !phone}{#if s}{#snippet tray()}<Switch on={s!.close_to_tray} label="Seguir en la bandeja" onset={(v) => { s!.close_to_tray = v; save(); }} />{/snippet}{@render row("Al cerrar, seguir en la bandeja", "La música no se corta al cerrar la ventana.", tray)}{/if}{/if}
       {#snippet bring()}<Btn i="baja" onclick={() => go("import")}>Traer listas</Btn>{/snippet}{@render row("Traer listas de otra app", "", bring)}
@@ -129,5 +151,7 @@
       {#if !phone}{#if s?.updates !== undefined}{#snippet fresh()}<Switch on={s!.updates!} label="Actualizarse sola" onset={(v) => { s!.updates = v; save(); }} />{/snippet}{@render row("Actualizarse sola", "Baja las versiones nuevas y las pone al cerrar, o cuando no suena nada y no estás haciendo nada.", fresh)}{/if}{/if}
       {#if info}{#snippet ver()}<Btn onclick={readNews}>Novedades</Btn>{#if up.now?.phase === "ready"}<Btn kind="pri" onclick={restart}>Reiniciar y ponerla</Btn>{:else if up.now && up.now.phase !== "off"}<Btn disabled={["checking", "downloading", "installing"].includes(up.now.phase)} onclick={check}>Buscar</Btn>{/if}{/snippet}{@render row(`Versión ${info.version}`, [status(), piece].filter(Boolean).join(" "), ver)}{/if}
     </section>
+    {/if}
   </div>
 </div>
+{/if}

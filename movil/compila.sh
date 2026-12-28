@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Con FASTIFY_MIRA=1 se deja medir por cable; esa no se reparte.
 # Compila el APK. Uso: bash movil/compila.sh [x86_64|arm64] [final] . Con «final» sale la versión firmada, para instalar en un móvil. Necesita herramientas/android (ver movil/LEEME.md).
 set -euo pipefail
 cd "$(dirname "$0")/.."; R="$(pwd -W 2>/dev/null || pwd)"; A="${1:-x86_64}"; V=$([ "${2:-}" = final ] && echo Release || echo Debug); G=movil/gen/android; M=$G/app/src/main

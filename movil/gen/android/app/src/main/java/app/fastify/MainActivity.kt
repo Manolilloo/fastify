@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.view.HapticFeedbackConstants
+import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
@@ -25,13 +26,20 @@ class MainActivity : TauriActivity() {
     // Fastify siempre es oscuro: la hora y la batería, en blanco.
     enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
     super.onCreate(savedInstanceState)
+    // Android puede dejar una app a 60 aunque la pantalla dé 90 o 120: se pide la más fluida, sin cambiar de resolución.
+    @Suppress("DEPRECATION") val pantalla = (if (Build.VERSION.SDK_INT >= 30) display else windowManager.defaultDisplay) ?: return
+    val ahora = pantalla.mode
+    val mejor = pantalla.supportedModes.filter { it.physicalWidth == ahora.physicalWidth && it.physicalHeight == ahora.physicalHeight }.maxByOrNull { it.refreshRate } ?: return
+    window.attributes = window.attributes.apply { preferredDisplayModeId = mejor.modeId }
   }
 
   @SuppressLint("JavascriptInterface")
   override fun onWebViewCreate(webView: WebView) {
+    if (BuildConfig.MIRA) WebView.setWebContentsDebuggingEnabled(true)
     webView.setBackgroundColor(getColor(R.color.fondo))
     webView.overScrollMode = WebView.OVER_SCROLL_NEVER
     webView.isVerticalScrollBarEnabled = false
+    if (Build.VERSION.SDK_INT >= 35) webView.requestedFrameRate = View.REQUESTED_FRAME_RATE_CATEGORY_HIGH
     webView.addJavascriptInterface(Movil(webView), "Movil")
     ViewCompat.setOnApplyWindowInsetsListener(webView) { _, i ->
       val barras = i.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())

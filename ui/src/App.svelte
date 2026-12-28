@@ -77,7 +77,7 @@
   });
   $effect.pre(() => { const d = document.documentElement.dataset; d.lado = side.out ? "1" : "0"; d.ladocine = side.cine ? "1" : "0"; });
   // La pantalla que se deja se funde mientras entra la nueva: nada desaparece de golpe.
-  const leave = (n: HTMLElement) => { n.style.pointerEvents = "none"; const d = nav.turned; return { duration: ui.mini ? 0 : 130, css: (k: number, u: number) => (calm() ? `opacity:${k}` : `opacity:${k ** 3};transform:translateY(${-d * u * 0.7}rem)`) }; };
+  const leave = (n: HTMLElement) => { n.style.pointerEvents = "none"; const d = nav.turned; return { duration: ui.mini ? 0 : phone ? 90 : 130, css: (k: number, u: number) => (calm() ? `opacity:${k}` : `opacity:${k ** 3};transform:translateY(${-d * u * 0.7}rem)`) }; };
   let first = true;
   $effect(() => {
     place.n;
@@ -85,7 +85,9 @@
     // Al entrar, el contenido sube; al volver, baja: se nota hacia dónde vas.
     spread();
     const view = getView(), kids = view.children.length === 1 ? view.children[0].children : view.children;
-    if (!first) [...kids].slice(0, 7).forEach((c, k) => enter(c, { opacity: 0, transform: `translateY(${nav.turned * 14}px)` }, 420, 45 + k * 32));
+    // En el móvil entra la pantalla entera, que es una sola pieza: siete por separado cuestan siete veces más.
+    if (!first && phone) view.animate([{ opacity: 0, transform: calm() ? "none" : `translate3d(0,${nav.turned * 12}px,0)` }, { opacity: 1, transform: "none" }], { duration: calm() ? 90 : 260, easing: "cubic-bezier(.2,.8,.2,1)" });
+    else if (!first) [...kids].slice(0, 7).forEach((c, k) => enter(c, { opacity: 0, transform: `translateY(${nav.turned * 14}px)` }, 420, 45 + k * 32));
     first = false;
   });
 </script>

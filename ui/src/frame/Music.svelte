@@ -140,13 +140,13 @@
   }
 
   /* el verso que sale se desvanece hacia arriba mientras entran las palabras del siguiente */
-  const leave = (_: Element) => ({ duration: calm() ? 90 : 300, css: (k: number, u: number) => (calm() ? `opacity:${k}` : `opacity:${k * k};filter:blur(${u * 10}px);transform:translateY(${-u * 1.6}rem) scale(${1 - u * 0.04})`) });
+  const leave = (_: Element) => ({ duration: calm() ? 90 : 300, css: (k: number, u: number) => (calm() ? `opacity:${k}` : `opacity:${k * k};${phone ? "" : `filter:blur(${u * 10}px);`}transform:translateY(${-u * 1.6}rem) scale(${1 - u * 0.04})`) });
   const verse = $derived(lyric.timed ? lyric.verses[words.line] : undefined);
   const which = $derived(`${t?.id}:${verse ? words.line : "inicio"}`);
 
   $effect(() => { which; paint(); });
   /** Al cambiar de canción la tarjeta da media vuelta y por detrás está la siguiente. La cara de dentro (portada o vídeo) y la de fuera (texto) giran a la vez. */
-  const flip = (_: Element, o: { out?: boolean }) => { const d = turn.dir * (o.out ? -1 : 1); return { duration: calm() ? 140 : 880, easing: cubicInOut, css: (k: number, u: number) => (calm() ? `opacity:${k}` : `transform:perspective(calc(var(--ancha)*3.4)) rotateY(${(u * d * 180).toFixed(2)}deg)`) }; };
+  const flip = (_: Element, o: { out?: boolean }) => { const d = turn.dir * (o.out ? -1 : 1); return { duration: calm() ? 140 : phone ? 620 : 880, easing: cubicInOut, css: (k: number, u: number) => (calm() ? `opacity:${k}` : `transform:perspective(calc(var(--ancha)*3.4)) rotateY(${(u * d * 180).toFixed(2)}deg)`) }; };
   const disc = $derived(mode === "nada" && prefs.art === "vinilo");
   $effect(() => { side.on; prefs.art; untrack(() => { measure(); requestAnimationFrame(() => measure()); }); });
 </script>

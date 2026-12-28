@@ -9,6 +9,8 @@ const DEFAULTS = {
   scale: 1, corners: 1, density: "normal" as "normal" | "compacta",
   search: "centro" as "centro" | "ancha", raised: true,
   motion: "equilibrado" as "sutil" | "equilibrado" | "expresivo", saver: false,
+  /** En el móvil, cómo se ve la letra cuando se enciende. */
+  verse: "una" as "una" | "toda",
   lyrics: (phone ? "una" : "toda") as "nada" | "una" | "toda", face: "normal" as "normal" | "ancha" | "serifa", size: 1, align: "centro" as "izquierda" | "centro",
   /** Cómo suena el japonés y el coreano: debajo, sola (sin su escritura) o nada. */
   roman: "debajo" as "debajo" | "sola" | "no", furigana: true, soft: !phone, breathe: true,

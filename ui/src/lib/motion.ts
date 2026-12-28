@@ -27,7 +27,10 @@ export function wake() {
   } else timer ||= window.setTimeout(() => { timer = 0; raf ||= requestAnimationFrame(step); }, gap);
 }
 /** Hay algo desplazándose ahora mismo. */
-export const busy = () => alive.size > 0;
+export const busy = () => alive.size + held > 0;
+let held = 0;
+/** Algo se mueve sin pasar por este reloj. Devuelve cómo avisar de que ha acabado. */
+export function hold() { let on = true; held++; return () => { if (on) held--; on = false; }; }
 document.addEventListener("visibilitychange", wake);
 /** Pinta ahora, aunque esté en pausa. */
 export const paint = () => { raf ||= requestAnimationFrame(step); };

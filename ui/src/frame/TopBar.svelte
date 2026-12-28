@@ -50,8 +50,9 @@
   <header id="cabeza">
     {#if here().name === "search"}{@render field()}
     {:else if TITLES[here().name]}
-      {#key here().name}<h1>{here().arg === "liked" ? "Me gusta" : TITLES[here().name]}</h1>{/key}
-      {#if here().name === "home"}<button id="sorpresa" class="b" onclick={(e) => { roll(e); surprise(); }}><Ic n="dado" /><span>Sorpréndeme</span></button>{/if}
+      {#if here().name === "settings"}<Bi i="atras" t="Atrás" id="atras" onclick={back} />{/if}
+      {#key here().name + here().arg}<h1>{here().arg === "liked" ? "Me gusta" : here().name === "settings" && here().arg ? (here().hint.title ?? "Ajustes") : TITLES[here().name]}</h1>{/key}
+      {#if here().name === "home"}<button id="sorpresa" class="b" onclick={(e) => { roll(e); surprise(); }}><Ic n="dado" /><span>Sorpréndeme</span></button><Bi i="ajus" t="Ajustes" onclick={() => go("settings")} />{/if}
     {:else}<Bi i="atras" t="Atrás" id="atras" onclick={back} />{/if}
   </header>
 {:else}

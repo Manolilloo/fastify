@@ -44,7 +44,7 @@ export function startPhone() {
 /** Pasar de canción con el dedo: lo que suena se va con él, y al soltar vuelve a su sitio ya con la siguiente. */
 export const slideSong = (what: () => (HTMLElement | null)[]) => (dx: number, end: boolean, vel: number) => {
   const l = what().filter((e) => e !== null);
-  if (!end) { for (const e of l) Object.assign(e.style, { translate: `${dx * 0.7}px`, opacity: "" }); return; }
+  if (!end) { for (const e of l) e.style.translate = `${dx * 0.7}px`; return; }
   if (Math.abs(dx) > 70 || Math.abs(vel) > 450) (dx < 0 ? next : previous)();
   for (const e of l) { const from = e.style.translate; e.style.translate = ""; e.animate([{ translate: from }, { translate: "0px" }], { duration: 420, easing: EASE }); }
 };

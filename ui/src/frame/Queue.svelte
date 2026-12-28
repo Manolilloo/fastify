@@ -8,6 +8,7 @@
   import type { Home, Row as R, Song } from "../lib/types";
   import { phone } from "../lib/device";
   import { pull } from "../movil/movil";
+  import { cycleRepeat, fixed, toggleShuffle } from "../lib/player";
   import Bi from "../parts/Bi.svelte";
   import Btn from "../parts/Btn.svelte";
   import Row from "../parts/Row.svelte";
@@ -43,6 +44,10 @@
       <div class="junta"><div class="sellos">{#each jam.now.people.slice(0, seen) as p (p.code)}<span class={{ fuera: !p.here }}><Seal code={p.code} t={p.here ? nameOf(p.code) : `${nameOf(p.code)}, volviendo`} /></span>{/each}{#if jam.now.people.length > seen}<span class="mas-g">+{jam.now.people.length - seen}</span>{/if}</div>
         <Btn disabled={jam.busy} onclick={leaveJam}>Salir de la jam</Btn></div>
       {#if jam.now.phase === "lost"}<p class="lin" role="status">Se ha cortado. Volviendo a entrar…</p>{:else if !hands()}<p class="lin">La música la lleva {hostName()}. Tú puedes añadir.</p>{/if}
+    {/if}
+    {#if phone && t}
+      <div class="orden"><Btn i="azar" aria-pressed={!fixed() && !!app.player?.shuffle} disabled={fixed()} onclick={toggleShuffle}>Aleatorio</Btn>
+        <Btn i="rep" aria-pressed={!fixed() && app.player?.repeat !== "off"} disabled={fixed()} onclick={cycleRepeat}>{app.player?.repeat === "one" ? "Esta" : app.player?.repeat === "all" ? "Todo" : "Repetir"}</Btn></div>
     {/if}
     <div class="ahora tabla">{#if t}<Row {t} onplay={() => api("toggle")} onopen={() => (ui.music = true)} />{/if}</div>
     {#if next.length}<div class="lin"><span class="corta">{after}</span></div>{/if}

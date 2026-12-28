@@ -5,6 +5,8 @@ import { ui } from "./nav.svelte";
 import { prefs } from "./prefs.svelte";
 import { side } from "./side.svelte";
 import { untrack } from "svelte";
+import { phone } from "./device";
+import { Trip } from "../movil/viaje";
 
 type Box = { x: number; y: number; w: number; h: number; r: number };
 const root = document.documentElement;
@@ -25,8 +27,13 @@ const [gx, gy, gw, gh, gr] = [0.05, 0.05, 0.05, 0.05, 0.05].map((eps) => new Spr
 /** `mode`: qué se ve de la letra. Es lo que eligió el usuario, salvo que la canción no tenga letra o no tenga tiempos. */
 export const stage = $state({ seen: false, mode: "nada" as "nada" | "una" | "toda" });
 /** Reparte `--p` solo a quien lo usa. Puesto en la raíz, cada fotograma recalcularía el estilo de la app entera. */
-export const spread = () => { const p = open.v.toFixed(4); for (const e of document.querySelectorAll<HTMLElement>("#velo,#cabeza,#vista,#panel,#musica,#musica .letra,#musica .dicho,#viajera .foto,#ficha,#lado,#barra,#pestanas")) e.style.setProperty("--p", p); };
-export const open: Spring = new Spring(0, (v) => {
+export const spread = () => { if (phone) return trip.place(); const p = open.v.toFixed(4); for (const e of document.querySelectorAll<HTMLElement>("#velo,#cabeza,#vista,#panel,#musica,#musica .letra,#musica .dicho,#viajera .foto,#ficha,#lado,#barra,#pestanas")) e.style.setProperty("--p", p); };
+const trip = new Trip(() => (el ? { cover: el, card } : undefined), (v, still) => {
+  root.toggleAttribute("data-tapada", still && v > 0.98);
+  const see = !still || v > 0.004;
+  if (see !== shown) stage.seen = shown = see;
+});
+export const open: { readonly v: number; to: Spring["to"] } = phone ? trip : new Spring(0, (v) => {
   draw();
   spread();
   // Tapadas del todo, las pantallas de detrás no se pintan ni guardan sus portadas.
@@ -40,6 +47,7 @@ export function measure(now = false) {
   if (!el) return;
   Object.assign(from, read(small));
   const g = read(big);
+  if (phone) return trip.boxes({ ...from }, g, now);
   // En una ventana estrecha la tarjeta es solo el texto, al lado de la portada: ahí va por su cuenta.
   joined = Math.abs(card.offsetWidth - g.w) < 3;
   gx.to(g.x, { now }); gy.to(g.y, { now }); gw.to(g.w, { now }); gh.to(g.h, { now }); gr.to(g.r, { now });
@@ -48,6 +56,7 @@ export function measure(now = false) {
 export function setStage(traveller: HTMLElement, slot: Element, place: Element, face: HTMLElement) {
   [el, small, big, card] = [traveller, slot, place, face];
   el.style.width = "640px";
+  if (phone) el.style.height = "640px";
   const o = new ResizeObserver(() => measure(true));
   o.observe(document.body);
   // Al volver de la ventana pequeña el hueco reaparece sin que la ventana cambie de tamaño.
@@ -82,7 +91,7 @@ export function followMusic() {
   // Palabra a palabra hacen falta 60 por segundo; verso a verso, 20; para la barra sola, 5.
   $effect(() => {
     const read = lyric.timed && (ui.mini || (ui.music && stage.mode !== "nada"));
-    pace(!read ? 200 : ui.mini || prefs.saver || words.view?.sync === "line" ? 50 : 10);
+    pace(!read ? 200 : ui.mini || prefs.saver || words.view?.sync === "line" ? 50 : phone ? 32 : 10);
   });
 }
 /** La barra es el asa: un toque la abre; al arrastrar va pegada al ratón y al soltar conserva la velocidad. */

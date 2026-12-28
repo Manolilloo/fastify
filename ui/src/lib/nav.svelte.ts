@@ -52,7 +52,8 @@ export function go(name: Name, arg: string | number = "", hint: Hint & { rename?
   // Nunca dos veces la misma: si ya está en el camino, se vuelve a ella.
   if (old >= 0) path = [...path.slice(0, old), { ...path[old], n: p.n, y: 0, hint: { ...path[old].hint, ...hint } }];
   else if (name === "library" && here().name === "library") path = [...path.slice(0, -1), p];
-  else if (ROOTS.has(name)) path = [path[0], p];
+  // Un apartado de Ajustes cuelga de Ajustes.
+  else if (ROOTS.has(name) && !(phone && name === "settings" && arg)) path = [path[0], p];
   else path = [...path, p];
   // De las pantallas muy de atrás solo se guarda el sitio.
   for (const x of path.slice(1, -10)) x.data = undefined;

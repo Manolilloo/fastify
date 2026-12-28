@@ -1,5 +1,6 @@
 // La portada que viaja de una pantalla a otra, de ida y de vuelta. Persigue a su sitio de verdad en cada fotograma: aunque la página se mueva, aterriza justo encima.
-import { calm, Spring } from "./motion";
+import { phone } from "./device";
+import { calm, hold, Spring } from "./motion";
 
 type Cargo = { x: number; y: number; w: number; r: number; node: Node; key: string };
 let cargo: Cargo | null = null, flying: { n: HTMLElement; dest: HTMLElement; end: () => void } | null = null;
@@ -44,17 +45,25 @@ function land(dest: HTMLElement) {
     n.style.borderRadius = `${(f.r + ((circle ? q.width / 2 : round) - f.r) * p) / k}px`;
     if (p === 1 || (p > 0 && left(q, p) < 0.5)) end(true);
   };
-  const s = new Spring(0, put, { resp: 0.38, eps: 0.0008 });
+  const s = phone ? null : new Spring(0, put, { resp: 0.38, eps: 0.0008 });
   // Al posarse se funde sobre la de verdad: el texto y las sombras que esa lleva encima no saltan.
   const end = (soft = false) => {
     if (flying?.n !== n) return;
     flying = null;
-    s.stop();
+    s?.stop();
     dest.style.visibility = "";
     if (soft) n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: "ease-out", fill: "forwards" }).finished.finally(() => n.remove());
     else n.remove();
   };
   flying = { n, dest, end };
+  if (!s) {
+    // En el móvil el viaje se da entero a la gráfica: perseguir el sitio obligaría a recolocar la página en cada fotograma.
+    const q = dest.getBoundingClientRect(), to = q.width / size, free = hold();
+    n.style.borderRadius = `${(circle ? q.width / 2 : round) / to}px`;
+    n.style.transform = `translate3d(${q.left}px,${q.top}px,0) scale(${to})`;
+    n.animate([{ transform: `translate3d(${f.x}px,${f.y}px,0) scale(${f.w / size})` }, { transform: n.style.transform }], { duration: 340, easing: "cubic-bezier(.3,.9,.25,1)" }).finished.then(() => end(true), () => {}).finally(free);
+    return;
+  }
   // Ya en su sitio de salida antes del primer fotograma.
   put(0);
   s.to(1);
