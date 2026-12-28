@@ -107,3 +107,11 @@ Lo que más le importa: que el **Inicio** quede muy bonito, que las **animacione
 - [x] Mandos del modo cine: línea de tiempo encima, pausa con más peso y una marca que se desliza entre vistas.
 - [x] La tarjeta va pegada a la portada en todo el viaje; la letra se funde al cambiar de vista; el panel derecho ya no se vacía antes de irse.
 - [x] Comprobado cortando cada animación a medias, en cuatro tamaños de ventana y con el movimiento reducido.
+
+## Verso, fondo con vídeo y descarga (28-12-2026)
+
+- [x] Modo de un solo verso: ya no se queda pillado. Diez saltos de diez bien; antes, ninguno.
+- [x] El fondo y los colores salen del videoclip cuando se ve en el modo cine; al salir, vuelven a la portada.
+- [x] «Sorpréndeme» en el hueco junto al buscador. Con la ventana estrecha queda solo el dado y, por debajo de 1020 px, se quita.
+- [x] README: botón de descarga animado bajo la cabecera y en Instalar, que es donde lleva el botón de Discord.
+- [ ] Perfil, amigos y sesiones para escuchar juntos: hace falta un servicio en internet, por decidir. La app de móvil, más adelante.

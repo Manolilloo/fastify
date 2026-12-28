@@ -93,7 +93,8 @@ export function follow(p: number) {
   if (!lyric.timed) return;
   const t = lyricTime(p) + 120;
   let i = words.line;
-  if (i >= 0 && (verses[i].start ?? 0) > t) i = -1;
+  // El reloj se corrige a veces unas milésimas hacia atrás: eso no devuelve al verso anterior.
+  if (i >= 0 && (verses[i].start ?? 0) > t + 250) i = -1;
   while (i + 1 < verses.length && (verses[i + 1].start ?? 0) <= t) i++;
   if (i !== words.line) words.line = i;
 }

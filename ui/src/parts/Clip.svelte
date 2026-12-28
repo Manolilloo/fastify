@@ -1,6 +1,7 @@
 <!-- El videoclip de la canción, mudo, encima de su portada. Si no hay o falla, no se nota: sigue la portada. -->
 <script lang="ts">
   import { app, call, now, position } from "../lib/api.svelte";
+  import { watchFilm } from "../lib/film";
   import { prefs } from "../lib/prefs.svelte";
   type Found = { duration_ms: number | null; synced: boolean };
   let { song, on }: { song: number; on: boolean } = $props();
@@ -25,6 +26,8 @@
     if (found.synced) { if (mine() && (force || Math.abs(el.currentTime - position() / 1000) > 0.5)) el.currentTime = position() / 1000; }
     else if (force || el.currentTime > from + LOOP) el.currentTime = from;
   }
+  // Con el vídeo ya a la vista, el fondo y los colores salen de él.
+  $effect(() => { if (el && seen) return watchFilm(el, song, () => prefs.back !== "vivo" || prefs.motion === "sutil"); });
   $effect(() => {
     if (!el) return;
     if (run && mine()) { if (found?.synced) place(); el.play().catch(() => {}); } else el.pause();
@@ -34,6 +37,6 @@
 <svelte:document onvisibilitychange={() => (hidden = document.hidden)} />
 {#if want && found}
   <!-- svelte-ignore a11y_media_has_caption -->
-  <video class={["clip", { ve: seen }]} src="http://clip.localhost/{id}" muted playsinline disablepictureinpicture preload="auto" aria-hidden="true" tabindex="-1" bind:this={el} {@attach free}
+  <video class={["clip", { ve: seen }]} src="http://clip.localhost/{id}" crossorigin="anonymous" muted playsinline disablepictureinpicture preload="auto" aria-hidden="true" tabindex="-1" bind:this={el} {@attach free}
     onloadedmetadata={() => place(true)} onplaying={() => (seen = true)} ontimeupdate={() => place()} onerror={() => { found = null; seen = false; on = false; }}></video>
 {/if}

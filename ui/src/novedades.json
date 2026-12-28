@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.2.3",
+    "title": "El fondo sigue al videoclip",
+    "items": [
+      { "kind": "new", "title": "Colores del vídeo", "text": "En el modo cine, el fondo y los botones toman los colores del videoclip y cambian despacio con él. Sin vídeo, siguen siendo los de la portada." },
+      { "kind": "new", "title": "Sorpréndeme", "text": "Junto al buscador: un clic y suena una mezcla para ti, cada vez distinta." },
+      { "kind": "fixed", "title": "La letra de un solo verso", "text": "Ya no se queda parada al cambiar de verso o al saltar en la canción." }
+    ]
+  },
+  {
     "version": "0.2.2",
     "title": "El modo cine se mueve mejor",
     "items": [

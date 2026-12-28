@@ -3,6 +3,8 @@
   import { tick } from "svelte";
   import { back, getView, go, here, nav, ui } from "../lib/nav.svelte";
   import { finder } from "../lib/finder.svelte";
+  import { surprise } from "../lib/actions.svelte";
+  import { roll } from "../lib/motion";
   import { grab, widen, win } from "../lib/window";
   import Bi from "../parts/Bi.svelte";
   import Ic from "../parts/Ic.svelte";
@@ -34,7 +36,10 @@
 
 <div id="tirar" role="presentation" onpointerdown={grab} ondblclick={widen}></div>
 <header id="cabeza">
-  <Bi i="atras" t="Atrás (Alt+←)" id="atras" disabled={!nav.canBack} onclick={back} />
+  <div id="aizq">
+    <Bi i="atras" t="Atrás (Alt+←)" id="atras" disabled={!nav.canBack} onclick={back} />
+    <button id="sorpresa" class="b" title="Pone una mezcla para ti, cada vez distinta" onclick={(e) => { roll(e); surprise(); }}><Ic n="dado" /><span>Sorpréndeme</span></button>
+  </div>
   <div id="busca">
     <button class="lup" tabindex="-1" aria-label="Buscar" onclick={() => { finder.enter++; box.focus(); }}><Ic n="lupa" /></button>
     <input id="buscar" type="text" aria-label="Buscar" placeholder="Busca una canción, un artista o pega un enlace" autocomplete="off" spellcheck="false" bind:this={box} bind:value={finder.q} oninput={type} onkeydown={key} />

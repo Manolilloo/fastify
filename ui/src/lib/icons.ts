@@ -11,6 +11,8 @@ export const ICONS = {
   mudo: '<path d="M4 9.500v5h3.500l4.500 4v-13l-4.500 4H4ZM16 9.500l5 5M21 9.500l-5 5"/>',
   lupa: '<circle cx="10.800" cy="10.800" r="6.300"/><path d="m15.500 15.500 4.500 4.500"/>',
   baja: '<path d="M12 4v11M7.500 11l4.500 4.500L16.500 11M5 19.500h14"/>',
+  // Un dado: que elija la app.
+  dado: '<rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="8.600" cy="8.600" r="1.350" fill="currentColor" stroke="none"/><circle cx="15.400" cy="8.600" r="1.350" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.350" fill="currentColor" stroke="none"/><circle cx="8.600" cy="15.400" r="1.350" fill="currentColor" stroke="none"/><circle cx="15.400" cy="15.400" r="1.350" fill="currentColor" stroke="none"/>',
   casa: '<path d="M4 11.500 12 5l8 6.500V19a1 1 0 0 1-1 1h-4.500v-5.500h-5V20H5a1 1 0 0 1-1-1v-7.500Z"/>',
   // Las cuatro vistas del modo cine: cada dibujo es la pantalla en pequeño.
   vLetra: '<rect x="2.500" y="4.500" width="7.500" height="15" rx="1.800" fill="currentColor" fill-opacity=".28"/><path d="M13.500 7.500h8M13.500 12h5.500M13.500 16.500h7"/>',

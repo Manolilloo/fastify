@@ -92,6 +92,8 @@ const drawing = (e: Event) => (calm() ? null : (e.currentTarget as Element).quer
 export const pass = (e: Event, d: 1 | -1) => drawing(e)?.animate([{ translate: "0", opacity: 1 }, { translate: `${d * 0.625}rem`, opacity: 0, offset: 0.4 }, { translate: `${d * -0.625}rem`, opacity: 0, offset: 0.41 }, { translate: "0", opacity: 1 }], { duration: 340, easing: "cubic-bezier(.4,0,.2,1)" });
 /** Repetir: media vuelta, que deja el dibujo igual. */
 export const spin = (e: Event) => drawing(e)?.animate([{ rotate: "0deg" }, { rotate: "180deg" }], { duration: 460, easing: EASE });
+/** El dado: rueda una vuelta entera y se posa. */
+export const roll = (e: Event) => drawing(e)?.animate([{ rotate: "0deg", translate: "0 0" }, { rotate: "250deg", translate: "0 -.3rem", offset: 0.45 }, { rotate: "360deg", translate: "0 0" }], { duration: 620, easing: "cubic-bezier(.3,.1,.2,1)" });
 /** Aleatorio: los dos caminos se vuelven a trazar. */
 export function trace(e: Event) {
   drawing(e)?.querySelectorAll("path").forEach((p) => { const l = p.getTotalLength(); p.animate([{ strokeDasharray: `0 ${l}` }, { strokeDasharray: `${l} 0` }], { duration: 480, easing: EASE }); });

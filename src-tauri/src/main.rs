@@ -411,6 +411,8 @@ fn main() {
                 };
                 let to = p.from + p.bytes.len() as u64;
                 let r = Response::builder().status(206).header("Content-Type", p.kind).header("Accept-Ranges", "bytes");
+                // Para poder leer sus colores: solo la propia ventana llega hasta aquí.
+                let r = r.header("Access-Control-Allow-Origin", "*");
                 let r = r.header("Content-Range", format!("bytes {}-{}/{}", p.from, to.saturating_sub(1), p.total));
                 done.respond(r.header("Content-Length", p.bytes.len()).body(p.bytes).unwrap_or_default());
             });

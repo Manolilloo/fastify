@@ -1,5 +1,7 @@
 <p align="center"><img src="docs/media/cabecera.svg" alt="El logo de Fastify, una F con forma de ola; el nombre, que se ilumina como la letra de una canción; y debajo, la silueta de una canción que avanza" width="100%"></p>
 
+<p align="center"><a href="https://github.com/Manolilloo/fastify/releases/latest/download/Fastify-Setup.exe"><img src="docs/media/descargar.svg" alt="Escuchar también: descargar el instalador de Fastify para Windows" width="560"></a></p>
+
 **Fastify es un reproductor de música para Windows.** Buscas una canción y suena, gratis, sin anuncios y sin crear una cuenta. La música sale de YouTube Music; las letras, de LRCLIB. Está hecho para uso propio y de unos amigos.
 
 <p><img src="docs/media/buscar.webp" alt="Se busca «yoasobi» y salen sus canciones; después se busca «karol g», se pone PROVENZA y la app cambia de color" width="100%"></p>
@@ -32,8 +34,9 @@ La línea de tiempo engorda donde la canción aprieta y se afina donde se calma.
 
 <p><img src="docs/media/inicio.webp" alt="La pantalla de Inicio pasa del morado al rojo, al azul y al gris al poner canciones de YOASOBI, Bad Bunny, NewJeans y Daddy Yankee" width="100%"></p>
 
-El fondo, los botones y el texto toman el color de la portada. Inicio reúne lo último que has puesto, tus mezclas y canciones parecidas a las que te gustan.
+El fondo, los botones y el texto toman el color de la portada. En el modo cine, si la canción tiene videoclip, los toman de él y cambian despacio con cada escena. Inicio reúne lo último que has puesto, tus mezclas y canciones parecidas a las que te gustan.
 
+- **Sorpréndeme**, junto al buscador, pone una mezcla para ti, cada vez distinta.
 - **Sigue sola:** al acabar una canción suelta, viene otra parecida.
 - **Panel del artista** con `Ctrl+D`: la letra, sus vídeos y quién es, al lado de lo que estés mirando.
 - **Ventana pequeña** con `Ctrl+M`, siempre a la vista mientras haces otra cosa.
@@ -64,7 +67,9 @@ Fondo, desenfoque, color, tamaño, esquinas, tipo de letra, cantidad de movimien
 
 ## Instalar
 
-**[Descargar Fastify](https://github.com/Manolilloo/fastify/releases/latest/download/Fastify-Setup.exe)** (65 MB, para Windows 11). Trae todo lo que hace falta y no pide permisos de administrador.
+<p align="center"><a href="https://github.com/Manolilloo/fastify/releases/latest/download/Fastify-Setup.exe"><img src="docs/media/descargar.svg" alt="Escuchar también: descargar Fastify-Setup.exe, la última versión" width="560"></a></p>
+
+El botón descarga siempre la última versión de **[Fastify-Setup.exe](https://github.com/Manolilloo/fastify/releases/latest/download/Fastify-Setup.exe)** (65 MB, para Windows 11). Trae todo lo que hace falta y no pide permisos de administrador.
 
 1. Abre `Fastify-Setup.exe`.
 2. No lleva firma digital, así que Windows puede avisar de que no lo reconoce. Si te fías, pulsa **Más información** y **Ejecutar de todas formas**.
@@ -143,4 +148,4 @@ Con [yt-dlp](https://github.com/yt-dlp/yt-dlp), [mpv](https://mpv.io), [LRCLIB](
 
 El código de Fastify tiene [licencia MIT](LICENSE).
 
-Fastify no tiene relación con YouTube, Google, Spotify ni Dolby ni Discord, ni con el framework Fastify para Node.js. Las portadas y los nombres de las canciones que se ven aquí son de sus dueños. Reproducir YouTube fuera de sus aplicaciones va contra sus condiciones de uso: úsalo para ti, bajo tu responsabilidad, y apoya a los artistas que escuchas.
+Fastify no tiene relación con YouTube, Google, Spotify, Dolby ni Discord, ni con el framework Fastify para Node.js. Las portadas y los nombres de las canciones que se ven aquí son de sus dueños. Reproducir YouTube fuera de sus aplicaciones va contra sus condiciones de uso: úsalo para ti, bajo tu responsabilidad, y apoya a los artistas que escuchas.

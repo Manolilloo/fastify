@@ -3,7 +3,7 @@ import { api, app, artists, call, coverOf, cut, downloadOf, hasFile, isLiked, is
 import { openMenu, type Ops } from "./menu.svelte";
 import { back, go, isAt, placeKey } from "./nav.svelte";
 import { later, toast } from "./toast.svelte";
-import type { ArtistPage, Entry, Item, Lyrics, Origin, Playlist, Queue, Results, Song, Track } from "./types";
+import type { ArtistPage, Entry, Home, Item, Lyrics, Origin, Playlist, Queue, Results, Song, Track } from "./types";
 
 /** De dónde salen unas canciones: el nombre se ve en la cola; el origen lo recuerda Inicio. */
 export type From = { name: string; origin?: Origin };
@@ -33,6 +33,18 @@ export async function play(ts: Item[], start = 0, from?: From, o: { shuffle?: bo
   const at = { start, from: from?.origin ?? null };
   if (ts.every(isSong)) await api("play", { songs: ts.map((t) => (t as Song).id), ...at });
   else await api("play_tracks", { tracks: ts.map(track), ...at });
+}
+let given = "";
+/** Elige la app: una de tus mezclas, distinta de la última; si aún no hay, algo recomendado o tu propia música. */
+export async function surprise() {
+  const h = await api<Home>("home");
+  const mixes = (h?.groups ?? []).flatMap((g) => g.items).flatMap((x) => (x.type === "mix" && x.mix.tracks.length ? [x.mix] : [])), fresh = mixes.filter((m) => m.id !== given);
+  const from = fresh.length ? fresh : mixes, m = from[Math.floor(Math.random() * from.length)];
+  if (m && !offline()) { given = m.id; toast(`Suena ${m.title}`, { icon: "dado" }); return play(m.tracks, 0, { name: m.title }, { shuffle: true }); }
+  const own = (await library()).filter((s) => !offline() || hasFile(s)), rest = offline() ? [] : (h?.suggestions ?? []).map((s) => s.track);
+  if (!own.length && !rest.length) return toast(offline() ? "Sin conexión, y no tienes nada descargado" : "Pon alguna canción y sabré qué te gusta", { icon: "dado" });
+  toast("Suena algo al azar para ti", { icon: "dado" });
+  return play(rest.length ? rest : own, 0, { name: "Sorpresa" }, { shuffle: true });
 }
 /** Una canción suelta: detrás va sonando música parecida, no lo que hubiera al lado. */
 export async function playOne(t: Item) {

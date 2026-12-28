@@ -4,14 +4,15 @@
   import { calm } from "../lib/motion";
   import { ui } from "../lib/nav.svelte";
   import { prefs, tint } from "../lib/prefs.svelte";
-  import { askColor, sceneColor, sceneCover } from "../lib/scene.svelte";
+  import { EVERY } from "../lib/film";
+  import { askColor, sceneColor, sceneCover, sceneFilm } from "../lib/scene.svelte";
   import { lay, melt, type Melt } from "../lib/soft.svelte";
   let cv = $state<HTMLCanvasElement>()!, turn = 0;
-  const src = $derived(sceneCover()), color = $derived(sceneColor());
+  const src = $derived(sceneCover()), frame = $derived(sceneFilm()?.frame ?? null), color = $derived(sceneColor());
   const moves = $derived(prefs.back === "vivo" && !prefs.saver && prefs.motion !== "sutil" && !!app.player?.clock.rate && !ui.mini);
 
   /** Las capas que se están cambiando: la última es la que queda. */
-  let layers: { m: Melt; a: number }[] = [], t = 40, speed = 0, last = 0, timer = 0, raf = 0;
+  let layers: { m: Melt; a: number; s: number }[] = [], t = 40, speed = 0, last = 0, timer = 0, raf = 0;
   function draw(now: number) {
     raf = 0;
     const dt = Math.min(0.1, (now - last) / 1000), x = cv.getContext("2d")!;
@@ -20,9 +21,9 @@
     if (!moves && speed < 0.02) speed = 0;
     t += dt * speed;
     const top = layers[layers.length - 1];
-    if (top && top.a < 1) { top.a = Math.min(1, top.a + dt / (calm() ? 0.15 : 0.75)); if (top.a === 1) layers = [top]; }
+    if (top && top.a < 1) { top.a = Math.min(1, top.a + dt / top.s); if (top.a === 1) layers = [top]; }
     layers.forEach((l, i) => lay(x, l.m, t, prefs.blur, i ? l.a * l.a * (3 - 2 * l.a) : 1));
-    if (!document.hidden && (speed || moves || (top && top.a < 1))) next(top?.a < 1 ? 16 : 40);
+    if (!document.hidden && (speed || moves || (top && top.a < 1))) next(top?.a < 1 && top.s < 1 ? 16 : 40);
   }
   function next(ms: number) {
     if (raf || timer) return;
@@ -40,9 +41,11 @@
     if (prefs.back === "solido" || ui.mini) return;
     const mine = ++turn;
     fit();
-    melt(src, prefs.blur, prefs.hue).then((m) => {
+    // Del vídeo quedan solo manchas: con menos desenfoque se vería a saltos.
+    const live = !!frame;
+    melt(frame ?? src, live ? Math.max(0.6, prefs.blur) : prefs.blur, prefs.hue).then((m) => {
       if (mine !== turn) return;
-      layers = [...layers.slice(-2), { m, a: layers.length ? 0 : 1 }];
+      layers = [...layers.slice(-2), { m, a: layers.length ? 0 : 1, s: calm() ? 0.15 : live ? EVERY / 1000 : 0.75 }];
       go();
     });
   });

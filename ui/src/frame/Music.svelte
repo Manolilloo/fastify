@@ -25,7 +25,7 @@
 
   let { slot }: { slot: HTMLElement } = $props();
   const t = $derived(now()), mode = $derived(stage.mode);
-  let place = $state<HTMLElement>()!, traveller = $state<HTMLElement>()!, one = $state<HTMLElement>(), all = $state<HTMLElement>()!, roll = $state<HTMLElement>()!, head = $state<HTMLElement>(), card = $state<HTMLElement>()!;
+  let place = $state<HTMLElement>()!, traveller = $state<HTMLElement>()!, said = $state<HTMLElement>()!, all = $state<HTMLElement>()!, roll = $state<HTMLElement>()!, head = $state<HTMLElement>(), card = $state<HTMLElement>()!;
   $effect(() => setStage(traveller, slot, place, card));
   // Al cambiar de tamaño la letra, la portada va a su sitio nuevo y lo demás entra detrás.
   /* La entrada empieza ya, sin esperar al fotograma siguiente: si no, se vería uno con la letra entera. */
@@ -41,11 +41,13 @@
     });
   });
 
+  /** El verso que está puesto. Se busca por su número y no con «bind:this»: mientras uno sale y otro entra, esa referencia se perdía y el verso dejaba de encenderse. Si aún no ha llegado, nada: así el que se va no se apaga. */
+  const spoken = (line: number) => [...said.children].findLast((e) => (e as HTMLElement).dataset.n === String(line)) as HTMLElement | undefined;
   /* qué línea toca y cuánto se ha cantado de ella */
   $effect(() => { app.player?.clock; words.view; words.delay; mode; return onframe((p) => {
     follow(p);
     if (!ui.music || flat) return;
-    const v = lyric.verses[words.line], at = mode === "una" ? one : mode === "toda" ? (roll?.children[words.line] as HTMLElement) : null;
+    const v = lyric.verses[words.line], at = mode === "una" ? spoken(words.line) : mode === "toda" ? (roll?.children[words.line] as HTMLElement) : null;
     if (!v || !at) return;
     const c = sung(v, lyricTime(p));
     for (const e of at.querySelectorAll<HTMLElement>(".pal")) {
@@ -91,6 +93,7 @@
   const leave = (_: Element) => ({ duration: calm() ? 90 : 300, css: (k: number, u: number) => (calm() ? `opacity:${k}` : `opacity:${k * k};filter:blur(${u * 10}px);transform:translateY(${-u * 1.6}rem) scale(${1 - u * 0.04})`) });
   const verse = $derived(lyric.timed ? lyric.verses[words.line] : undefined);
   const which = $derived(`${t?.id}:${verse ? words.line : "inicio"}`);
+
   $effect(() => { which; paint(); });
   /** Al cambiar de canción la tarjeta da media vuelta y por detrás está la siguiente. La cara de dentro (portada o vídeo) y la de fuera (texto) giran a la vez. */
   const flip = (_: Element, o: { out?: boolean }) => { const d = turn.dir * (o.out ? -1 : 1); return { duration: calm() ? 140 : 880, easing: cubicInOut, css: (k: number, u: number) => (calm() ? `opacity:${k}` : `transform:perspective(calc(var(--ancha)*3.4)) rotateY(${(u * d * 180).toFixed(2)}deg)`) }; };
@@ -110,10 +113,10 @@
       </div>
     {/key}
   {/if}
-  <div class="dicho">
+  <div class="dicho" bind:this={said}>
     {#if mode === "una" && t && stage.seen}
-      {#key which}
-        <div class={["verso entra", { aire: (verse?.line.text.length ?? 0) > 62 }]} data-sync={flat ? "line" : "word"} lang={verse && langOf(verse)} bind:this={one} out:leave>
+      {#key which}{const n = untrack(() => words.line)}
+        <div class={["verso entra", { aire: (verse?.line.text.length ?? 0) > 62 }]} data-sync={flat ? "line" : "word"} lang={verse && langOf(verse)} data-n={n} out:leave>
           {#if verse?.line.text}<Verse v={verse} />{:else}<Rest start={verse?.start ?? 0} end={verse ? until(words.line) : (lyric.verses[0]?.start ?? 0)} />{/if}
         </div>
       {/key}

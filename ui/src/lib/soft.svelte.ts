@@ -21,8 +21,8 @@ const board = (w: number, h: number) => { const c = document.createElement("canv
 export type Melt = { flat: HTMLCanvasElement; spot: HTMLCanvasElement };
 const SIDE = 256;
 /** `blur` de 0 (se reconoce la portada) a 1 (solo colores). */
-export async function melt(src: string | null, blur: number, hue: number): Promise<Melt> {
-  const img = src ? await photo(src) : null, side = blur < 0.3 ? 480 : SIDE, [flat, x] = board(side, side);
+export async function melt(src: string | HTMLCanvasElement | null, blur: number, hue: number): Promise<Melt> {
+  const img = typeof src === "string" ? await photo(src) : src, side = blur < 0.3 ? 480 : SIDE, [flat, x] = board(side, side);
   if (img) {
     // Ampliada: así no asoman ni el marco ni los textos del borde.
     const k = Math.max(side / img.width, side / img.height) * (1.04 + blur * 0.12), w = img.width * k, h = img.height * k, r = side * (0.003 + blur * blur * 0.082);
