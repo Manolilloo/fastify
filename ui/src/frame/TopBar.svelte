@@ -47,7 +47,7 @@
 {/snippet}
 
 {#if phone}
-  <header id="cabeza">
+  <header id="cabeza" inert={phone && ui.music}>
     {#if here().name === "search"}{@render field()}
     {:else if TITLES[here().name]}
       {#if here().name === "settings"}<Bi i="atras" t="Atrás" id="atras" onclick={back} />{/if}

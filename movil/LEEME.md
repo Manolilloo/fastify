@@ -19,6 +19,17 @@ Se compila aparte con `vite build --mode movil` y sale en `ui/dist-movil`. La de
 - `ui/src/movil/` tiene lo que solo existe ahí: pestañas de abajo, minirreproductor, modo cine y gestos.
 - `ui/src/styles/10-movil.css` adapta el resto. Sin cristal, máscaras ni sombras que se muevan: es lo que daba tirones.
 
+### Para que no dé tirones
+
+En un móvil de 120 Hz (Xiaomi 24090RA29G, WebView 159) el JavaScript de la página va a 60 cuadros por segundo, pero lo que anima la gráfica (`element.animate` y CSS con `transform` y `opacity`) va a 120. Por eso:
+
+- `ui/src/movil/viaje.ts` calcula entero el viaje del modo cine al soltar el dedo y se lo da a la gráfica.
+- Nada de variables CSS que cambien en cada cuadro, ni `filter:blur` animado.
+- Lo que el cine tapa sigue pintado: esconderlo obliga a pintarlo entero al empezar a bajar el dedo.
+- `MainActivity.kt` pide el modo de pantalla con más Hz.
+
+Para medir: `FASTIFY_MIRA=1 bash movil/compila.sh arm64 final` deja conectarse por cable a la página con la misma firma. Esa no se reparte. Los cuadros de verdad salen de `dumpsys SurfaceFlinger --latency`; `requestAnimationFrame` engaña, porque se queda en 60.
+
 ## Compilar
 
 `bash movil/compila.sh x86_64` para el emulador o `arm64` para un móvil. Con `final` detrás sale la versión firmada, que es la que se instala.
@@ -35,5 +46,6 @@ No se usa `tauri android build` porque crea enlaces simbólicos y Windows los pi
 
 ## Lo que falta
 
-- YouTube no deja abrir canciones en el emulador («confirma que no eres un robot»). Falta ver qué pasa en un móvil de verdad.
+- YouTube no deja abrir canciones en el emulador («confirma que no eres un robot»). En un móvil de verdad, sí.
+- Discord: hace falta el Discord Social SDK, que se baja con una cuenta de desarrollador.
 - No se actualiza sola: hay que instalar el archivo nuevo encima.

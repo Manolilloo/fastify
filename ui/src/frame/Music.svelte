@@ -80,6 +80,12 @@
     y = lyric.timed ? (ys[Math.max(0, words.line)] ?? 0) : -all.clientHeight * 0.16;
   });
   $effect(() => { t?.id; release(); });
+  /** En el móvil el sitio es el que es: un verso largo encoge lo justo para no pisar la portada ni el título. */
+  const fit = (e: HTMLElement) => {
+    if (!phone || !said) return;
+    const room = said.clientHeight, size = parseFloat(getComputedStyle(e).fontSize);
+    for (let k = 1; e.offsetHeight > room && k > 0.5; k -= 0.06) e.style.fontSize = `${(size * k).toFixed(1)}px`;
+  };
   const release = () => { clearTimeout(timer); if (phone && roll) settleRoll(); free = false; };
   $effect(() => { document.fonts.ready.then(() => sized++); const o = new ResizeObserver(() => sized++); o.observe(all); return () => o.disconnect(); });
   function wheel(e: WheelEvent) {
@@ -166,7 +172,7 @@
   <div class="dicho" bind:this={said}>
     {#if mode === "una" && t && stage.seen}
       {#key which}{const n = untrack(() => words.line)}
-        <div class={["verso entra", { aire: (verse?.line.text.length ?? 0) > 62 }]} data-sync={flat ? "line" : "word"} lang={verse && langOf(verse)} data-n={n} out:leave>
+        <div class={["verso entra", { aire: (verse?.line.text.length ?? 0) > 62 }]} data-sync={flat ? "line" : "word"} lang={verse && langOf(verse)} data-n={n} out:leave {@attach fit}>
           {#if verse?.line.text}<Verse v={verse} />{:else}<Rest start={verse?.start ?? 0} end={verse ? until(words.line) : (lyric.verses[0]?.start ?? 0)} />{/if}
         </div>
       {/key}
@@ -190,7 +196,7 @@
   {/if}
 </section>
 <div id="viajera" aria-hidden="true" bind:this={traveller}>
-  <div class="foto">{#if t}{#key t.id}<div class="naipe" in:flip={{}} out:flip={{ out: true }}><Cover src={coverOf(t, true)} name={t.title} lazy={false} /><Clip song={t.id} on={ui.music && !disc} /></div>{/key}{/if}</div>
+  <div class="foto">{#if t}{#key t.id}<div class="naipe" in:flip={{}} out:flip={{ out: true }}><Cover src={coverOf(t, true)} name={t.title} lazy={false} fine={phone} /><Clip song={t.id} on={ui.music && !disc} /></div>{/key}{/if}</div>
 </div>
 <div id="ficha" role="group" aria-label="Lo que suena" inert={!ui.music} bind:this={card}>
   {#if t}

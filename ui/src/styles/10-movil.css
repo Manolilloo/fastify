@@ -36,10 +36,13 @@
 [data-movil] #barra .quien{flex:1;height:100%;padding-left:.5rem}[data-movil] .quien span{color:inherit}[data-movil] .quien small{display:block;color:var(--suave);font-size:var(--t1)}[data-movil] .quien small.av{color:var(--aviso)}
 [data-movil] #barra .toca{width:2.75rem;height:2.75rem;background:none;color:inherit}[data-movil] #barra .toca .ic{width:1.875rem;height:1.875rem}
 .hilo{position:absolute;left:.875rem;right:.875rem;bottom:0;height:.125rem;border-radius:1px;overflow:hidden;background:var(--capa2)}[data-movil] #barra>.hilo{margin:0}.hilo i{display:block;height:100%;background:var(--luz);transform-origin:0 50%;transform:scaleX(0)}
-[data-movil][data-tecla] :is(#barra,#pestanas){visibility:hidden}[data-movil][data-tapada] :is(#pestanas,#cabeza){visibility:hidden}
+[data-movil][data-tecla] :is(#barra,#pestanas){visibility:hidden}
+/* lo que tapa el cine sigue pintado: esconderlo obligaría a pintarlo entero justo al empezar a bajar el dedo */
+[data-movil][data-tapada] :is(#vista,#barra){visibility:visible}
+
 
 /* modo cine: la portada arriba, los mandos abajo */
-[data-movil]{--carta-w:min(calc(100vw - 2.5rem),calc(var(--libre) - 9rem));--carta-h:var(--carta-w);--carta-x:calc((100vw - var(--carta-w))/2);--carta-y:calc(var(--csup) + max(0px,(var(--libre) - 9rem - var(--carta-w))/2));--carta-r:var(--r3)}
+[data-movil]{--carta-w:min(calc(100vw - 2.5rem),calc(var(--libre) - 11.25rem));--carta-h:var(--carta-w);--carta-x:calc((100vw - var(--carta-w))/2);--carta-y:calc(var(--csup) + max(0px,(var(--libre) - 11.25rem - var(--carta-w))/2));--carta-r:var(--r3)}
 [data-movil][data-letra=nada]{--carta-w:min(calc(100vw - 2.5rem),calc(var(--libre) - 1rem));--carta-h:var(--carta-w);--carta-x:calc((100vw - var(--carta-w))/2);--carta-y:calc(var(--csup) + (var(--libre) - var(--carta-w))/2)}
 [data-movil][data-arte=vinilo]{--carta-r:50%}
 /* con la letra entera, la portada baja junto al nombre y todo lo de arriba es para leer */
@@ -56,7 +59,7 @@
 .c-mandos{display:flex;align-items:center;justify-content:center;gap:1.75rem}.c-mandos .bi{width:3.75rem;height:3.75rem}[data-movil] .c-mandos .bi .ic{width:2.25rem;height:2.25rem}
 [data-movil] #opcine .toca{width:4.25rem!important;height:4.25rem;border-radius:2.125rem}[data-movil] #opcine .toca[data-marcha]{border-radius:calc(1.375rem*max(.5,var(--redondo)))}[data-movil] #opcine .toca .ic{width:2.125rem;height:2.125rem}
 .c-mas{display:flex;align-items:center;justify-content:space-between;margin:0 -.625rem}.c-mas .bi{color:var(--suave)}.c-mas .bi[aria-pressed=true]{color:var(--luz)}.c-mas .bi[aria-disabled=true]{opacity:.35}
-[data-movil] .dicho{left:1.25rem;right:1.25rem;top:calc(var(--carta-y) + var(--carta-h) + .25rem);bottom:var(--cpie);height:auto}[data-movil] .dicho .verso{font-size:calc(1.75rem*var(--cantada))}[data-movil] .dicho .verso.aire{font-size:calc(1.375rem*var(--cantada))}
+[data-movil] .dicho{left:1.25rem;right:1.25rem;top:calc(var(--carta-y) + var(--carta-h) + .75rem);bottom:calc(var(--cpie) + .75rem);height:auto}[data-movil] .dicho .verso{font-size:calc(1.75rem*var(--cantada))}[data-movil] .dicho .verso.aire{font-size:calc(1.375rem*var(--cantada))}
 [data-movil] .letra{left:1.25rem;right:1.25rem;top:var(--csup);bottom:calc(var(--cpie) + .5rem);touch-action:none;--bajo:100%!important;mask:linear-gradient(#0000,#000 12%,#000 84%,#0000)}[data-movil] .letra .verso{font-size:calc(1.75rem*var(--cantada))}[data-movil] .rollo{will-change:transform}
 [data-movil] #alritmo{left:0;right:0;bottom:calc(var(--cpie) + 1.25rem)}
 [data-movil] .ajcine{width:auto;padding:0 .5rem}[data-movil] #menu:has(.ajcine){max-height:58vh}
