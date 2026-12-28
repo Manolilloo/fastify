@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/media/cabecera.svg" alt="El logo de Fastify, un botón de reproducir con el sonido moviéndose alrededor, y el nombre, que se ilumina como la letra de una canción" width="100%"></p>
+<p align="center"><img src="docs/media/cabecera.svg" alt="El logo de Fastify, una F con forma de ola; el nombre, que se ilumina como la letra de una canción; y debajo, la silueta de una canción que avanza" width="100%"></p>
 
 **Fastify es un reproductor de música para Windows.** Buscas una canción y suena, gratis, sin anuncios y sin crear una cuenta. La música sale de YouTube Music; las letras, de LRCLIB. Está hecho para uso propio y de unos amigos.
 
@@ -6,9 +6,9 @@
 
 ## La letra, palabra por palabra
 
-<p><img src="docs/media/letra.webp" alt="El modo cine con PROVENZA, de KAROL G: a la izquierda, la portada; a la derecha, el texto se ilumina palabra por palabra mientras suena" width="100%"></p>
+<p><img src="docs/media/letra.webp" alt="El modo cine con PROVENZA, de KAROL G: a la izquierda, una tarjeta con la portada y un vinilo; a la derecha, el texto se ilumina palabra por palabra mientras suena" width="100%"></p>
 
-El modo cine llena la ventana con la portada y la letra, que se ilumina al ritmo de la voz. Se abre con `Ctrl+↑`.
+El modo cine llena la ventana con la portada y la letra, que se ilumina al ritmo de la voz. Se abre con `Ctrl+↑`; los mandos salen al mover el ratón y se esconden solos, y `F11` la pone a pantalla completa.
 
 - **Va palabra a palabra cuando la letra trae esos tiempos.** Si solo los trae por verso, se ilumina el verso entero.
 - **Pulsa un verso** y la canción salta hasta él.
@@ -18,6 +18,16 @@ El modo cine llena la ventana con la portada y la letra, que se ilumina al ritmo
 
 El japonés sale con la lectura encima de los kanji y la pronunciación debajo; el coreano, con su pronunciación. También puedes dejar solo la versión romanizada.
 
+<p><img src="docs/media/cine.webp" alt="Al pasar el ratón por la tarjeta salen el corazón y los mandos; al cambiar de canción, la tarjeta da media vuelta; después se elige ver solo el vinilo, que gira con la portada impresa" width="100%"></p>
+
+Los mandos salen al pasar el ratón por la tarjeta, que da media vuelta al cambiar de canción. Si prefieres no ver la letra, quédate con la tarjeta o con el vinilo. Cuando el artista tiene videoclip, puede verse dentro de la tarjeta, sin sonido.
+
+## Cada canción tiene su silueta
+
+<p><img src="docs/media/linea.webp" alt="La línea de tiempo engorda y se afina con la canción; al pasar el ratón salen el minuto y el verso, y al cambiar de canción toma otra forma" width="100%"></p>
+
+La línea de tiempo engorda donde la canción aprieta y se afina donde se calma. Pasa el ratón y verás el minuto y el verso de ese momento.
+
 ## Se tiñe con lo que suena
 
 <p><img src="docs/media/inicio.webp" alt="La pantalla de Inicio pasa del morado al rojo, al azul y al gris al poner canciones de YOASOBI, Bad Bunny, NewJeans y Daddy Yankee" width="100%"></p>
@@ -25,7 +35,9 @@ El japonés sale con la lectura encima de los kanji y la pronunciación debajo; 
 El fondo, los botones y el texto toman el color de la portada. Inicio reúne lo último que has puesto, tus mezclas y canciones parecidas a las que te gustan.
 
 - **Sigue sola:** al acabar una canción suelta, viene otra parecida.
+- **Panel del artista** con `Ctrl+D`: la letra, sus vídeos y quién es, al lado de lo que estés mirando.
 - **Ventana pequeña** con `Ctrl+M`, siempre a la vista mientras haces otra cosa.
+- **En Discord:** tu perfil enseña la canción, la portada y por dónde va. Se quita en Ajustes.
 - **En la bandeja:** cierras la ventana y la música no se corta. Funciona con las teclas multimedia.
 
 ## Un ecualizador que se dibuja
@@ -40,7 +52,7 @@ Arrastra un punto o dibuja la curva entera de un trazo. Se abre con `Ctrl+E`.
 
 ## Tu música, la que ya tienes
 
-- **Trae tus listas** de YouTube con su enlace, o de Spotify con un archivo CSV de Exportify o TuneMyMusic. Lo dudoso te lo pregunta.
+- **Trae tus listas** de Spotify o de YouTube con su enlace. Spotify solo enseña las 100 primeras canciones: si tiene más, usa el CSV de Exportify o TuneMyMusic. Lo dudoso te lo pregunta.
 - **Descarga** canciones, álbumes y listas para oírlos sin conexión.
 - **Abre carpetas del ordenador** y mezcla tus archivos con lo demás.
 
@@ -52,13 +64,13 @@ Fondo, desenfoque, color, tamaño, esquinas, tipo de letra, cantidad de movimien
 
 ## Instalar
 
-Fastify es para Windows 11. El instalador trae todo lo que hace falta y no pide permisos de administrador.
+Fastify es para Windows 11. Todavía no hay ninguna versión publicada aquí: puedes [compilarla tú](#para-desarrolladores) o usar el instalador que te pase quien te haya enseñado la app. Trae todo lo que hace falta y no pide permisos de administrador.
 
-1. Abre `Fastify_0.1.0_x64-setup.exe`. De momento no se descarga de aquí: te lo pasa quien te haya enseñado la app.
+1. Abre el instalador.
 2. No lleva firma digital, así que Windows puede avisar de que no lo reconoce. Si te fías de quien te lo pasa, pulsa **Más información** y **Ejecutar de todas formas**.
 3. Para desinstalarla, ve a Configuración › Aplicaciones. Tu música y tus listas se conservan, salvo que marques que se borren.
 
-No se actualiza sola: para poner una versión nueva, abre su instalador encima.
+La app está preparada para actualizarse sola, pero no lo hará hasta que se publique aquí una versión firmada. Mientras tanto, para poner una nueva, abre su instalador encima.
 
 ## Tus datos
 
@@ -70,6 +82,8 @@ Fastify se conecta con:
 |---|---|---|
 | YouTube Music | Buscar, escuchar, portadas y sugerencias | Lo que buscas y pones, sin iniciar sesión |
 | LRCLIB | Letras | El título y el artista |
+| Spotify | Traer una lista, solo si pegas su enlace | El enlace, sin iniciar sesión |
+| Discord | Enseñar lo que suena, si lo tienes abierto en el mismo ordenador | La canción, el artista, el álbum y la portada |
 | GitHub | Buscar una vez al día una versión nueva de yt-dlp | Nada tuyo |
 
 ## Lo que aún falla
@@ -112,12 +126,14 @@ powershell -ExecutionPolicy Bypass -File scripts\instalador.ps1
 | `crates/library` | Biblioteca en SQLite |
 | `crates/engine` | Cola, descargas y todo lo que une lo anterior |
 | `crates/keys` | Teclas multimedia de Windows |
+| `crates/discord` | Lo que suena, en el perfil de Discord |
+| `crates/update` | Buscar, comprobar y poner versiones nuevas |
 | `crates/cli` | La lógica desde la consola, para probarla sin ventana |
 | `src-tauri` | La ventana y la bandeja |
 | `ui` | La interfaz |
 | `diseno` | Los tres diseños entre los que se eligió |
 
-El [estado del proyecto](docs/ESTADO.md) recoge lo medido, lo probado y lo que falta. Los clips usan canciones reales, pero el texto que sale en el modo cine es nuestro, no su letra: [así se graban](docs/ESCENAS.md).
+El [estado del proyecto](docs/ESTADO.md) recoge lo medido, lo probado y lo que falta. Los clips usan canciones reales, pero la letra que sale es un texto nuestro, no la suya: [así se graban](docs/ESCENAS.md).
 
 </details>
 
@@ -127,4 +143,4 @@ Con [yt-dlp](https://github.com/yt-dlp/yt-dlp), [mpv](https://mpv.io), [LRCLIB](
 
 El código de Fastify tiene [licencia MIT](LICENSE).
 
-Fastify no tiene relación con YouTube, Google, Spotify ni Dolby, ni con el framework Fastify para Node.js. Las portadas y los nombres de las canciones que se ven aquí son de sus dueños. Reproducir YouTube fuera de sus aplicaciones va contra sus condiciones de uso: úsalo para ti, bajo tu responsabilidad, y apoya a los artistas que escuchas.
+Fastify no tiene relación con YouTube, Google, Spotify ni Dolby ni Discord, ni con el framework Fastify para Node.js. Las portadas y los nombres de las canciones que se ven aquí son de sus dueños. Reproducir YouTube fuera de sus aplicaciones va contra sus condiciones de uso: úsalo para ti, bajo tu responsabilidad, y apoya a los artistas que escuchas.

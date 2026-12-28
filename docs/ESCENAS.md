@@ -2,7 +2,7 @@
 
 Seis escenas que enseñan la app con música, portadas y letras inventadas. Nada de lo que sale es de nadie más, y no hace falta conexión.
 
-Los clips del README ya no salen de aquí: se grabaron con canciones populares, también con `MP_DATA` y sin sonido. En los dos del modo cine se cambió la letra por un texto nuestro con `write_lyrics`, para no publicar letras ajenas. Esta biblioteca inventada sirve para enseñar la app sin nada de nadie.
+Los clips del README ya no salen de aquí: se grabaron con canciones populares, también con `MP_DATA` y sin sonido. En todas se cambió la letra por un texto nuestro con `write_lyrics`, también para el panel derecho, y se apagó el videoclip: así no se publican letras ni vídeos ajenos. Esta biblioteca inventada sirve para enseñar la app sin nada de nadie.
 
 ## Preparar la biblioteca
 
