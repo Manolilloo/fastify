@@ -8,3 +8,4 @@ node_modules/
 /datos
 *.key
 .wrangler/
+/movil/gen/schemas/

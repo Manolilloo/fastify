@@ -1,0 +1,13 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Fastify",
+  "identifier": "app.fastify",
+  "build": { "frontendDist": "../ui/dist" },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' https: http://cover.localhost data:; style-src 'self' 'unsafe-inline'; media-src http://clip.localhost; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": { "active": false, "icon": ["icons/icon.png"], "android": { "minSdkVersion": 29 } }
+}

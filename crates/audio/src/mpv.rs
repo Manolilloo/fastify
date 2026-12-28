@@ -182,6 +182,8 @@ fn c(s: &str) -> CString {
 pub enum Output {
     /// Por Windows, en modo compartido.
     Windows,
+    /// Por Android.
+    Android,
     /// Se descarta sin tocar ningún dispositivo.
     Silent,
     /// A un WAV, tan deprisa como se pueda. Para medir.
@@ -192,6 +194,7 @@ impl Output {
     fn driver(&self) -> &str {
         match self {
             Self::Windows => "wasapi",
+            Self::Android => "audiotrack,aaudio,opensles",
             Self::Silent => "null",
             Self::File(_) => "pcm",
         }

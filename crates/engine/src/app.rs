@@ -293,6 +293,11 @@ impl App {
             .map_err(|e| (e.to_string(), Box::new(move |x| events(x)) as Listener))
     }
 
+    /// Con qué libmpv medir la silueta de cada canción, cuando las piezas las pone quien llama a `with`.
+    pub fn measuring(self, libmpv: PathBuf) -> Self {
+        Self { measuring: Mutex::new(Some(libmpv)), ..self }
+    }
+
     pub fn with(
         mut p: Parts,
         emit: impl Fn(Event) + Send + Sync + 'static,

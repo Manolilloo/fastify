@@ -1117,6 +1117,26 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7360491ce676a36bf9bb3c56c1aa791658183a54d2744120f27285738d90465a"
 
 [[package]]
+name = "fastify-movil"
+version = "0.3.1"
+dependencies = [
+ "jni",
+ "libloading",
+ "mp-audio",
+ "mp-core",
+ "mp-engine",
+ "mp-friends",
+ "mp-jam",
+ "mp-library",
+ "mp-lyrics",
+ "mp-sources",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+]
+
+[[package]]
 name = "fastrand"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2382,6 +2402,7 @@ name = "mp-engine"
 version = "0.3.1"
 dependencies = [
  "image",
+ "libc",
  "mp-audio",
  "mp-core",
  "mp-library",

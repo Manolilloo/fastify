@@ -140,9 +140,9 @@ impl YtDlp {
     }
 }
 
-const AUDIO: &str = "bestaudio[acodec=opus]/bestaudio[acodec^=mp4a]/bestaudio";
+pub const AUDIO: &str = "bestaudio[acodec=opus]/bestaudio[acodec^=mp4a]/bestaudio";
 /// Sin sonido y a 720 líneas como mucho: es lo que cabe en una tarjeta.
-const PICTURE: &str = "bv[height<=720][vcodec^=vp9][protocol=https]/bv[height<=720][vcodec^=avc1][protocol=https]";
+pub const PICTURE: &str = "bv[height<=720][vcodec^=vp9][protocol=https]/bv[height<=720][vcodec^=avc1][protocol=https]";
 
 /// Lo mismo, pero da la imagen de un vídeo, muda.
 pub struct Pictures(pub Arc<YtDlp>);
@@ -303,7 +303,8 @@ pub fn classify(stderr: &str) -> SourceError {
     SourceError::new(kind, if known || detail.is_empty() { msg.to_string() } else { format!("{msg} ({detail})") })
 }
 
-fn parse(stdout: &[u8]) -> Result<Playable, SourceError> {
+/// Lee la ficha de una canción tal como la da yt-dlp.
+pub fn parse(stdout: &[u8]) -> Result<Playable, SourceError> {
     let v: Value = serde_json::from_slice(stdout)
         .map_err(|e| SourceError::new(ErrorKind::Outdated, format!("yt-dlp ha respondido algo ilegible: {e}")))?;
     let url = v["url"].as_str().filter(|u| u.starts_with("https://"));

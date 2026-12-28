@@ -642,7 +642,18 @@ impl Inner {
     }
 }
 
+/// Espacio libre de verdad, según Android.
+#[cfg(unix)]
+pub fn free_space(dir: &Path) -> Option<u64> {
+    use std::os::unix::ffi::OsStrExt;
+    let dir = std::ffi::CString::new(dir.as_os_str().as_bytes()).ok()?;
+    let mut s: libc::statvfs = unsafe { std::mem::zeroed() };
+    // SAFETY: la ruta acaba en cero y `s` vive durante la llamada.
+    (unsafe { libc::statvfs(dir.as_ptr(), &mut s) } == 0).then(|| s.f_bavail as u64 * s.f_frsize as u64)
+}
+
 /// Espacio libre de verdad, según Windows.
+#[cfg(windows)]
 pub fn free_space(dir: &Path) -> Option<u64> {
     use windows::{Win32::Storage::FileSystem::GetDiskFreeSpaceExW, core::HSTRING};
     let mut free = 0u64;

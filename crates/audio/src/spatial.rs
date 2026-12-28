@@ -2,6 +2,7 @@
 //! Con él puesto, lo que una app manda en modo compartido lo atraviesa, sea estéreo o multicanal.
 
 use serde::Serialize;
+#[cfg(windows)]
 use windows::{
     Media::{
         Audio::{SpatialAudioDeviceConfiguration, SpatialAudioFormatSubtype as F},
@@ -26,11 +27,18 @@ pub enum Spatial {
     Other,
 }
 
+#[cfg(not(windows))]
+pub fn spatial(_: Option<&str>) -> Spatial {
+    Spatial::Unknown
+}
+
 /// `device`: el `id` de una salida nuestra. `None`: la predeterminada de Windows.
+#[cfg(windows)]
 pub fn spatial(device: Option<&str>) -> Spatial {
     ask(device).unwrap_or_default()
 }
 
+#[cfg(windows)]
 fn ask(device: Option<&str>) -> windows::core::Result<Spatial> {
     let id = match device {
         Some(d) => HSTRING::from(windows_id(d)),
@@ -55,12 +63,13 @@ fn ask(device: Option<&str>) -> windows::core::Result<Spatial> {
 }
 
 /// mpv llama a las salidas `wasapi/{…}`; Windows, por la ruta entera del dispositivo.
+#[cfg(windows)]
 fn windows_id(d: &str) -> String {
     let d = d.strip_prefix("wasapi/").unwrap_or(d);
     format!(r"\\?\SWD#MMDEVAPI#{{0.0.0.00000000}}.{d}#{{e6327cad-dcec-4949-ae8a-991e976a79d2}}")
 }
 
-#[cfg(test)]
+#[cfg(all(test, windows))]
 mod tests {
     use super::*;
 
