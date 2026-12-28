@@ -11,7 +11,7 @@
 
 <div class={["pase", { suyo: !!code }]} style:--t={code ? hueFor(code) : undefined}>
   <div class="arriba"><span>Fastify</span>{@render children?.()}</div>
-  <b class={["nombre-p", { vacio: !name }]}>{name || "Tu nombre"}</b>
+  <b class={["nombre-p", { sin: !name }]}>{name || "Tu nombre"}</b>
   <Code {code} {spin} />
   <svg viewBox="0 0 100 2" preserveAspectRatio="none" aria-hidden="true"><path style:d="path('{shape}')" /></svg>
 </div>

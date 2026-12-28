@@ -1,5 +1,6 @@
 /* PIEZAS: lo que se repite en cualquier pantalla. */
-.sinport{background:linear-gradient(150deg,oklch(.62 .07 var(--h)),oklch(.36 .06 var(--h)));color:#fffd;font-weight:300}
+.sinport{display:grid;place-items:center;width:100%;height:100%;container-type:size;background:linear-gradient(150deg,oklch(.62 .07 var(--h)),oklch(.36 .06 var(--h)));color:#fffd;font-weight:300}
+.sinport b{font-size:46cqw!important;line-height:1!important;font-weight:300!important;color:inherit!important}
 .port{display:block;overflow:hidden;border-radius:var(--r1);background:var(--capa1);flex:none;position:relative}
 .corta{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 h2{font-size:var(--t3);font-weight:560;letter-spacing:-.018em;line-height:1.25}

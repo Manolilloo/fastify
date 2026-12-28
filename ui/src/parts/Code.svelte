@@ -16,5 +16,5 @@
 </script>
 
 <span class="codigo" aria-label={code ? `Código ${[...code].join(" ")}` : "Todavía sin código"}><i>#</i>{#each [0, 1, 2, 3, 4] as i (i)}
-  <span class="rul" aria-hidden="true">{#if code && still > i}<b class={{ para: rolled }}>{code[i]}</b>{:else if (spin || code) && !calm()}<span class="gira" style:--i={i}>{#each REEL + REEL[0] as c, k (k)}<b>{c}</b>{/each}</span>{:else}<b class="hueco"></b>{/if}</span>
+  <span class="rul" aria-hidden="true">{#if code}<b class="mide">{code[i]}</b>{/if}{#if code && still > i}<b class={{ para: rolled }}>{code[i]}</b>{:else if (spin || code) && !calm()}<span class="gira-c" style:--i={i}>{#each REEL + REEL[0] as c, k (k)}<b>{c}</b>{/each}</span>{:else}<b class="hueco"></b>{/if}</span>
 {/each}</span>

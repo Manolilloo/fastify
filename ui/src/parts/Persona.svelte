@@ -8,6 +8,6 @@
 
 <div class={["persona", { fuera: away }]} role="listitem" {oncontextmenu}>
   <Seal code={p.code} />
-  <span class="quien"><b class="corta" lang={lang(p.name)}>{p.name}</b><small class="corta">{note || `#${p.code}`}</small></span>
+  <span class="nom-p"><b class="corta" lang={lang(p.name)}>{p.name}</b><small class="corta">{note || `#${p.code}`}</small></span>
   {@render children?.()}
 </div>

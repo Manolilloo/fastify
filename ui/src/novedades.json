@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.3.1",
+    "title": "Todo en su sitio",
+    "items": [
+      { "kind": "fixed", "title": "La portada de cada versión", "text": "Los números ya no se quedan bailando al actualizar." },
+      { "kind": "fixed", "title": "Tu código", "text": "Se lee entero, también con letras anchas como la M o la W." },
+      { "kind": "fixed", "title": "El vinilo", "text": "Vuelve a girar sobre sí mismo." },
+      { "kind": "fixed", "title": "Tu pase", "text": "El botón de los tres puntos queda alineado con el resto." }
+    ]
+  },
+  {
     "version": "0.3.0",
     "title": "Escucha con tus amigos",
     "items": [
