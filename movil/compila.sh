@@ -12,11 +12,16 @@ export "CC_$t=$B/${T}29-clang.cmd" "CXX_$t=$B/${T}29-clang++.cmd" "AR_$t=$B/llvm
 export WRY_ANDROID_PACKAGE=app.fastify WRY_ANDROID_LIBRARY=fastify_movil TAURI_ANDROID_PACKAGE_UNESCAPED=app.fastify
 export WRY_ANDROID_KOTLIN_FILES_OUT_DIR="$R/$M/java/app/fastify/generated" TAURI_ANDROID_PROJECT_PATH="$R/$G"
 export CARGO_PROFILE_RELEASE_STRIP=symbols
+# Sin rutas de este PC dentro del programa, como en scripts/instalador.ps1. Al final se comprueba.
+C="$(cygpath -w "${CARGO_HOME:-$HOME/.cargo}")"; W="$(cygpath -w "$R")"
+export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$W=fastify"$'\x1f'"--remap-path-prefix=$C=cargo"
+export "CFLAGS_$t=-ffile-prefix-map=$C=cargo -ffile-prefix-map=${C//\\//}=cargo" "CXXFLAGS_$t=-ffile-prefix-map=$C=cargo -ffile-prefix-map=${C//\\//}=cargo"
 # El número de versión es el de la app: 0.3.1 es la 301.
 N=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1); printf 'tauri.android.versionName=%s\ntauri.android.versionCode=%s\n' "$N" "$(echo "$N" | awk -F. '{print $1*10000+$2*100+$3}')" > $G/app/tauri.properties
 mkdir -p $M/jniLibs/$ABI $M/assets $M/java/app/fastify/generated
 (cd ui && npx vite build --mode movil) 2>&1 | grep -iE "error|built" || true
 cargo build --release -p fastify-movil --target $T --target-dir target/android 2>&1 | grep -E "^(error|warning)|Finished" -A6
+if grep -aqi "users.$(basename "$HOME")" target/android/$T/release/libfastify_movil.so; then echo "El programa lleva rutas de este PC"; exit 1; fi
 cp target/android/$T/release/libfastify_movil.so herramientas/android/jniLibs/$ABI/*.so $M/jniLibs/$ABI/; rm -f $M/jniLibs/$ABI/libplayer.so
 cp movil/tauri.conf.json $M/assets/tauri.conf.json
 # Las licencias de lo ajeno viajan con la app.

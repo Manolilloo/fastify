@@ -5,8 +5,6 @@ name: libmpv para Android (LGPL)
 
 on:
   workflow_dispatch:
-  push:
-    paths: [.github/workflows/libmpv-android.yml]
 
 permissions:
   contents: read
@@ -75,7 +73,7 @@ jobs:
           for l in mpv avcodec avdevice avfilter avformat avutil swresample swscale; do
             "$NDK/bin/llvm-strip" --strip-all -o "$S/lib$l.so" "$(readlink -f prefix/${{ matrix.arq }}/lib/lib$l.so)"
           done
-          cp "$NDK/sysroot/usr/lib/${{ matrix.ndk }}-linux-android/libc++_shared.so" "$S/"
+          "$NDK/bin/llvm-strip" --strip-all -o "$S/libc++_shared.so" "$NDK/sysroot/usr/lib/${{ matrix.ndk }}-linux-android/libc++_shared.so"
           strings "$S/libavcodec.so" > codec.txt
           grep "libavcodec license: LGPL version 3 or later" codec.txt
           if grep -- --enable-gpl codec.txt; then exit 1; fi
