@@ -31,6 +31,11 @@ impl YouTube {
         Self { pace: Pace::Background, ..self.clone() }
     }
 
+    /// El mismo catálogo para traer una lista entera.
+    pub fn batch(&self) -> Self {
+        Self { pace: Pace::Batch, ..self.clone() }
+    }
+
     fn call(&self, endpoint: &str, body: Value) -> Result<Value, SourceError> {
         // En inglés las etiquetas («Song», «Album») son estables. Los artistas y algún título sí se traducen: `names`.
         self.call_in("en", endpoint, body)
@@ -142,7 +147,12 @@ impl Catalog for YouTube {
             .or_else(|| first(&d, "musicHeaderRenderer"))
             .ok_or_else(|| changed("artista sin cabecera"))?;
         let artist = ArtistHit { id: id.into(), name: joined(&h["title"]), cover: cover(h) };
-        let mut page = ArtistPage { top: Vec::new(), all_songs: None, albums: Vec::new(), singles: Vec::new(), artist };
+        let mut page = ArtistPage {
+            listeners: texts(&h["monthlyListenerCount"]).next().and_then(|t| t.split_whitespace().next()).map(Into::into),
+            about: Some(joined(&h["description"])).filter(|t| !t.is_empty()),
+            artist,
+            ..Default::default()
+        };
         if let Some(shelf) = first(&d, "musicShelfRenderer") {
             let mut items = Vec::new();
             walk(&shelf["contents"], "musicResponsiveListItemRenderer", &mut items);
@@ -154,12 +164,11 @@ impl Catalog for YouTube {
         walk(&d, "musicCarouselShelfRenderer", &mut shelves);
         for s in shelves {
             let title = joined(&s["header"]["musicCarouselShelfBasicHeaderRenderer"]["title"]);
-            let mut cards = Vec::new();
-            walk(&s["contents"], "musicTwoRowItemRenderer", &mut cards);
-            let hits = cards.into_iter().filter_map(|c| album_card(c, &page.artist.name));
+            let hits = cards_of(s).into_iter().filter_map(|c| album_card(c, &page.artist.name));
             match title.as_str() {
                 "Albums" => page.albums.extend(hits),
                 "Singles" | "Singles & EPs" => page.singles.extend(hits),
+                "Videos" => page.videos.extend(cards_of(s).into_iter().filter_map(video_card)),
                 _ => {}
             }
         }
@@ -449,6 +458,31 @@ fn album_card(c: &Value, artist: &str) -> Option<AlbumHit> {
     let id = row_id(c, &["MPRE"])?;
     let parts: Vec<String> = joined(&c["subtitle"]).split(" • ").map(|s| s.trim().to_string()).collect();
     Some(album_from(id, joined(&c["title"]), &parts, cover(&c["thumbnailRenderer"]), artist))
+}
+
+fn cards_of(shelf: &Value) -> Vec<&Value> {
+    let mut cards = Vec::new();
+    walk(&shelf["contents"], "musicTwoRowItemRenderer", &mut cards);
+    cards
+}
+
+/// Un videoclip de la página de un artista. No dice cuánto dura.
+fn video_card(c: &Value) -> Option<Track> {
+    let title = joined(&c["title"]);
+    let artists = artist_runs(&c["subtitle"]);
+    if title.is_empty() || artists.is_empty() {
+        return None;
+    }
+    Some(Track {
+        title,
+        artists,
+        album: None,
+        duration_ms: None,
+        isrc: None,
+        cover: cover(&c["thumbnailRenderer"]),
+        source: SourceRef::youtube(c["navigationEndpoint"]["watchEndpoint"]["videoId"].as_str()?),
+        video: true,
+    })
 }
 
 fn album_from(id: &str, title: String, parts: &[String], cover: Option<String>, artist: &str) -> AlbumHit {

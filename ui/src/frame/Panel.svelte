@@ -4,6 +4,7 @@
   import { groupMenu, listGroup, newList, shownLists } from "../lib/actions.svelte";
   import type { Icon } from "../lib/icons";
   import { go, here, ui, type Name } from "../lib/nav.svelte";
+  import { downloaded, status, up } from "../lib/updates.svelte";
   import Cover from "../parts/Cover.svelte";
   import Ic from "../parts/Ic.svelte";
   let el = $state<HTMLElement>()!, timer = 0;
@@ -38,5 +39,8 @@
     {/each}
     <button class="it" onclick={() => newList()}><span class="cu"><Ic n="suma" /></span><b class="tx corta">{app.lists.length ? "Lista nueva" : "Haz tu primera lista"}</b></button>
   </div>
+  {#if up.now && ["downloading", "ready", "manual"].includes(up.now.phase)}
+    <button class="it" title={status()} onclick={() => { up.open = !up.open; up.later = false; }}><span class="cu"><svg class="aro" viewBox="0 0 36 36" style:--done={downloaded()} aria-hidden="true"><circle cx="18" cy="18" r="15.915" /><circle class="va" cx="18" cy="18" r="15.915" /><path d="M18 11v13M12.500 19l5.500 5.500 5.500-5.500" /></svg></span><b class="tx corta">{up.now.phase === "downloading" ? "Bajando la" : "Fastify"} {up.now.version}</b></button>
+  {/if}
   {@render item(["settings", "", "ajus", "Ajustes"])}
 </nav>

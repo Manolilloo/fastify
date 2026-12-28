@@ -1,15 +1,21 @@
 // Lo que cada uno personaliza. Se guarda en este ordenador y se aplica en todas partes a la vez.
 const DEFAULTS = {
-  v: 2,
+  v: 4,
   color: "cover" as "cover" | "fixed", hue: 255,
   /** El fondo: en movimiento, quieto o un color; cuánto se desenfoca y cuánto lo tapa el velo, de 0 a 1. */
-  back: "vivo" as "vivo" | "quieto" | "solido", blur: 0.7, veil: 0.5,
+  back: "vivo" as "vivo" | "quieto" | "solido", blur: 0.7, veil: 0.35,
   scale: 1, corners: 1, density: "normal" as "normal" | "compacta",
   search: "centro" as "centro" | "ancha", raised: true,
   motion: "equilibrado" as "sutil" | "equilibrado" | "expresivo", saver: false,
-  lyrics: "toda" as "nada" | "una" | "toda", face: "normal" as "normal" | "ancha" | "serifa", size: 1, align: "izquierda" as "izquierda" | "centro",
+  lyrics: "toda" as "nada" | "una" | "toda", face: "normal" as "normal" | "ancha" | "serifa", size: 1, align: "centro" as "izquierda" | "centro",
   /** Cómo suena el japonés y el coreano: debajo, sola (sin su escritura) o nada. */
   roman: "debajo" as "debajo" | "sola" | "no", furigana: true, soft: true, breathe: true,
+  /** Sin letra, o con ella quitada: un vinilo girando o la tarjeta. Y el videoclip mudo dentro de la tarjeta. */
+  art: "vinilo" as "vinilo" | "carta", clip: true,
+  /** En la barra, lo que queda en vez de lo que dura. */
+  left: false,
+  /** El panel de la derecha, fuera y dentro del modo cine. */
+  side: true, sideCine: false,
   /** Partes de Inicio que no se quieren ver. */
   hide: [] as string[],
 };
@@ -21,6 +27,10 @@ const read = (): Partial<Prefs> => {
   try {
     const p = JSON.parse(localStorage.getItem("prefs") ?? "{}");
     // Los del fondo de antes no valen para este.
+    // La letra del modo cine pasa a ir centrada: quien la quiera a la izquierda la vuelve a poner.
+    if (p.v === 2) Object.assign(p, { v: 3, align: "centro" });
+    // El fondo es ahora la portada girando: con el velo de antes casi no se veía. Solo a quien no lo haya tocado.
+    if (p.v === 3) Object.assign(p, { v: 4, veil: p.veil === 0.5 ? 0.35 : p.veil });
     return p.v ? p : { color: p.color ?? "cover", hue: p.hue ?? 255, face: p.face ?? "normal", size: p.size ?? 1, density: p.density ?? "normal", motion: p.motion ?? "equilibrado", saver: !!p.saver, furigana: p.furigana ?? true };
   } catch { return {}; }
 };
@@ -66,7 +76,11 @@ export function hueOf(hex: string) {
   const x = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, y = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
   return { h: ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360, c: Math.min(1, Math.hypot(x, y) / 0.1) };
 }
+let last = localStorage.getItem("tinte");
 export function tint(color: string | null) {
+  // Al abrir aún no hay portada: hasta que llegue, el último color y no un gris.
+  color ??= last;
+  if (color && color !== last) { last = color; try { localStorage.setItem("tinte", color); } catch { /* no pasa nada */ } }
   const { h, c } = prefs.color === "fixed" ? { h: prefs.hue, c: 0.9 } : color ? hueOf(color) : { h: 255, c: 0.18 };
   root.style.setProperty("--h", h.toFixed(1));
   root.style.setProperty("--c", c.toFixed(2));

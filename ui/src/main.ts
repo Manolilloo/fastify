@@ -7,5 +7,7 @@ import "./styles/3-frame.css";
 import "./styles/4-music.css";
 import "./styles/5-screens.css";
 import "./styles/6-app.css";
+import "./styles/7-side.css";
+import "./styles/8-update.css";
 
 mount(App, { target: document.getElementById("app")! });

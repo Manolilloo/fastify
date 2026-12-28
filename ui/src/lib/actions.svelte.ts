@@ -3,11 +3,11 @@ import { api, app, artists, call, coverOf, cut, downloadOf, hasFile, isLiked, is
 import { openMenu, type Ops } from "./menu.svelte";
 import { back, go, isAt, placeKey } from "./nav.svelte";
 import { later, toast } from "./toast.svelte";
-import type { Entry, Item, Lyrics, Origin, Playlist, Queue, Song, Track } from "./types";
+import type { ArtistPage, Entry, Item, Lyrics, Origin, Playlist, Queue, Results, Song, Track } from "./types";
 
 /** De dónde salen unas canciones: el nombre se ve en la cola; el origen lo recuerda Inicio. */
 export type From = { name: string; origin?: Origin };
-export const playedFrom = $state({ name: "" });
+export const playedFrom = $state({ name: "", seed: "" });
 
 const track = (t: Item): Track => (isSong(t) ? { title: t.title, artists: t.artists, album: t.album, duration_ms: t.duration_ms, isrc: t.isrc, cover: t.cover, video: t.video, source: t.sources[0] } : t);
 export { track as toTrack };
@@ -25,7 +25,7 @@ export async function play(ts: Item[], start = 0, from?: From, o: { shuffle?: bo
     if (i < 0) return toast("Nada de esto está descargado y ahora no hay conexión", { icon: "sinred", bad: true, action: "Ver descargadas", run: () => go("library", "offline") });
     start = i;
   }
-  playedFrom.name = from?.name ?? "";
+  [playedFrom.name, playedFrom.seed] = [from?.name ?? "", ""];
   if (o.shuffle) {
     ts = [...ts];
     for (let i = ts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ts[i], ts[j]] = [ts[j], ts[i]]; }
@@ -37,7 +37,7 @@ export async function play(ts: Item[], start = 0, from?: From, o: { shuffle?: bo
 /** Una canción suelta: detrás va sonando música parecida, no lo que hubiera al lado. */
 export async function playOne(t: Item) {
   if (sourcesOf(t).every((s) => s.source === "local") || offline()) return play([t], 0, { name: t.title });
-  playedFrom.name = `Parecido a «${cut(t.title, 30)}»`;
+  [playedFrom.name, playedFrom.seed] = ["", t.title];
   await api("play_track", { track: track(t) });
 }
 export async function enqueue(ts: Item[], next: boolean) {
@@ -209,3 +209,13 @@ export async function library(liked = false): Promise<Song[]> {
   }
 }
 export type { Lyrics };
+
+/** La página de un artista. Si solo se sabe su nombre («~nombre»), se busca, y vale si se llama igual. */
+export async function artistPage(arg: string): Promise<ArtistPage | null> {
+  let id: string | undefined = arg;
+  if (arg.startsWith("~")) {
+    const n = arg.slice(1).toLowerCase();
+    id = (await call<Results>("search", { query: arg.slice(1), kind: "artists" })).artists.find((a) => a.name.toLowerCase() === n)?.id;
+  }
+  return id ? call<ArtistPage>("artist", { id }) : null;
+}

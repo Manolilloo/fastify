@@ -2,6 +2,7 @@
 
 mod common;
 use common::*;
+use mp_audio::Surround;
 use mp_core::ErrorKind;
 use mp_engine::{
     Command, Event, Status,
@@ -117,7 +118,14 @@ fn import_links_and_bad_input() {
         t.app.import_file("enlaces.txt", b"https://youtu.be/dQw4w9WgXcQ\nhttps://www.youtube.com/watch?v=aaaaaaaaaaa\n").unwrap();
     t.until("los dos", |a| a.playlist(r[0].playlist).unwrap().len() == 2);
     assert_eq!(t.app.playlist(r[0].playlist).unwrap()[0].song.title, "Del enlace");
-    assert!(t.app.import_link("https://open.spotify.com/playlist/x").unwrap_err().message.contains("CSV"));
+    assert!(t.app.import_link("https://open.spotify.com/playlist/x").is_err());
+    // Una lista de Spotify: llegan los nombres y cada canción se busca.
+    *t.net.catalog.lock().unwrap() = vec![track("dQw4w9WgXcQ", "Del enlace")];
+    let page = r#"<script id="__NEXT_DATA__">{"props":{"pageProps":{"state":{"data":{"entity":{"type":"playlist","name":"De fuera","trackList":[{"title":"Del enlace","subtitle":"Artista de prueba","entityType":"track"}]}}}}}}</script>"#;
+    t.net.pages.lock().unwrap().insert("/embed/playlist/".into(), page.into());
+    let r = t.app.import_link("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=1").unwrap();
+    assert_eq!((r.name.as_str(), r.total, r.capped), ("De fuera", 1, false));
+    t.until("la de Spotify", |a| a.playlist(r.playlist).unwrap().len() == 1);
     assert!(t.app.import_link("hola").is_err());
 }
 
@@ -241,11 +249,25 @@ fn folders_settings_and_devices() {
             prefetch_lyrics: false,
             autoplay: true,
             atmos_direct: false,
+            surround: Surround::Wide,
+            max_volume: 0.01,
+            discord: true,
+            updates: false,
         })
         .unwrap();
     assert_eq!(
         t.app.settings(),
-        Settings { cache_mb: 100, close_to_tray: false, prefetch_lyrics: false, autoplay: true, atmos_direct: false }
+        Settings {
+            cache_mb: 100,
+            close_to_tray: false,
+            prefetch_lyrics: false,
+            autoplay: true,
+            atmos_direct: false,
+            surround: Surround::Wide,
+            max_volume: 0.1,
+            discord: true,
+            updates: false
+        }
     );
     t.app.set_device_delay(Some("cascos"), 180).unwrap();
     assert_eq!((t.app.device_delay(Some("cascos")), t.app.device_delay(None)), (180, 0));
@@ -293,5 +315,19 @@ fn a_public_playlist_is_opened_and_saved() {
     // Se reconoce también por el enlace entero.
     for link in [id.to_string(), format!("https://music.youtube.com/playlist?list={id}&si=x")] {
         assert_eq!(call("online_playlist", &link)["saved"], saved["playlist"]);
+    }
+}
+
+/// Al llegar el tope, quien ya tenía un volumen lo oye igual que antes. Solo se ajusta una vez.
+#[test]
+fn an_old_volume_sounds_the_same_under_the_new_top() {
+    let d = dir("volumen-antes");
+    let (lib, _) = mp_library::Library::open(d.join("b.db")).unwrap();
+    lib.set_setting("volume", &0.2f32).unwrap();
+    drop(lib);
+    for _ in 0..2 {
+        let t = open(&d, Default::default());
+        let (v, top) = (t.app.player().volume, t.app.settings().max_volume);
+        assert_eq!((v, top), (0.4, 0.5));
     }
 }

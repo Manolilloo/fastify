@@ -3,8 +3,8 @@ use mp_core::{
     matching::{Verdict, Wanted},
 };
 use mp_sources::{
-    AlbumPage, ArtistHit, ArtistPage, Catalog, PlaylistPage, SearchKind, SearchResults,
-    import::{ArtistIds, find, parse_file, video_id},
+    AlbumHit, AlbumPage, ArtistHit, ArtistPage, Catalog, PlaylistPage, SearchKind, SearchResults,
+    import::{ArtistIds, Disc, deep, find, parse_file, quick, video_id},
 };
 use std::sync::Mutex;
 
@@ -98,6 +98,8 @@ fn plain_text_and_garbage() {
 struct Shop {
     songs: Vec<Track>,
     artists: Vec<(&'static str, &'static str)>,
+    videos: Vec<Track>,
+    album: Vec<Track>,
     asked: Mutex<Vec<String>>,
 }
 
@@ -115,17 +117,25 @@ impl Catalog for Shop {
                     .collect(),
                 ..Default::default()
             },
+            SearchKind::Videos => SearchResults { tracks: self.videos.clone(), ..Default::default() },
+            SearchKind::Albums if !self.album.is_empty() => SearchResults { albums: vec![self.disc()], ..Default::default() },
             _ => SearchResults::default(),
         })
     }
     fn album(&self, _: &str) -> Result<AlbumPage, SourceError> {
-        unimplemented!()
+        Ok(AlbumPage { album: self.disc(), tracks: self.album.clone() })
     }
     fn artist(&self, _: &str) -> Result<ArtistPage, SourceError> {
         unimplemented!()
     }
     fn playlist(&self, _: &str) -> Result<PlaylistPage, SourceError> {
         unimplemented!()
+    }
+}
+
+impl Shop {
+    fn disc(&self) -> AlbumHit {
+        AlbumHit { id: "MPR".into(), title: "映画サントラ".into(), artist: "林ゆうき".into(), ..Default::default() }
     }
 }
 
@@ -192,4 +202,74 @@ fn isrc_is_trusted_only_when_the_rest_agrees() {
     // Lo que devuelve cuando no tiene el código: cualquier cosa.
     let junk = Shop { songs: vec![song("no", "Khanabadosh", "Akhil", "UC2", "Khanabadosh", 259)], ..Default::default() };
     assert_eq!(find(&junk, &w, &ArtistIds::default()).unwrap().verdict, Verdict::No);
+}
+
+#[test]
+fn a_song_with_another_name_is_found_by_its_place_in_the_album() {
+    let shop = Shop {
+        songs: vec![song("no", "My☆Hero", "Yuki Hayashi", "UC1", "Otro", 183)],
+        album: vec![
+            song("a", "作戦開始!", "林ゆうき", "UC1", "映画サントラ", 146),
+            song("b", "A組、救助へ出動!", "林ゆうき", "UC1", "映画サントラ", 125),
+            song("c", "キメラ", "林ゆうき", "UC1", "映画サントラ", 125),
+        ],
+        ..Default::default()
+    };
+    let w = Wanted { aliases: vec!["林ゆうき".into()], ..want("Class 1-A, Heading Out!", "Yuki Hayashi", 125) };
+    let ids = ArtistIds::default();
+    let look = |w: &Wanted, track| {
+        let d = Disc { name: "Heroes Rising (Soundtrack)".into(), track };
+        deep(&shop, w, &ids, Some(&d), quick(&shop, w, &ids).unwrap()).unwrap()
+    };
+    let f = look(&w, Some(2));
+    assert_eq!((f.verdict, f.candidates[0].track.source.id.as_str()), (Verdict::Sure, "b"));
+    // Dos duran lo mismo y no se sabe cuál es: no se adivina.
+    assert_ne!(look(&w, None).verdict, Verdict::Sure);
+    // El mismo sitio en el disco de otro no vale.
+    assert_ne!(look(&want("Class 1-A, Heading Out!", "Otra Persona", 125), Some(2)).verdict, Verdict::Sure);
+}
+
+#[test]
+fn the_artists_own_clip_is_better_than_nothing() {
+    let clip = |title: &str, artist: &str, s| Track { video: true, ..song("mv", title, artist, "UC1", "", s) };
+    let shop = |v| Shop { videos: vec![v], ..Default::default() };
+    let look = |v| find(&shop(v), &want("まなざしは光", "Tatsuya Kitani", 207), &ArtistIds::default()).unwrap().verdict;
+    assert_eq!(look(clip("まなざしは光", "Tatsuya Kitani", 214)), Verdict::Sure);
+    assert_eq!(look(clip("まなざしは光 (Live)", "Tatsuya Kitani", 207)), Verdict::Doubtful);
+    assert_eq!(look(clip("まなざしは光", "Tatsuya Kitani", 230)), Verdict::Doubtful);
+}
+
+#[test]
+fn something_alike_is_shown_instead_of_losing_the_song() {
+    let shop =
+        Shop { songs: vec![song("long", "メガネを外して", "noa", "UC1", "Lose the frames", 190)], ..Default::default() };
+    let f = find(&shop, &want("メガネを外して - OPver", "noa", 91), &ArtistIds::default()).unwrap();
+    assert_eq!((f.verdict, f.candidates.len()), (Verdict::Doubtful, 1));
+}
+
+#[test]
+fn a_list_does_not_ask_twice_for_what_it_has_already_seen() {
+    let shop = Shop {
+        songs: vec![
+            song("a", "Una", "Grupo", "UC1", "Disco", 200),
+            song("b", "Otra", "Grupo", "UC1", "Disco", 180),
+            song("c", "Otra (Live)", "Grupo", "UC1", "Gira", 180),
+        ],
+        ..Default::default()
+    };
+    let ids = ArtistIds::remembering();
+    let id = |t: &str, s| find(&shop, &want(t, "Grupo", s), &ids).unwrap().candidates[0].track.source.id.clone();
+    assert_eq!((id("Una", 200), id("Otra", 180)), ("a".into(), "b".into()));
+    assert_eq!(shop.asked.lock().unwrap().len(), 1);
+}
+
+#[test]
+fn a_group_with_guests_in_another_alphabet() {
+    let shop = Shop {
+        songs: vec![song("ok", "FLOOR KILLER (feat. peko)", "UMEDA CYPHER", "UCu", "FLOOR KILLER", 185)],
+        artists: vec![("梅田サイファー", "UCu")],
+        ..Default::default()
+    };
+    let w = Wanted { artists: vec!["梅田サイファー".into(), "peko".into()], ..want("FLOOR KILLER", "", 184) };
+    assert_eq!(find(&shop, &w, &ArtistIds::default()).unwrap().verdict, Verdict::Sure);
 }

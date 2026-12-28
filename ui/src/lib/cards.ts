@@ -34,4 +34,6 @@ export function heardCard(x: Heard, when: string): CardProps {
   if (x.type === "album") return albumCard({ ...x.album, title: x.album.name }, `Álbum de ${x.album.artist}`);
   return songCard(x.song, when);
 }
+/** Sin fichas repetidas: dos con la misma clave rompen la pantalla entera. */
+export const once = <T extends { key: string }>(l: T[]): T[] => { const seen = new Set<string>(); return l.filter((x) => !seen.has(x.key) && seen.add(x.key)); };
 export const groupCard = (x: GroupCard): CardProps => (x.type === "track" ? songCard(x.track) : x.type === "song" ? songCard(x.song) : x.type === "album" ? albumCard(x.album) : x.type === "artist" ? artistCard(x.artist) : mixCard(x.mix));

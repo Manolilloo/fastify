@@ -17,6 +17,9 @@ tauri-build = { version = "2", features = [] }
 mp-core.workspace = true
 mp-engine.workspace = true
 mp-keys.workspace = true
+mp-discord.workspace = true
+mp-sources.workspace = true
+mp-update.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tauri = { version = "2", features = ["tray-icon"] }

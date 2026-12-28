@@ -85,7 +85,8 @@ Las canciones, álbumes, listas y sugerencias llevan `color`: `"#rrggbb"`, con c
 |---|---|---|
 | `search` | `query`, `kind`: `songs` `videos` `albums` `artists` `playlists` | `{ tracks, albums, artists, playlists }`, solo con lo pedido. Una lista pública es `{ id, title, author, views, cover }`; `views` es un texto como `"2.8M"`, o `null` |
 | `album` | `id` | `{ album, tracks }` |
-| `artist` | `id` | `{ artist, top, all_songs, albums, singles }` |
+| `artist` | `id` | `{ artist, top, all_songs, albums, singles, videos, listeners, about }`. `listeners` («32.8M») y `about` pueden faltar |
+| `clip` | `song` | `{ duration_ms, synced }` si el artista tiene un videoclip suyo, o `null`. La imagen, sin sonido, está en `http://clip.localhost/<id>`, a trozos. Nunca da error: es un adorno |
 | `song_page` | `song`: su número, o `track`: su ficha | Todo lo de la pantalla de una canción (abajo) |
 | `online_playlist` | `link`: enlace o `id` de lista | `{ id, title, cover, tracks, unavailable, saved }`. Se guarda con `import_link { link: id }`; `saved` es su número en la biblioteca si ya está, o `null` |
 | `remember` | `tracks` | Números de canción, en el mismo orden |
@@ -123,6 +124,7 @@ Una **ficha** (`Track`) viene de fuera y no tiene número. Una **canción** (`So
 | `toggle` `pause` `resume` `next` `previous` `stop` | `stop` vacía la cola |
 | `seek` | `ms` |
 | `volume` | `value`: de 0 a 1 |
+| `shape` | `song`. La silueta de la canción para la línea de tiempo: 200 fuerzas de 0 a 255. `null` si aún no ha llegado entera, así que se vuelve a pedir; lista vacía si no se puede medir. Tarda medio segundo y se calcula una vez por canción |
 | `mute` `shuffle` | `on` |
 | `repeat` | `mode`: `off` `all` `one` |
 | `jump` `remove_from_queue` | `uid` |
@@ -187,6 +189,7 @@ Cuenta como escuchada a los 30 segundos o a la mitad, lo que llegue antes.
 | `import_file` | `name`, `data`: el archivo en base64 | `[{ playlist, name, total, skipped }]` |
 | `import_link` | `link`: lista de YouTube | `{ playlist, name, total, skipped }` |
 | `import_progress` | `playlist` | `{ total, pending, added, review, missing }` o `null` |
+| `retry_import` | `playlist` | cuántas vuelve a buscar: las dudosas y las que no aparecieron. Si vino de Spotify, relee antes sus nombres |
 | `cancel_import` | `playlist` | |
 | `review` | | `[{ id, playlist, playlist_name, entry, candidates }]` |
 | `accept_review` | `item`, `track` | |
@@ -291,9 +294,29 @@ Lo que se puede decir, y lo que no:
 
 **`atmos_direct`** (ajuste, apagado de serie): manda sin tocar los archivos propios con Dolby Atmos (E-AC-3 y TrueHD) a un receptor, tele o barra. Vale desde la siguiente canción. Mientras suenan, los demás programas se quedan sin esa salida. Si el equipo no lo acepta, la canción suena normal y con su ecualizador. Con auriculares no sirve de nada.
 
+**`surround`** (`off`, `soft`, `wide`; apagado de serie): reparte lo que está en estéreo. No es Dolby Atmos. Si Windows aplica sonido espacial a la salida, le llega la canción en 7.1 (`out_channels: 8`) y la coloca él; si no, se abre el estéreo. Lo que ya trae más de dos canales no se toca. Se oye al momento; si se cambia el sonido espacial en Windows, vale desde la siguiente canción.
+
+**`max_volume`** (de 0,1 a 1; 0,5 de serie): cuánto suena con el volumen al máximo. 1 es sin rebajar nada.
+
+**`discord`** (encendido de serie): con Discord abierto en el mismo ordenador, el perfil dice «Escuchando Fastify» con la canción. El número de la aplicación, que es público, está en `DISCORD_APP` (`src-tauri/src/main.rs`); vacío, ni se conecta ni sale el ajuste.
+
+**`import_link`** acepta listas y álbumes públicos de Spotify, sin cuenta: lee los nombres de su página para insertar y los busca como los de un archivo. Enseña 100 como mucho: `capped` avisa de que pueden faltar.
+
 ## Ajustes
 
-`settings`, `set_settings { settings: { cache_mb, close_to_tray, prefetch_lyrics, autoplay, atmos_direct } }`, `clear_cache` e `info` (versiones, tamaño de la caché, si YouTube nos ha frenado y cómo se abrió la biblioteca).
+`settings`, `set_settings { settings: { cache_mb, close_to_tray, prefetch_lyrics, autoplay, atmos_direct, surround, max_volume, discord, updates } }`, `clear_cache` e `info` (versiones, tamaño de la caché, si YouTube nos ha frenado y cómo se abrió la biblioteca).
+
+## Actualizaciones
+
+Van fuera de `api`: son órdenes propias de la ventana, como sus botones.
+
+| Orden | Qué hace |
+|---|---|
+| `update_state` | Devuelve el estado: `phase`, y según cuál, la versión, lo descargado o el fallo |
+| `update_check` | Busca ahora |
+| `update_restart` | Cierra la app, pone la versión descargada y la vuelve a abrir |
+
+`phase` es `off` (sin clave de firma), `idle`, `checking`, `current`, `downloading`, `ready`, `installing`, `manual` (hay una nueva, pero esta copia no está instalada) o `error`. Cada cambio llega por el evento de ventana `update`, no por el canal `mp`. Con el ajuste `updates` quitado solo se busca a mano. Lo descargado se pone también al cerrar la app.
 
 ## Eventos
 

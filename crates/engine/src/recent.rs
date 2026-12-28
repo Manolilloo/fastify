@@ -68,7 +68,7 @@ impl Kept<'_> {
         self.page(&format!("disco:{id}"), ALBUM)
     }
     pub fn artist(&self, id: &str) -> Option<(ArtistPage, bool)> {
-        self.page(&format!("artist:{id}"), ARTIST)
+        self.page(&format!("artista:{id}"), ARTIST)
     }
     pub fn related(&self, id: &str) -> Option<(Vec<Track>, bool)> {
         self.page(&format!("related:{id}"), RELATED)
@@ -95,7 +95,7 @@ impl Catalog for Recent {
         self.page(&format!("disco:{id}"), ALBUM, || self.catalog.album(id))
     }
     fn artist(&self, id: &str) -> Result<ArtistPage, SourceError> {
-        self.page(&format!("artist:{id}"), ARTIST, || self.catalog.artist(id))
+        self.page(&format!("artista:{id}"), ARTIST, || self.catalog.artist(id))
     }
     fn playlist(&self, id: &str) -> Result<PlaylistPage, SourceError> {
         self.page(&format!("lista:{id}"), HOUR, || self.catalog.playlist(id))

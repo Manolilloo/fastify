@@ -378,6 +378,10 @@ pub struct Match {
     pub artist_unverified: bool,
     /// Coinciden el título o el artista, y no hay ninguna versión distinta por medio.
     pub same_name: bool,
+    /// Es su videoclip, con casi la misma duración.
+    pub clip: bool,
+    /// Se parece en algo: si no hay nada mejor, merece la pena enseñarla.
+    pub close: bool,
 }
 
 /// Lo que sabemos de la canción que buscamos.
@@ -391,6 +395,9 @@ pub struct Wanted {
     pub duration_ms: Option<u32>,
     #[serde(default)]
     pub isrc: Option<String>,
+    /// Cómo se llaman los artistas en su idioma: «Yuki Hayashi» es también «林ゆうき».
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub aliases: Vec<String>,
 }
 
 /// Parte «A, B & C feat. D» en artistas sueltos.
@@ -439,7 +446,8 @@ fn artist_fit(want: &[String], got: &[String]) -> ArtistFit {
     if partial {
         return ArtistFit::Partial;
     }
-    let (sw, sg) = (scripts(&want.join(" ")), scripts(&got.join(" ")));
+    // Manda el primero: «梅田サイファー, peko» puede venir como «UMEDA CYPHER».
+    let (sw, sg) = (scripts(&want[0]), scripts(&got.join(" ")));
     if sw.disjoint(sg) { ArtistFit::OtherScript } else { ArtistFit::Different }
 }
 
@@ -482,7 +490,7 @@ pub fn compare(want: &Wanted, got: &Track) -> Match {
 
     let got_artists: Vec<String> = got.artists.iter().map(|a| a.name.clone()).collect();
     let mut artist_unverified = false;
-    let artist = match artist_fit(&want.artists, &got_artists) {
+    let artist = match artist_fit(&[&want.artists[..], &want.aliases].concat(), &got_artists) {
         ArtistFit::Same => 1.0,
         ArtistFit::Partial => 0.85,
         ArtistFit::OtherScript => {
@@ -495,6 +503,7 @@ pub fn compare(want: &Wanted, got: &Track) -> Match {
             let in_title = want
                 .artists
                 .iter()
+                .chain(&want.aliases)
                 .any(|a| artist_names(a).iter().any(|n| n.chars().count() >= 2 && has_word(&fold(&got.title), n)));
             if in_title {
                 limit(Verdict::Doubtful, "subida por otra cuenta".into(), &mut reasons);
@@ -570,7 +579,10 @@ pub fn compare(want: &Wanted, got: &Track) -> Match {
         score -= 0.03;
     }
     let same_name = (title >= 0.92 || artist >= 0.85) && tag_fit == 1.0;
-    Match { verdict: worst, score, reasons, artist_unverified, same_name }
+    // El videoclip de su propia cuenta: suele llevar unos segundos más al principio o al final.
+    let clip = got.video && title >= 0.92 && artist == 1.0 && tag_fit == 1.0 && duration >= 0.5;
+    let close = title >= 0.8 || contained || (artist >= 0.85 && duration == 1.0);
+    Match { verdict: worst, score, reasons, artist_unverified, same_name, clip, close }
 }
 
 fn tag_name(t: &Tag) -> String {
@@ -622,7 +634,7 @@ mod tests {
             artists: split_artists(artist),
             album: (!album.is_empty()).then(|| album.into()),
             duration_ms: (s > 0).then_some(s * 1000),
-            isrc: None,
+            ..Default::default()
         }
     }
     fn v(a: &Wanted, b: &Track) -> Verdict {

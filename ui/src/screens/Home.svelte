@@ -101,7 +101,7 @@
       </div>
     </section>
   {/if}
-  {#each groups as g, i (g.kind + g.title)}
+  {#each groups as g, i (`${g.kind}${g.because?.id ?? ""}`)}
     {#if flat(g)}{const l = $derived(tracks(g))}
       <section class="sec" {@attach rise}><div class="cabe2">{@render why(g)}<Btn i="play" kind="sutil" onclick={() => play(l, 0, { name: g.title })}>Ponerlo todo</Btn></div>{@render columns(l)}</section>
     {:else}

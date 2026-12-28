@@ -161,3 +161,68 @@ fn falls_back_when_the_device_refuses() {
     drop(m);
     let _ = std::fs::remove_dir_all(d);
 }
+
+#[test]
+fn surround_goes_with_the_equalizer_and_leaves_real_multichannel_alone() {
+    if dll().is_none() {
+        return;
+    }
+    let d = dir("envolvente");
+    let wav = write(&d.join("tono.wav"), sine(440.0, 0.2, 3.0));
+    let (m, rx) = open(&d, Output::Silent);
+    m.surround(Surround::Wide);
+    m.equalizer(half());
+    play(&m, 1, &wav);
+    assert_eq!(sound(&m, &rx, 1).out_channels, None);
+    let af = chain(&m);
+    assert!(af.contains("equalizer") && af.contains("@env"), "{af}");
+    // Un 5.1 ya viene repartido: entra entero y sin él.
+    play(&m, 2, &sample("sin-marca.eac3"));
+    sound(&m, &rx, 2);
+    assert!(!chain(&m).contains("@env"), "{}", chain(&m));
+    assert_eq!(m.shared.number("audio-out-params/channel-count"), Some(6.0));
+    // Y vuelve con la siguiente en estéreo. Apagarlo lo quita sin tocar el ecualizador.
+    play(&m, 3, &wav);
+    sound(&m, &rx, 3);
+    assert!(chain(&m).contains("@env"));
+    m.surround(Surround::Off);
+    assert!(!chain(&m).contains("@env") && chain(&m).contains("equalizer"));
+    drop(m);
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn eight_channels_come_out_when_windows_places_them() {
+    if dll().is_none() {
+        return;
+    }
+    let d = dir("envolvente-71");
+    let wav = write(&d.join("tono.wav"), sine(440.0, 0.2, 3.0));
+    let (m, rx) = open(&d, Output::Silent);
+    *lock(&m.shared.tail) = Surround::Wide.chain(Spatial::AtmosHeadphones);
+    m.equalizer(half());
+    play(&m, 1, &wav);
+    sound(&m, &rx, 1);
+    assert_eq!(m.shared.number("audio-out-params/channel-count"), Some(8.0));
+    drop(m);
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn the_top_of_the_volume_is_the_one_chosen() {
+    if dll().is_none() {
+        return;
+    }
+    let d = dir("tope");
+    let (m, _rx) = open(&d, Output::Silent);
+    let now = || m.shared.number("volume").unwrap();
+    m.ceiling(0.5);
+    m.volume(1.0);
+    assert!((now() - 50.0).abs() < 0.01);
+    m.volume(0.4);
+    assert!((now() - 20.0).abs() < 0.01);
+    m.ceiling(1.0);
+    assert!((now() - 40.0).abs() < 0.01);
+    drop(m);
+    let _ = std::fs::remove_dir_all(d);
+}

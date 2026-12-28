@@ -1,8 +1,9 @@
 //! Ritmo de peticiones a YouTube. El 27-12-2026, unas 300 búsquedas en ocho minutos bastaron para que Google
-//! bloqueara la conexión. Aquí se espacian y, si aun así llega el bloqueo, se deja de insistir un rato.
+//! bloqueara la conexión; el 28, unas 120 en un minuto. Aquí se espacian y, si aun así llega el bloqueo, se deja de insistir un rato.
 
 use mp_core::{ErrorKind, SourceError};
 use std::{
+    collections::VecDeque,
     sync::Mutex,
     time::{Duration, Instant},
 };
@@ -12,12 +13,19 @@ use std::{
 pub enum Pace {
     Interactive,
     Background,
+    /// Una lista que se está trayendo: deprisa mientras no se haya pedido mucho, y después como lo de fondo.
+    Batch,
 }
+
+/// Lo que se recuerda para no pasarse, y lo que cabe en ello yendo deprisa: la tercera parte de lo que hizo saltar el bloqueo.
+const WINDOW: Duration = Duration::from_secs(8 * 60);
+const QUICK: usize = 100;
 
 pub struct Gate {
     state: Mutex<State>,
     interactive: Duration,
     background: Duration,
+    batch: Duration,
     /// Primera pausa tras un bloqueo; se dobla cada vez que se repite.
     penalty: Duration,
 }
@@ -27,6 +35,10 @@ struct State {
     next: Option<Instant>,
     blocked_until: Option<Instant>,
     strikes: u32,
+    /// Cuándo se ha pedido cada cosa, de quien sea.
+    past: VecDeque<Instant>,
+    /// Turno de la próxima de una lista.
+    batch: Option<Instant>,
 }
 
 /// Medido el 27-12-2026: unas 300 búsquedas en 8 minutos hicieron que Google bloqueara la conexión.
@@ -39,7 +51,9 @@ impl Default for Gate {
 
 impl Gate {
     pub fn new(interactive: Duration, background: Duration, penalty: Duration) -> Self {
-        Self { state: Mutex::default(), interactive, background, penalty }
+        // Una lista de cien, unos dos minutos y medio. Con dos por segundo YouTube bloquea antes de acabarla.
+        let batch = if background.is_zero() { background } else { Duration::from_millis(1500).min(background) };
+        Self { state: Mutex::default(), interactive, background, batch, penalty }
     }
 
     /// Sin esperas, para las pruebas.
@@ -55,11 +69,23 @@ impl Gate {
             if let Some(left) = s.blocked_until.and_then(|b| b.checked_duration_since(now)) {
                 return Err(blocked(left));
             }
-            let gap = if pace == Pace::Interactive { self.interactive } else { self.background };
-            // Lo de fondo no reserva turno por delante: así nunca hace esperar a lo que pide el usuario.
-            let at = s.next.map_or(now, |n| n.max(now));
-            s.next = Some(at + self.interactive);
-            at - now + gap.saturating_sub(self.interactive)
+            while s.past.front().is_some_and(|p| now.duration_since(*p) > WINDOW) {
+                s.past.pop_front();
+            }
+            let many = s.past.len() >= QUICK;
+            s.past.push_back(now);
+            if pace == Pace::Batch {
+                // Varias a la vez, cada una con su turno, y sin tocar el de lo que pide el usuario.
+                let at = s.batch.map_or(now, |n| n.max(now));
+                s.batch = Some(at + if many { self.background } else { self.batch });
+                at - now
+            } else {
+                let gap = if pace == Pace::Interactive { self.interactive } else { self.background };
+                // Lo de fondo no reserva turno por delante: así nunca hace esperar a lo que pide el usuario.
+                let at = s.next.map_or(now, |n| n.max(now));
+                s.next = Some(at + self.interactive);
+                at - now + gap.saturating_sub(self.interactive)
+            }
         };
         std::thread::sleep(wait);
         Ok(())
@@ -110,6 +136,22 @@ mod tests {
         g.report(&Ok(()));
         g.report(&fail);
         assert!(g.blocked_for().unwrap() <= Duration::from_millis(40), "un acierto borra la cuenta");
+    }
+
+    #[test]
+    fn a_list_goes_fast_until_it_has_asked_a_lot() {
+        let g = Gate::new(Duration::ZERO, Duration::from_millis(40), Duration::from_secs(1));
+        g.state.lock().unwrap().past.extend(std::iter::repeat_n(Instant::now(), QUICK - 1));
+        let turn = || g.state.lock().unwrap().batch.unwrap();
+        // La batida deprisa no puede ser más lenta que la de fondo; aquí se mide solo cuál se usa.
+        let g2 = Gate { batch: Duration::from_millis(1), ..Gate::new(Duration::ZERO, Duration::from_millis(40), Duration::ZERO) };
+        let t = Instant::now();
+        (0..10).for_each(|_| g2.enter(Pace::Batch).unwrap());
+        assert!(t.elapsed() < Duration::from_millis(100));
+        g.enter(Pace::Batch).unwrap();
+        let first = turn();
+        g.enter(Pace::Batch).unwrap();
+        assert!(turn() - first >= Duration::from_millis(40), "pasado el cupo, despacio");
     }
 
     #[test]

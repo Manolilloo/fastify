@@ -17,6 +17,9 @@ pub struct Entry {
     /// Ya sabemos cuál es: un enlace de YouTube o un archivo del disco.
     #[serde(default)]
     pub direct: Option<SourceRef>,
+    /// Su número en Spotify, para preguntar en qué disco está si no aparece a la primera.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spotify: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -198,8 +201,9 @@ fn parse_csv(text: &str, stem: &str) -> Result<Option<Vec<ParsedList>>, ImportEr
                 album: get(Col::Album).map(Into::into),
                 duration_ms: duration_ms.filter(|d| *d > 0),
                 isrc: get(Col::Isrc).map(|s| s.to_uppercase()),
+                ..Default::default()
             },
-            direct: None,
+            ..Default::default()
         });
     }
     Ok(Some(lists))
@@ -218,8 +222,8 @@ fn parse_spotify_json(text: &str, stem: &str) -> Result<Vec<ParsedList>, ImportE
     let s = |v: &Value, k: &str| v[k].as_str().map(str::to_string).filter(|s| !s.is_empty());
     let entry = |title: Option<String>, artist: Option<String>, album: Option<String>| {
         title.map(|title| Entry {
-            wanted: Wanted { title, artists: artist.into_iter().collect(), album, duration_ms: None, isrc: None },
-            direct: None,
+            wanted: Wanted { title, artists: artist.into_iter().collect(), album, ..Default::default() },
+            ..Default::default()
         })
     };
     let mut out = Vec::new();
@@ -293,7 +297,7 @@ fn parse_m3u(text: &str, name: String) -> ParsedList {
                 .take()
                 .filter(|w| !w.title.is_empty())
                 .unwrap_or_else(|| from_line(file.rsplit_once('.').map_or(file, |x| x.0)));
-            l.entries.push(Entry { wanted, direct });
+            l.entries.push(Entry { wanted, direct, spotify: None });
         }
     }
     l
@@ -306,8 +310,9 @@ fn parse_lines(text: &str, name: String) -> ParsedList {
             Some(id) => l.entries.push(Entry {
                 wanted: Wanted { title: line.into(), ..Default::default() },
                 direct: Some(SourceRef::youtube(id)),
+                spotify: None,
             }),
-            None => l.entries.push(Entry { wanted: from_line(line), direct: None }),
+            None => l.entries.push(Entry { wanted: from_line(line), direct: None, spotify: None }),
         }
     }
     l
@@ -333,48 +338,178 @@ pub struct Found {
 
 /// Recuerda a qué página corresponde cada nombre: «Kenshi Yonezu» y «米津玄師» son la misma.
 #[derive(Default)]
-pub struct ArtistIds(Mutex<HashMap<String, Vec<String>>>);
+pub struct ArtistIds {
+    ids: Mutex<HashMap<String, Vec<String>>>,
+    /// Lo que ha ido saliendo en otras búsquedas: en una lista se repiten los artistas, y muchas ya se han visto.
+    seen: Option<Mutex<Vec<Track>>>,
+}
 
 impl ArtistIds {
+    /// Para una lista entera: aprovecha lo que ya ha salido antes de volver a preguntar.
+    pub fn remembering() -> Self {
+        Self { seen: Some(Mutex::default()), ..Self::default() }
+    }
+
+    fn keep(&self, tracks: &[Track]) {
+        let Some(seen) = &self.seen else { return };
+        let mut seen = seen.lock().unwrap_or_else(|e| e.into_inner());
+        for t in tracks.iter().filter(|t| !t.video) {
+            if !seen.iter().any(|s| s.source == t.source) {
+                seen.push(t.clone());
+            }
+        }
+    }
+
+    fn already(&self, w: &Wanted) -> Option<Candidate> {
+        let seen = self.seen.as_ref()?.lock().unwrap_or_else(|e| e.into_inner());
+        let (t, m) = rank(w, &seen).into_iter().next()?;
+        let exact = m.verdict == Verdict::Sure && w.duration_ms.zip(t.duration_ms).is_some_and(|(a, b)| a.abs_diff(b) <= 1500);
+        exact.then(|| Candidate { track: t.clone(), score: m.score, verdict: m.verdict, reasons: m.reasons })
+    }
+
     fn get(&self, cat: &dyn Catalog, name: &str) -> Result<Vec<String>, SourceError> {
         let key = fold(name);
-        if let Some(v) = self.0.lock().unwrap().get(&key) {
+        if let Some(v) = self.ids.lock().unwrap().get(&key) {
             return Ok(v.clone());
         }
         let hits = cat.search(name, SearchKind::Artists)?.artists;
         // Solo el primero, salvo que otro se llame exactamente igual.
         let ids: Vec<String> =
             hits.iter().enumerate().filter(|(i, h)| *i == 0 || fold(&h.name) == key).map(|(_, h)| h.id.clone()).collect();
-        self.0.lock().unwrap().insert(key, ids.clone());
+        self.ids.lock().unwrap().insert(key, ids.clone());
         Ok(ids)
     }
 }
 
-pub fn find(cat: &dyn Catalog, w: &Wanted, ids: &ArtistIds) -> Result<Found, SourceError> {
-    let main = w.artists.first().cloned().unwrap_or_default();
-    let mut all: Vec<Candidate> = Vec::new();
+/// El disco de una canción y qué número hace en él.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Disc {
+    pub name: String,
+    pub track: Option<u32>,
+}
 
+/// Lo que va saliendo al buscar una canción.
+#[derive(Default)]
+pub struct Tried {
+    all: Vec<Candidate>,
+    /// Las que no valen, pero se parecen en algo: por si no hay nada mejor que enseñar.
+    spare: Vec<Candidate>,
+    /// Las que son su videoclip.
+    clips: Vec<SourceRef>,
+}
+
+impl Tried {
+    pub fn sure(&self) -> bool {
+        self.all.iter().any(|c| c.verdict == Verdict::Sure)
+    }
+    fn only(c: Candidate) -> Self {
+        Self { all: vec![c], ..Self::default() }
+    }
+    /// De mejor a peor. Sin ninguna buena, las más parecidas: que nunca se pierda una canción sin enseñar nada.
+    pub fn finish(mut self) -> Found {
+        if self.all.is_empty() {
+            self.all = self.spare;
+            self.all.iter_mut().for_each(|c| c.verdict = Verdict::Doubtful);
+        }
+        self.all.sort_by(|a, b| b.verdict.cmp(&a.verdict).then(b.score.total_cmp(&a.score)));
+        self.all.truncate(6);
+        Found { verdict: self.all.first().map_or(Verdict::No, |c| c.verdict), candidates: self.all }
+    }
+}
+
+pub fn find(cat: &dyn Catalog, w: &Wanted, ids: &ArtistIds) -> Result<Found, SourceError> {
+    let t = quick(cat, w, ids)?;
+    if t.sure() { Ok(t.finish()) } else { deep(cat, w, ids, None, t) }
+}
+
+fn first_query(w: &Wanted) -> String {
+    format!("{} {}", w.artists.first().map_or("", String::as_str), w.title)
+}
+
+/// Lo justo: con una búsqueda salen casi todas.
+pub fn quick(cat: &dyn Catalog, w: &Wanted, ids: &ArtistIds) -> Result<Tried, SourceError> {
     // Con el código de la grabación, YouTube Music suele devolverla la primera. Si no la tiene, devuelve
     // cualquier cosa: solo vale si además cuadran la duración y el título o el artista.
     if let Some(isrc) = &w.isrc {
         let got = cat.search(isrc, SearchKind::Songs)?.tracks;
         if let Some(c) = got.first().and_then(|t| by_isrc(w, t)) {
-            return Ok(finish(vec![c]));
+            return Ok(Tried::only(c));
         }
     }
-    let first = format!("{main} {}", w.title);
-    if add(cat, w, ids, &first, SearchKind::Songs, &mut all)? {
-        return Ok(finish(all));
+    if let Some(c) = ids.already(w) {
+        return Ok(Tried::only(c));
+    }
+    let mut t = Tried::default();
+    add(cat, w, ids, &first_query(w), SearchKind::Songs, &mut t)?;
+    Ok(t)
+}
+
+/// Lo que haga falta para las que se resisten. `disc`: si se sabe en qué disco está.
+pub fn deep(cat: &dyn Catalog, w: &Wanted, ids: &ArtistIds, disc: Option<&Disc>, mut t: Tried) -> Result<Found, SourceError> {
+    if let Some(d) = disc
+        && let Some(c) = by_disc(cat, w, ids, d)?
+    {
+        return Ok(Tried::only(c).finish());
     }
     // Con el título limpio y el disco se encuentran las que el buscador confunde con otra versión.
+    let main = w.artists.first().cloned().unwrap_or_default();
     let base = parse_title(&w.title);
     let clean = if base.tags.is_empty() { base.base.clone() } else { w.title.clone() };
     let second = format!("{clean} {main} {}", w.album.as_deref().unwrap_or_default());
-    if fold(&second) != fold(&first) && add(cat, w, ids, &second, SearchKind::Songs, &mut all)? {
-        return Ok(finish(all));
+    if fold(&second) != fold(&first_query(w)) {
+        add(cat, w, ids, &second, SearchKind::Songs, &mut t)?;
     }
-    add(cat, w, ids, &first, SearchKind::Videos, &mut all)?;
-    Ok(finish(all))
+    if !t.sure() {
+        add(cat, w, ids, &first_query(w), SearchKind::Videos, &mut t)?;
+    }
+    if !t.sure()
+        && let Some(c) = t.all.iter_mut().filter(|c| t.clips.contains(&c.track.source)).max_by(|a, b| a.score.total_cmp(&b.score))
+    {
+        // En el catálogo no está como canción: vale el videoclip del propio artista.
+        c.verdict = Verdict::Sure;
+    }
+    Ok(t.finish())
+}
+
+/// En el mismo disco, la misma pista es la que ocupa su sitio y dura lo mismo, se llame como se llame:
+/// «Class 1-A, Heading Out!» es «A組、救助へ出動!».
+fn by_disc(cat: &dyn Catalog, w: &Wanted, ids: &ArtistIds, d: &Disc) -> Result<Option<Candidate>, SourceError> {
+    let Some(ms) = w.duration_ms else { return Ok(None) };
+    let main = w.artists.first().map_or("", String::as_str);
+    let like = |t: &str| similarity(&fold(t), &fold(&d.name));
+    let mut albums = cat.search(&format!("{main} {}", d.name), SearchKind::Albums)?.albums;
+    albums.sort_by(|a, b| like(&b.title).total_cmp(&like(&a.title)));
+    for hit in albums.into_iter().take(3) {
+        let page = match cat.album(&hit.id) {
+            Ok(p) => p,
+            Err(e) if e.kind.retryable() => return Err(e),
+            Err(_) => continue,
+        };
+        ids.keep(&page.tracks);
+        // De quién es el disco: una canción puede ir a nombre de quien la canta.
+        let owner = |t: &Track| {
+            let who = [hit.artist.clone(), page.album.artist.clone()].into_iter().chain(t.artists.iter().map(|a| a.name.clone()));
+            who.flat_map(|n| split_artists(&n)).any(|n| w.artists.iter().chain(&w.aliases).any(|a| same_artist(a, &n)))
+        };
+        let near: Vec<(usize, &Track)> = page
+            .tracks
+            .iter()
+            .enumerate()
+            .filter(|(_, t)| t.duration_ms.is_some_and(|n| n.abs_diff(ms) <= 1500) && owner(t))
+            .collect();
+        let named = |t: &Track| {
+            parse_title(&t.title).names.iter().any(|n| parse_title(&w.title).names.iter().any(|m| similarity(n, m) >= 0.92))
+        };
+        let found = near
+            .iter()
+            .find(|(_, t)| named(t))
+            .or_else(|| near.iter().find(|(i, _)| Some(*i as u32 + 1) == d.track))
+            .or_else(|| near.first().filter(|_| near.len() == 1 && like(&hit.title) >= 0.6));
+        if let Some((_, t)) = found {
+            return Ok(Some(Candidate { track: (*t).clone(), score: 1.0, verdict: Verdict::Sure, reasons: Vec::new() }));
+        }
+    }
+    Ok(None)
 }
 
 fn by_isrc(w: &Wanted, t: &Track) -> Option<Candidate> {
@@ -385,30 +520,34 @@ fn by_isrc(w: &Wanted, t: &Track) -> Option<Candidate> {
     ok.then(|| Candidate { track: t.clone(), score: m.score, verdict: Verdict::Sure, reasons: Vec::new() })
 }
 
-/// Busca, puntúa y añade. Devuelve si ya hay una segura.
-fn add(
-    cat: &dyn Catalog,
-    w: &Wanted,
-    ids: &ArtistIds,
-    q: &str,
-    kind: SearchKind,
-    all: &mut Vec<Candidate>,
-) -> Result<bool, SourceError> {
+/// Busca, puntúa y añade.
+fn add(cat: &dyn Catalog, w: &Wanted, ids: &ArtistIds, q: &str, kind: SearchKind, to: &mut Tried) -> Result<(), SourceError> {
     let got = cat.search(q, kind)?.tracks;
+    ids.keep(&got);
     for (t, m) in rank(w, &got) {
-        if m.verdict == Verdict::No || all.iter().any(|c| c.track.source == t.source) {
+        if to.all.iter().chain(&to.spare).any(|c| c.track.source == t.source) {
             continue;
         }
-        let m = if m.artist_unverified { verify_artist(cat, w, t, m, ids)? } else { m };
-        all.push(Candidate { track: t.clone(), score: m.score, verdict: m.verdict, reasons: m.reasons });
+        let m = if m.artist_unverified && m.verdict != Verdict::No { verify_artist(cat, w, t, m, ids)? } else { m };
+        if m.clip {
+            to.clips.push(t.source.clone());
+        }
+        let keep = if m.verdict != Verdict::No {
+            &mut to.all
+        } else if m.close {
+            &mut to.spare
+        } else {
+            continue;
+        };
+        keep.push(Candidate { track: t.clone(), score: m.score, verdict: m.verdict, reasons: m.reasons });
     }
-    Ok(all.iter().any(|c| c.verdict == Verdict::Sure))
+    Ok(())
 }
 
 /// El artista está en otro alfabeto: se busca su nombre y se mira si lleva a la misma página.
 fn verify_artist(cat: &dyn Catalog, w: &Wanted, t: &Track, m: Match, ids: &ArtistIds) -> Result<Match, SourceError> {
-    // Solo merece la pena si es lo único que falla.
-    if m.reasons.len() > 1 {
+    // Solo merece la pena si lo demás cuadra.
+    if !m.same_name {
         return Ok(m);
     }
     let theirs: Vec<&str> = t.artists.iter().filter_map(|a| a.id.as_deref()).collect();
@@ -420,12 +559,6 @@ fn verify_artist(cat: &dyn Catalog, w: &Wanted, t: &Track, m: Match, ids: &Artis
         }
     }
     Ok(m)
-}
-
-fn finish(mut all: Vec<Candidate>) -> Found {
-    all.sort_by(|a, b| b.verdict.cmp(&a.verdict).then(b.score.total_cmp(&a.score)));
-    all.truncate(6);
-    Found { verdict: all.first().map_or(Verdict::No, |c| c.verdict), candidates: all }
 }
 
 /// ¿Es la misma lista de artistas a efectos prácticos? Para no duplicar al reimportar.

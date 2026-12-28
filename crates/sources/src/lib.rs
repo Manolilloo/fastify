@@ -4,6 +4,7 @@
 pub mod gate;
 pub mod http;
 pub mod import;
+pub mod spotify;
 pub mod youtube;
 pub mod ytdlp;
 
@@ -84,7 +85,7 @@ pub struct AlbumPage {
     pub tracks: Vec<Track>,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct ArtistPage {
     pub artist: ArtistHit,
     pub top: Vec<Track>,
@@ -92,6 +93,14 @@ pub struct ArtistPage {
     pub all_songs: Option<String>,
     pub albums: Vec<AlbumHit>,
     pub singles: Vec<AlbumHit>,
+    /// Sus videoclips.
+    #[serde(default)]
+    pub videos: Vec<Track>,
+    /// Oyentes al mes tal como los da la fuente, «32.8M».
+    #[serde(default)]
+    pub listeners: Option<String>,
+    #[serde(default)]
+    pub about: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

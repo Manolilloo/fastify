@@ -16,6 +16,8 @@ export function describe() {
   if (p?.direct) return "Dolby Atmos, sin tocar hacia tu equipo. El volumen se cambia en él, y el ecualizador no actúa.";
   const song = !p ? "" : p.atmos ? `El archivo lleva Dolby Atmos y suena en ${layout(p.layout)}.` : `Lo que suena es ${layout(p.layout)}.`;
   const windows = by ? `Windows aplica ${by} a tu salida.` : app.sound?.spatial === "off" ? "Windows no aplica ninguno a tu salida. Se elige en su Configuración, en Sistema › Sonido." : "Windows no ha dicho si aplica alguno a tu salida.";
+  // Repartida por la app: ya no es lo que traía el archivo.
+  if (p && p.channels < 3 && (p.out_channels ?? 0) > 2) return `La canción es ${layout(p.layout)}; la app la reparte en 7.1 y ${by ?? "Windows"} la coloca a tu alrededor.`;
   return `${windows} ${song}`.trim();
 }
 /** Para la ficha de la canción en el modo cine. */

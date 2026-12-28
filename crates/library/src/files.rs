@@ -228,6 +228,7 @@ fn find_same(tx: &rusqlite::Connection, t: &Track) -> Result<Option<i64>> {
         album: None,
         duration_ms: t.duration_ms,
         isrc: t.isrc.clone(),
+        aliases: Vec::new(),
     };
     // Las que empiezan por el mismo título y duran lo mismo.
     let mut q = tx.prepare_cached(&format!(

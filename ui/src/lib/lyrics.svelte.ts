@@ -47,9 +47,23 @@ export function latinOnly(v: Verse): { latin: string; a: number; b: number }[] |
   if (l[0]) l[0].latin = l[0].latin.charAt(0).toUpperCase() + l[0].latin.slice(1);
   return l;
 }
+/** Cuándo se acaba de cantar un verso; si la letra no lo dice, a ojo por lo largo que es. */
+const endOf = (l: Line) => l.words.at(-1)?.end_ms ?? l.end_ms ?? (l.start_ms ?? 0) + 1500 + l.text.length * 90;
+/** Donde nadie canta un buen rato va un verso vacío, que se ve como tres puntos; los vacíos de un instante sobran. */
+function rests(lines: Line[]) {
+  const out: Line[] = [], rest = (start_ms: number): Line => ({ start_ms, end_ms: null, text: "", words: [], extra: null, reading: null });
+  lines.forEach((l, i) => {
+    const next = lines[i + 1]?.start_ms, start = l.start_ms ?? 0;
+    if (!i && l.text && start > 5000) out.push(rest(0));
+    if (!l.text && next != null && next - start < 3000) return;
+    out.push(l);
+    if (l.text && lines[i + 1]?.text && next != null && next - endOf(l) > 6000) out.push(rest(endOf(l) + 400));
+  });
+  return out;
+}
 function show(v: Lyrics | undefined) {
   words.view = v ?? null;
-  verses = v ? v.lines.filter((l) => l.text || v.sync !== "none").map((l) => cutLine(l, v.language)) : [];
+  verses = v ? (v.sync === "none" ? v.lines.filter((l) => l.text) : rests(v.lines)).map((l) => cutLine(l, v.language)) : [];
   words.line = -1;
 }
 
@@ -69,9 +83,11 @@ export function followLyrics() {
   const device = $derived(app.player?.device ?? null);
   $effect(() => { api<number>("device_delay", { device }).then((d) => (words.delay = d ?? 0)); });
 }
-/** El momento de la letra que toca ahora. */
+/** Hasta cuándo dura lo que empieza en ese verso. */
+export const until = (i: number) => verses[i + 1]?.start ?? app.player?.duration_ms ?? (verses[i]?.start ?? 0) + 8000;
 /** Con «solo romanización», el verso ya no es japonés ni coreano: lleva la letra normal. */
 export const langOf = (v: Verse) => (prefs.roman === "sola" && v.line.reading ? undefined : v.lang);
+/** El momento de la letra que toca ahora. */
 export const lyricTime = (p = position()) => p - (words.view?.offset_ms ?? 0) - words.delay;
 export function follow(p: number) {
   if (!lyric.timed) return;

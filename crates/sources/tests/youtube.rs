@@ -97,10 +97,24 @@ fn artist() {
     assert!(p.all_songs.as_deref().unwrap().starts_with("OLAK"));
     assert!(!p.albums.is_empty() && !p.singles.is_empty());
     assert!(
+        !p.videos.is_empty()
+            && p.videos.iter().all(|t| t.video && t.source.id.len() == 11 && t.artist_line().contains("YOASOBI")),
+        "{:?}",
+        p.videos
+    );
+    assert!(
         p.albums.iter().chain(&p.singles).all(|a| a.id.starts_with("MPRE") && !a.title.is_empty() && a.artist == "YOASOBI"),
         "{:?}",
         p.albums
     );
+}
+
+#[test]
+fn artist_says_who_listens_and_who_it_is() {
+    let head = br#"{"header":{"musicImmersiveHeaderRenderer":{"title":{"runs":[{"text":"Grupo"}]},
+        "description":{"runs":[{"text":"Un grupo de prueba."}]},"monthlyListenerCount":{"runs":[{"text":"32.8M monthly audience"}]}}}}"#;
+    let p = yt(FakeHttp::default().on("/browse", Fake::Reply(200, head.to_vec()))).artist("UCx").unwrap();
+    assert_eq!((p.listeners.as_deref(), p.about.as_deref()), (Some("32.8M"), Some("Un grupo de prueba.")));
 }
 
 #[test]

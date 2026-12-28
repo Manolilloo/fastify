@@ -1,6 +1,6 @@
 # Estado
 
-Última puesta al día: 27-12-2026. El plan está en [PLAN.md](../PLAN.md); los comandos y eventos, en [API.md](API.md).
+Última puesta al día: 28-12-2026. El plan está en [PLAN.md](../PLAN.md); los comandos y eventos, en [API.md](API.md).
 
 Para abrirla: `.\abrir.cmd` desde la carpeta del proyecto. Los datos se guardan en `datos/`, que no va a git.
 
@@ -19,17 +19,37 @@ El **ecualizador** se abre desde la barra, desde Ajustes › Sonido o con `Ctrl+
 
 El **sonido espacial** sale en Ajustes › Sonido con lo que la lógica ha comprobado, y Dolby Atmos solo se nombra cuando lo aplica Windows o lo lleva el archivo. Si un archivo va sin tocar al equipo, el volumen se desactiva y el ecualizador avisa de que no actúa. Ese caso se ha visto solo con datos simulados: falta un receptor, tele o barra con Dolby Atmos.
 
+El **videoclip** de la tarjeta se busca entre los vídeos del artista y solo vale si lo ha subido él. Va mudo y a trozos, y nada se guarda en disco. Medido en la app real a 1280×800: 239 MB en Inicio con el panel, unos 290 en el modo cine sin vídeo y 410 con él. Procesador a 1920×1080: 44-49 % de un núcleo con letra y vídeo (35 % es la letra palabra a palabra), 22 % con el vinilo y 0,6 % en pausa. Se quita en Ajustes o con Bajo consumo.
+
+**Discord** (`crates/discord`) habla con el Discord del mismo ordenador, sin cuenta ni contraseña. El Discord de este PC acepta el número de la aplicación; en el perfil se ve bien. Junto al nombre, en la lista de gente, sale el artista.
+
+La **línea de tiempo** dibuja la silueta de cada canción, medida con una libmpv aparte: 0,4-0,7 s la primera vez. Hasta que llega, es una línea recta. Con ella, Inicio con el panel gasta un 6 % de un núcleo y 276 MB, sonando a 1920×1080. El 105-115 % de un núcleo que da a veces el vinilo sale solo al simular tamaños de ventana con las herramientas de prueba: con 20 cambios de tamaño reales y 8 de canción o pausa no pasó de 31 %.
+
 La interfaz está en `ui/src`: `screens/` (una por pantalla), `frame/` (barra, panel, cola, música y ventana pequeña), `parts/` (piezas que usan todas), `lib/` (datos, acciones y movimiento) y `styles/` (los colores, tamaños y tiempos, en `1-tokens.css`). La ventana va sin el marco de Windows: sus botones, la ventana pequeña y el selector de carpetas son órdenes de `src-tauri`, fuera de la API.
 
 Medida en este PC con una biblioteca pequeña: 187-210 MB en Inicio, 226-242 con la letra puesta y 260-300 tras mucho uso. Al cambiar de pantalla muchas veces seguidas llega a 394 MB y luego baja sola. En pausa no pinta ningún fotograma. Con 12.000 canciones simuladas, la lista rueda a 6 ms por fotograma.
 
 ## Instalador
 
-[instalador.ps1](../scripts/instalador.ps1) crea `Fastify_0.1.0_x64-setup.exe`, de unos 65 MB (unos 207 instalada). Se instala por usuario, sin permisos de administrador. Lleva yt-dlp y libmpv con sus licencias. El programa va en `%LOCALAPPDATA%\Fastify` y los datos en `%LOCALAPPDATA%\propio.musicplayer`, así que una versión nueva no los toca. La carpeta de datos no lleva el nombre de la app a propósito: si cambia, no se pierde nada.
+[instalador.ps1](../scripts/instalador.ps1) crea `Fastify_<versión>_x64-setup.exe`, de unos 65 MB (unos 207 instalada). Se instala por usuario, sin permisos de administrador. Lleva yt-dlp y libmpv con sus licencias. El programa va en `%LOCALAPPDATA%\Fastify` y los datos en `%LOCALAPPDATA%\propio.musicplayer`, así que una versión nueva no los toca. La carpeta de datos no lleva el nombre de la app a propósito: si cambia, no se pierde nada.
 
 - **Probado:** lo empaquetado, copiado a otra carpeta y sin datos, se abre, encuentra sus piezas y pone una canción.
 - **Sin probar:** instalar, actualizar y desinstalar de verdad, y otro PC.
-- **Falta:** firma digital (Windows avisa al abrirlo) y actualizaciones automáticas, que necesitan un sitio público de donde bajarlas.
+- **Falta:** firma digital (Windows avisa al abrirlo).
+
+El **icono** es la F morada. Se dibuja en `src-tauri/icons/icono.svg`; hasta 32 píxeles se usa `icono-pequeno.svg`, con los brazos más separados. De ellos salen `icon.ico` (la de 32 va la primera, que es la que Tauri usa en la ventana y la bandeja) y `docs/media/icono-1024.png`, para Discord.
+
+## Actualizaciones automáticas
+
+`crates/update` busca una versión nueva en las publicaciones de GitHub, comprueba la firma del autor y la huella, la descarga y la pone al cerrar o al pulsar «Reiniciar ahora». Al abrir la nueva, una portada cuenta los cambios de [novedades.json](../ui/src/novedades.json).
+
+- **Probado:** con un servidor, una clave y un instalador de mentira, desde que la encuentra hasta que se cierra y lo ejecuta. También la portada de novedades.
+- **Apagadas de momento.** Faltan dos cosas del usuario: crear la clave con `scripts\firma.ps1 -Crear` y un sitio público, porque el repositorio es privado.
+- **Sin probar:** una actualización con el instalador de verdad, y [version.ps1](../scripts/version.ps1) entero, que necesita la clave.
+- La copia del proyecto avisa, pero no se instala sola: eso lo hace la instalada.
+- La clave privada se guarda en `%USERPROFILE%\.fastify`, fuera del proyecto. Si se pierde, las copias ya instaladas no aceptarán más versiones.
+
+Para sacar una versión: subir el número en `Cargo.toml`, contar los cambios en `novedades.json`, ejecutar `scripts\version.ps1` y publicar lo que deja en `target\publicar` con la etiqueta `v<versión>`.
 
 ## Cifras medidas
 
@@ -163,6 +183,7 @@ Solo con piezas de mentira, en las pruebas automáticas: vídeo borrado y su rep
 ## Fallos conocidos
 
 - **Google frenó la conexión de casa** hacia las 03:00 del 27-12-2026, tras unas 300 búsquedas en 8 minutos, y hubo otro aviso suelto después. La app va ahora a menos de la mitad de ese ritmo y se para sola. Durante un rato, YouTube o Google podrían pedir un captcha.
+- El 28-12-2026, trayendo una lista de 99 a dos búsquedas por segundo, YouTube bloqueó a las 120 o así, en un minuto; a los 16 minutos ya contestaba. Las listas van ahora a una cada segundo y medio hasta 100 en 8 minutos, y después a una cada 4 segundos.
 - Con una conexión muy lenta (60 KB/s) YouTube contesta «demuestra que no eres un robot» y la canción no abre. A 300 KB/s va bien.
 - yt-dlp avisa de que funcionar sin un motor de JavaScript dejará de valer algún día.
 - YouTube da los artistas en inglés («UMEDA CYPHER») y LRCLIB puede tenerlos con el original («梅田サイファー»). Si no hay letra segura, la app pregunta a YouTube el nombre original, lo guarda y busca otra vez. Sin confirmar el artista, una letra solo se ofrece como dudosa.

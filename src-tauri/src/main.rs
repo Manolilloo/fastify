@@ -4,8 +4,11 @@
 mod folder;
 
 use mp_core::{ErrorKind, SourceError};
+use mp_discord::{Listening, Presence};
 use mp_engine::{App, Command, Event, Paths, PlayerState, Status};
 use mp_keys::{Card, Cover, Key, MediaKeys};
+use mp_sources::http::RealHttp;
+use mp_update::{Order, Updater};
 use std::{
     path::PathBuf,
     sync::{Arc, Mutex, OnceLock},
@@ -20,6 +23,7 @@ use tauri::{
 };
 
 type Shared = Arc<OnceLock<App>>;
+type Updates = Arc<OnceLock<Updater>>;
 
 /// Única puerta de la interfaz: una orden de la lista cerrada de `docs/API.md`.
 #[tauri::command]
@@ -71,6 +75,8 @@ enum WindowAction {
     Close,
     /// Sigue al ratón hasta que se suelta.
     Drag,
+    Fill,
+    Unfill,
 }
 
 #[tauri::command]
@@ -81,6 +87,8 @@ fn window(w: WebviewWindow, action: WindowAction) -> tauri::Result<()> {
         WindowAction::Maximize => w.maximize(),
         WindowAction::Close => w.close(),
         WindowAction::Drag => w.start_dragging(),
+        WindowAction::Fill => w.set_fullscreen(true),
+        WindowAction::Unfill => w.set_fullscreen(false),
     }
 }
 
@@ -214,7 +222,71 @@ impl Shown {
     }
 }
 
-fn setup(h: &AppHandle, shared: &Shared) -> Result<(), Box<dyn std::error::Error>> {
+/// El número público de «Fastify» en discord.com/developers. No es una clave.
+const DISCORD_APP: &str = "1586925928217575470";
+fn discord_app() -> Option<String> {
+    let id = std::env::var("MP_DISCORD_APP").unwrap_or_else(|_| DISCORD_APP.into());
+    (!id.is_empty() && std::env::var_os("MP_NO_KEYS").is_none()).then_some(id)
+}
+
+/// Sin número no se puede enseñar nada, y el ajuste no sale.
+#[tauri::command]
+fn has_discord() -> bool {
+    discord_app().is_some()
+}
+
+/// De dónde salen las versiones nuevas. Tiene que ser público: la app no lleva ninguna contraseña.
+const RELEASES: &str = "https://github.com/Manolilloo/fastify/releases";
+/// La parte pública de la clave que las firma. La crea `scripts/firma.ps1`; vacía, no hay actualizaciones.
+const SIGNER: &str = include_str!("../firma.pub");
+
+fn order(p: &Paths) -> Order {
+    let installed = cfg!(feature = "instalada");
+    let mut o = Order::new(RELEASES, mp_update::key(SIGNER), p.data.join("actualizacion"), env!("CARGO_PKG_VERSION"), installed);
+    // Para probarlas desde el proyecto, con otro sitio y otra clave. La instalada no lo mira.
+    if !installed && let (Ok(from), Ok(key)) = (std::env::var("MP_UPDATE_SOURCE"), std::env::var("MP_UPDATE_KEY")) {
+        (o.source, o.key, o.installed) = (from, mp_update::key(&key), true);
+        o.first = std::time::Duration::from_secs(4);
+    } else if p.no_update {
+        o.key = None;
+    }
+    o
+}
+
+#[tauri::command]
+fn update_state(u: State<'_, Updates>) -> Option<mp_update::Status> {
+    u.get().map(Updater::status)
+}
+#[tauri::command]
+fn update_check(u: State<'_, Updates>) {
+    if let Some(u) = u.get() {
+        u.check_now();
+    }
+}
+/// Abre el instalador y se cierra; él vuelve a abrir la app.
+#[tauri::command]
+async fn update_restart(h: AppHandle, u: State<'_, Updates>) -> Result<(), String> {
+    let u = u.inner().clone();
+    let r = tauri::async_runtime::spawn_blocking(move || u.get().ok_or("La app aún está abriendo.")?.install(true));
+    r.await.map_err(|e| e.to_string())??;
+    h.exit(0);
+    Ok(())
+}
+
+/// Como Spotify: en pausa no se está escuchando nada.
+fn listening(s: &PlayerState) -> Option<Listening> {
+    let x = s.song.as_ref().filter(|_| matches!(s.status, Status::Playing | Status::Loading))?;
+    Some(Listening {
+        title: x.title.clone(),
+        artist: x.artist_line(),
+        album: x.album.as_ref().map(|a| a.name.clone()).unwrap_or_default(),
+        cover: x.cover.clone(),
+        position_ms: s.clock.position() as u32,
+        duration_ms: s.duration_ms.or(x.duration_ms),
+    })
+}
+
+fn setup(h: &AppHandle, shared: &Shared, updates: &Updates) -> Result<(), Box<dyn std::error::Error>> {
     let k = shared.clone();
     // En una copia de prueba las teclas siguen siendo de la app de verdad.
     let wanted = std::env::var_os("MP_NO_KEYS").is_none();
@@ -232,15 +304,24 @@ fn setup(h: &AppHandle, shared: &Shared) -> Result<(), Box<dyn std::error::Error
     });
     let shown = keys.and_then(Result::ok).map(|keys| Mutex::new(Shown { keys, card: None }));
     let (out, s) = (h.clone(), shared.clone());
-    let app = App::open(&paths(h)?, move |e| {
+    let discord = discord_app().map(|id| Presence::new(&id));
+    let places = paths(h)?;
+    let app = App::open(&places, move |e| {
         if let (Event::Player { state }, Some(shown)) = (&e, &shown) {
             let mut w = shown.lock().unwrap_or_else(|e| e.into_inner());
             w.update(state, |id| s.get()?.file_cover(id).map(|c| c.0));
+        }
+        if let (Event::Player { state }, Some(d), Some(a)) = (&e, &discord, s.get()) {
+            d.show(listening(state).filter(|_| a.settings().discord));
         }
         let _ = out.emit("mp", &e);
     })
     .map_err(|e| e.to_string())?;
     let _ = shared.set(app);
+    let (s, out) = (shared.clone(), h.clone());
+    let wanted = move || s.get().is_some_and(|a| a.settings().updates);
+    let updater = Updater::start(order(&places), Arc::new(RealHttp::default()), wanted, move |st| drop(out.emit("update", st)));
+    let _ = updates.set(updater);
 
     let item = |id: &str, t: &str| MenuItem::with_id(h, id, t, true, None::<&str>);
     let menu = Menu::with_items(
@@ -278,7 +359,8 @@ fn send(s: &Shared, c: Command) {
 
 fn main() {
     let shared: Shared = Arc::default();
-    let (s, c) = (shared.clone(), shared.clone());
+    let (s, c, v) = (shared.clone(), shared.clone(), shared.clone());
+    let updates: Updates = Arc::default();
     let mut context = tauri::generate_context!();
     // Con otros datos es otra app: puede estar abierta a la vez que la normal.
     if std::env::var_os("MP_DATA").is_some() {
@@ -294,7 +376,17 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|h, _, _| open_window(h)))
         .manage(shared.clone())
         .manage(Big::default())
-        .invoke_handler(tauri::generate_handler![api, window, mini, pick_folder])
+        .manage(updates.clone())
+        .invoke_handler(tauri::generate_handler![
+            api,
+            window,
+            mini,
+            pick_folder,
+            has_discord,
+            update_state,
+            update_check,
+            update_restart
+        ])
         // Portadas incrustadas en archivos propios: http://cover.localhost/<número de canción>
         .register_asynchronous_uri_scheme_protocol("cover", move |_, r, done| {
             let (c, id) = (c.clone(), r.uri().path().trim_matches('/').parse::<i64>());
@@ -306,6 +398,21 @@ fn main() {
                 };
                 let r = Response::builder().status(status).header("Content-Type", kind).header("Cache-Control", "max-age=86400");
                 done.respond(r.body(body).unwrap_or_default());
+            });
+        })
+        // El videoclip mudo de una canción, a trozos: http://clip.localhost/<número de canción>
+        .register_asynchronous_uri_scheme_protocol("clip", move |_, r, done| {
+            let (v, id) = (v.clone(), r.uri().path().trim_matches('/').parse::<i64>());
+            let range =
+                r.headers().get("Range").and_then(|h| h.to_str().ok()?.strip_prefix("bytes=")?.split('-').next()?.parse().ok());
+            tauri::async_runtime::spawn_blocking(move || {
+                let Some(p) = id.ok().and_then(|id| v.get()?.clip_part(id, range.unwrap_or(0))) else {
+                    return done.respond(Response::builder().status(404).body(Vec::new()).unwrap_or_default());
+                };
+                let to = p.from + p.bytes.len() as u64;
+                let r = Response::builder().status(206).header("Content-Type", p.kind).header("Accept-Ranges", "bytes");
+                let r = r.header("Content-Range", format!("bytes {}-{}/{}", p.from, to.saturating_sub(1), p.total));
+                done.respond(r.header("Content-Length", p.bytes.len()).body(p.bytes).unwrap_or_default());
             });
         })
         .on_window_event({
@@ -322,7 +429,10 @@ fn main() {
                 }
             }
         })
-        .setup(move |a| setup(a.handle(), &s))
+        .setup({
+            let u = updates.clone();
+            move |a| setup(a.handle(), &s, &u)
+        })
         .build(context)
         .expect("no se puede arrancar")
         .run(move |_, e| match e {
@@ -332,7 +442,27 @@ fn main() {
                 if let Some(a) = shared.get() {
                     a.close();
                 }
+                // Lo descargado se pone ahora, que no molesta. Si ya se ha pedido con el botón, no se repite.
+                if let Some(u) = updates.get().filter(|u| u.may_install_alone()) {
+                    let _ = u.install(false);
+                }
             }
             _ => {}
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// La interfaz sabe por ahí qué versión es: si no coincide, no enseñaría las novedades.
+    #[test]
+    fn the_news_are_about_this_version() {
+        let news: serde_json::Value = serde_json::from_str(include_str!("../../ui/src/novedades.json")).unwrap();
+        assert_eq!(news[0]["version"], env!("CARGO_PKG_VERSION"));
+        for n in news.as_array().unwrap().iter().flat_map(|e| e["items"].as_array().unwrap()) {
+            assert!(matches!(n["kind"].as_str(), Some("new" | "better" | "fixed" | "gone")), "{n}");
+        }
+        assert!(SIGNER.trim().is_empty() || mp_update::key(SIGNER).is_some());
+    }
 }

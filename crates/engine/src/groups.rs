@@ -211,6 +211,11 @@ fn short(title: &str) -> &str {
     }
 }
 
+/// Dos versiones de la misma canción darían dos filas con el mismo nombre.
+fn same_song(a: &Because, b: &Because) -> bool {
+    short(&a.title).to_lowercase() == short(&b.title).to_lowercase() && a.artist.to_lowercase() == b.artist.to_lowercase()
+}
+
 /// Todo en orden, sin lo que ya ha escuchado o guardado desde que se preparó.
 pub fn groups(lib: &Library, stock: Stock, suggestions: &[Suggestion], again: Vec<Song>) -> Vec<Group> {
     let color = |c: Option<&str>| c.and_then(|c| lib.color(c).ok().flatten());
@@ -222,8 +227,10 @@ pub fn groups(lib: &Library, stock: Stock, suggestions: &[Suggestion], again: Ve
     for s in suggestions {
         let Some(b) = &s.because else { continue };
         let c = Card::Track { track: s.track.clone(), color: s.color.clone() };
-        match why.iter_mut().find(|w| w.0.id == b.id) {
-            Some(w) => w.1.push(c),
+        match why.iter_mut().find(|w| w.0.id == b.id || same_song(&w.0, b)) {
+            Some(w) if w.0.id == b.id => w.1.push(c),
+            // La misma canción guardada dos veces: con una fila basta.
+            Some(_) => {}
             None => why.push((b.clone(), vec![c])),
         }
     }

@@ -1,5 +1,6 @@
 <!-- Ajustes. Los de aspecto se guardan en este ordenador y se ven al momento. -->
 <script lang="ts">
+  import { invoke } from "@tauri-apps/api/core";
   import { api, app, bytes, coverOf, loadSound, now } from "../lib/api.svelte";
   import { current, eq, setOn } from "../lib/eq.svelte";
   import { setDelay, words } from "../lib/lyrics.svelte";
@@ -12,6 +13,7 @@
   import { describe } from "../lib/sound";
   import { later, toast } from "../lib/toast.svelte";
   import type { Info, Settings } from "../lib/types";
+  import { check, readNews, restart, status, up } from "../lib/updates.svelte";
   import Bi from "../parts/Bi.svelte";
   import Btn from "../parts/Btn.svelte";
   import Slider from "../parts/Slider.svelte";
@@ -29,6 +31,8 @@
   };
   load();
   loadSound();
+  // Con cascos no sirve de nada, y estar ahí hacía creer que sí.
+  const receiver = $derived(!!s && s.atmos_direct !== undefined && (s.atmos_direct || app.sound?.spatial !== "atmos_headphones"));
   const save = () => api("set_settings", { settings: s });
   const src = $derived(now() ? coverOf(now()!, true) : scene.spare);
   const pct = (v: number) => `${Math.round(v * 100)} %`;
@@ -47,7 +51,9 @@
     folders = folders.filter((x) => x !== f);
     later("Carpeta fuera de la biblioteca. Los archivos siguen donde estaban", "carpeta", () => api("remove_folder", { path: f }), () => { folders = [...folders, f]; });
   }
-  const piece = $derived(!info ? "" : info.audio.Err ? `Falta la pieza del sonido: ${info.audio.Err}` : info.ytdlp.Err ? `Falta la pieza de YouTube: ${info.ytdlp.Err}` : `Pieza de YouTube ${info.ytdlp.Ok}`);
+  const piece = $derived(!info ? "" : info.audio.Err ? `Falta la pieza del sonido: ${info.audio.Err}` : info.ytdlp.Err ? `Falta la pieza de YouTube: ${info.ytdlp.Err}` : `Pieza de YouTube ${info.ytdlp.Ok}.`);
+  let hasDiscord = $state(false);
+  invoke<boolean>("has_discord").then((v) => (hasDiscord = v), () => {});
 </script>
 
 {#snippet row(t: string, p: string, c: Snippet)}<div class="aj"><div><b>{t}</b>{#if p}<p>{p}</p>{/if}</div>{@render c()}</div>{/snippet}
@@ -83,7 +89,9 @@
     </section>
     <section id="a-lyrics"><h2>Letras</h2>
       {#snippet s2()}<p class="verso" lang={prefs.roman === "sola" ? undefined : "ja"}>{#if prefs.roman === "sola"}Yoru no suizokukan{:else}<span class="pal"><ruby>夜<rt>よる</rt></ruby>{#if prefs.roman === "debajo"}<span class="lat">yoru</span>{/if}</span><span class="pal">の{#if prefs.roman === "debajo"}<span class="lat">no</span>{/if}</span><span class="pal"><ruby>水族館<rt>すいぞくかん</rt></ruby>{#if prefs.roman === "debajo"}<span class="lat">suizokukan</span>{/if}</span>{/if}</p>{/snippet}{@render sample(s2)}
-      {#snippet mode()}<Tabs tabs={[["nada", "Portada"], ["una", "Un verso"], ["toda", "Letra entera"]]} value={prefs.lyrics} label="Modo cine" onpick={set("lyrics")} />{/snippet}{@render row("Al abrir el modo cine", "Si la canción no tiene letra, se ve la portada.", mode)}
+      {#snippet mode()}<Tabs tabs={[["toda", "Letra entera"], ["una", "Un verso"], ["nada", "Sin letra"]]} value={prefs.lyrics} label="Modo cine" onpick={set("lyrics")} />{/snippet}{@render row("Al abrir el modo cine", "", mode)}
+      {#snippet art()}<Tabs tabs={[["vinilo", "Un vinilo"], ["carta", "La tarjeta"]]} value={prefs.art} label="Cuando no hay letra" onpick={set("art")} />{/snippet}{@render row("Cuando no hay letra", "Lo que se ve en el modo cine.", art)}
+      {#snippet clip()}<Switch on={prefs.clip} label="Videoclip en la tarjeta" onset={set("clip")} />{/snippet}{@render row("Videoclip en la tarjeta", "Mudo, si el artista tiene uno. Gasta unos 5 MB por minuto de vídeo, y con Bajo consumo no se pone.", clip)}
       {#snippet roman()}<Tabs tabs={[["no", "Original"], ["debajo", "Las dos"], ["sola", "Romanizada"]]} value={prefs.roman} label="Japonés y coreano" onpick={set("roman")} />{/snippet}{@render row("Japonés y coreano", "Romanizada quita su escritura y deja solo cómo suena.", roman)}
       {#if prefs.roman !== "sola"}{#snippet furi()}<Switch on={prefs.furigana} label="Furigana" onset={set("furigana")} />{/snippet}{@render row("Furigana", "La lectura en kana encima de los kanji.", furi)}{/if}
       {#snippet face()}<Tabs tabs={[["normal", "Normal"], ["ancha", "Redonda"], ["serifa", "Con remates"]]} value={prefs.face} label="Tipo de letra" onpick={set("face")} />{/snippet}{@render row("Tipo de letra", "", face)}
@@ -95,12 +103,15 @@
     </section>
     <section id="a-sound"><h2>Sonido</h2>
       {#if eq.ready}{#snippet equal()}<Btn i="eq" onclick={() => (ui.eq = true)}>Abrirlo</Btn><Switch on={eq.enabled} label="Ecualizador" onset={setOn} />{/snippet}{@render row("Ecualizador", eq.enabled ? `Encendido${current() ? `, con «${current()!.name}»` : ", a tu gusto"}. También en la barra o con Ctrl+E.` : "Apagado. También en la barra o con Ctrl+E.", equal)}{/if}
+      {#if s?.max_volume !== undefined}{#snippet top()}<span class="val">{pct(s!.max_volume!)}</span><Slider label="Volumen máximo" value={s!.max_volume!} min={0.1} max={1} text={pct(s!.max_volume!)} onset={(v) => (s!.max_volume = Math.round(v * 50) / 50)} ondone={save} />{/snippet}{@render row("Volumen máximo", "Hasta dónde llega la barra de abajo. Bájalo si te suena demasiado fuerte, y súbelo si con tus altavoces se queda corto.", top)}{/if}
+      {#if s?.surround !== undefined}{#snippet round()}<Tabs tabs={[["off", "Apagado"], ["soft", "Suave"], ["wide", "Amplio"]]} value={s!.surround!} label="Sonido envolvente" onpick={(v) => { s!.surround = v; save().then(() => setTimeout(loadSound, 700)); }} />{/snippet}{@render row("Sonido envolvente", "Reparte la canción a tu alrededor, sobre todo con cascos. Se oye al momento.", round)}{/if}
       {#if s && s.autoplay !== undefined}{#snippet auto()}<Switch on={s!.autoplay!} label="Seguir con música parecida" onset={(v) => { s!.autoplay = v; save(); }} />{/snippet}{@render row("Seguir con música parecida", "Cuando se acaba lo que has puesto.", auto)}{/if}
+      {#if s?.discord !== undefined && hasDiscord}{#snippet dis()}<Switch on={s!.discord!} label="Enseñarlo en Discord" onset={(v) => { s!.discord = v; save(); }} />{/snippet}{@render row("Enseñarlo en Discord", "Si está abierto, tu perfil dice «Escuchando Fastify» con la canción, el artista y por dónde va. En pausa se quita.", dis)}{/if}
       {#snippet dev()}<Btn onclick={out}><span class="corta" style="max-width:16rem">{speaker}</span></Btn>{/snippet}{@render row("Sale por", "", dev)}
       {#snippet late()}<span class="val">{Math.round(words.delay)} ms</span><Slider label="Retraso de la salida" value={words.delay} max={600} step={0.02} text="{Math.round(words.delay)} milisegundos" onset={(v) => (words.delay = Math.round(v / 10) * 10)} ondone={() => setDelay(words.delay)} />{/snippet}
       {@render row("Retraso de esta salida", "Los auriculares Bluetooth suenan un poco tarde. Muévelo hasta que la letra vaya con la voz; se recuerda para cada salida.", late)}
-      {#if app.sound}{#snippet spatial()}{/snippet}{@render row("Sonido espacial", describe(), spatial)}{/if}
-      {#if s && s.atmos_direct !== undefined}{#snippet raw()}<Switch on={s!.atmos_direct!} label="Mandar Dolby Atmos sin tocar" onset={(v) => { s!.atmos_direct = v; save(); }} />{/snippet}{@render row("Mandar Dolby Atmos sin tocar", "Solo para un receptor, tele o barra con Dolby Atmos, y solo con archivos tuyos que lo lleven. Mientras suenan, los demás programas se quedan sin esa salida. Si tu equipo no puede, la canción suena normal. Vale desde la siguiente.", raw)}{/if}
+      {#if app.sound}{#snippet spatial()}{/snippet}{@render row("Lo que hace Windows", describe(), spatial)}{/if}
+      {#if receiver}{#snippet raw()}<Switch on={s!.atmos_direct!} label="Mandar Dolby Atmos sin tocar" onset={(v) => { s!.atmos_direct = v; save(); }} />{/snippet}{@render row("Mandar Dolby Atmos sin tocar", "Solo para un receptor, tele o barra con Dolby Atmos, y solo con archivos tuyos que lo lleven. Mientras suenan, los demás programas se quedan sin esa salida. Si tu equipo no puede, la canción suena normal. Vale desde la siguiente.", raw)}{/if}
     </section>
     <section id="a-space"><h2>Espacio y carpetas</h2>
       {#if s}{#snippet cache()}<span class="val" style="min-width:4.4rem">{bytes(s!.cache_mb * 2 ** 20)}</span><Slider label="Memoria de lo escuchado" value={s!.cache_mb} min={100} max={8192} text={bytes(s!.cache_mb * 2 ** 20)} onset={(v) => (s!.cache_mb = Math.round(v / 50) * 50)} ondone={save} />{/snippet}{@render row("Memoria de lo escuchado", "Guarda lo último que ha sonado para no volver a pedirlo. Las descargas van aparte.", cache)}{/if}
@@ -113,7 +124,8 @@
       {#if s}{#snippet tray()}<Switch on={s!.close_to_tray} label="Seguir en la bandeja" onset={(v) => { s!.close_to_tray = v; save(); }} />{/snippet}{@render row("Al cerrar, seguir en la bandeja", "La música no se corta al cerrar la ventana.", tray)}{/if}
       {#snippet bring()}<Btn i="baja" onclick={() => go("import")}>Traer listas</Btn>{/snippet}{@render row("Traer listas de otra app", "", bring)}
       {#snippet hist()}<Btn onclick={() => later("Historial borrado", "borra", async () => { await api("clear_history"); await api("forget_search", { id: null }); }, () => {})}>Borrarlo</Btn>{/snippet}{@render row("Lo que has buscado y escuchado", "Solo está en este ordenador. De ahí sale Inicio.", hist)}
-      {#if info}<div class="aj"><div><b>Versión {info.version}</b><p>{piece}</p></div></div>{/if}
+      {#if s?.updates !== undefined}{#snippet fresh()}<Switch on={s!.updates!} label="Actualizarse sola" onset={(v) => { s!.updates = v; save(); }} />{/snippet}{@render row("Actualizarse sola", "Baja las versiones nuevas y las pone al cerrar, o cuando no suena nada y no estás haciendo nada.", fresh)}{/if}
+      {#if info}{#snippet ver()}<Btn onclick={readNews}>Novedades</Btn>{#if up.now?.phase === "ready"}<Btn kind="pri" onclick={restart}>Reiniciar y ponerla</Btn>{:else if up.now && up.now.phase !== "off"}<Btn disabled={["checking", "downloading", "installing"].includes(up.now.phase)} onclick={check}>Buscar</Btn>{/if}{/snippet}{@render row(`Versión ${info.version}`, [status(), piece].filter(Boolean).join(" "), ver)}{/if}
     </section>
   </div>
 </div>

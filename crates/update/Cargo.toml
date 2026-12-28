@@ -1,0 +1,17 @@
+[package]
+name = "mp-update"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+mp-core.workspace = true
+mp-sources.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.10"
+# La misma que ya usa la conexión segura: aquí comprueba quién ha firmado cada versión.
+ring = "0.17"
+
+[lints]
+workspace = true

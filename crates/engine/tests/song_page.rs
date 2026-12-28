@@ -26,6 +26,7 @@ fn prepare(t: &T) {
         all_songs: None,
         albums: vec![AlbumHit { id: "MPREdisco".into(), title: "Disco".into(), ..Default::default() }],
         singles: vec![],
+        ..Default::default()
     });
 }
 fn page(t: &T, args: Value) -> Value {
@@ -75,4 +76,47 @@ fn without_network_it_says_so_and_does_not_insist() {
     }
     assert_eq!(t.net.related_calls.lock().unwrap().len(), 1);
     assert!(t.app.call(json!({"cmd": "song_page", "args": {}})).is_err());
+}
+
+fn clip(id: &str, title: &str, who: &str, ms: u32) -> Track {
+    let artists = vec![ArtistRef { name: who.into(), id: None }];
+    Track { artists, video: true, duration_ms: (ms > 0).then_some(ms), ..track(id, title) }
+}
+fn clip_of(t: &T, song: i64) -> Value {
+    t.app.call(json!({"cmd": "clip", "args": {"song": song}})).unwrap()
+}
+
+#[test]
+fn the_clip_is_the_one_its_artist_uploaded() {
+    let t = T::new("clip");
+    prepare(&t);
+    let ids = t.app.remember(&[full("a", "Una"), full("b", "Dos"), clip("v", "Cuatro", "Otro", 200_000)]).unwrap();
+    t.net.artist.lock().unwrap().as_mut().unwrap().videos =
+        vec![clip("vivo", "Una (Live)", "Grupo", 0), clip("bueno", "Una (Official Video)", "Grupo", 0)];
+    *t.net.catalog.lock().unwrap() =
+        vec![clip("fan", "Dos", "Un fan", 200_000), clip("letra", "Grupo - Dos (Lyrics)", "Otro", 200_000)];
+    assert_eq!(t.app.clip(ids[0]).unwrap().unwrap().url, "http://x/bueno", "ni directos ni de otros");
+    assert_eq!(*t.net.searches.lock().unwrap(), 0, "la página del artista ya lo traía");
+    assert!(clip_of(&t, ids[1]).is_null());
+    // La que ya es un vídeo se enseña a sí misma, y va a la vez.
+    let own = clip_of(&t, ids[2]);
+    assert_eq!(own["synced"], true);
+    assert!(own["url"].is_null(), "el enlace no sale de la lógica");
+    let part = t.app.clip_part(ids[2], 1000).unwrap();
+    assert_eq!((part.from, part.total as usize), (1000, SIZE));
+    assert!(t.app.clip_part(ids[1], 0).is_none());
+    // Ni se vuelve a buscar ni se vuelve a abrir.
+    let (searches, opened) = (*t.net.searches.lock().unwrap(), t.net.resolved.lock().unwrap().len());
+    clip_of(&t, ids[0]);
+    assert!(clip_of(&t, ids[1]).is_null());
+    assert_eq!((*t.net.searches.lock().unwrap(), t.net.resolved.lock().unwrap().len()), (searches, opened));
+}
+
+#[test]
+fn without_network_there_is_no_clip_and_no_complaint() {
+    let t = T::new("clip-sin-red");
+    prepare(&t);
+    let id = t.app.remember(&[full("a", "Una")]).unwrap()[0];
+    *t.net.offline.lock().unwrap() = true;
+    assert!(clip_of(&t, id).is_null());
 }

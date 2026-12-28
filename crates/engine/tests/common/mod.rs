@@ -55,6 +55,8 @@ pub struct Net {
     /// Relacionadas de cada canción, y las que se han pedido.
     pub related: Mutex<HashMap<String, Vec<Track>>>,
     pub related_calls: Mutex<Vec<String>>,
+    /// Páginas que no son audio, por un trozo de su dirección.
+    pub pages: Mutex<HashMap<String, Vec<u8>>>,
     pub artist: Mutex<Option<ArtistPage>>,
     /// Por identificador; si no está, vale `artist`.
     pub artists: Mutex<HashMap<String, ArtistPage>>,
@@ -112,6 +114,9 @@ impl Net {
 }
 impl Http for Net {
     fn open(&self, r: &Request) -> Result<Response, SourceError> {
+        if let Some((_, page)) = self.pages.lock().unwrap().iter().find(|(k, _)| r.url.contains(k.as_str())) {
+            return Ok(Response { status: 200, headers: Vec::new(), body: Box::new(Cursor::new(page.clone())) });
+        }
         self.check()?;
         let Some((_, range)) = r.headers.iter().find(|h| h.0 == "Range") else {
             self.images.lock().unwrap().push(r.url.clone());
@@ -511,11 +516,13 @@ pub fn open(d: &Path, net: Arc<Net>) -> T {
         resolver: net.clone(),
         catalog: net.clone(),
         slow_catalog: net.clone(),
+        batch_catalog: net.clone(),
         lrclib: LrcLib::new(web.clone()).without_waiting(),
         gate: Arc::new(Gate::open()),
         update: Arc::new(|| Ok(None)),
         tool_version: Box::new(|| Ok("prueba".into())),
         slow_resolver: net.clone(),
+        pictures: net.clone(),
         free: {
             let n = net.clone();
             Arc::new(move |_| *n.free.lock().unwrap())

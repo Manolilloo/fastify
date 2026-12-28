@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*", "src-tauri"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 publish = false
 
@@ -15,6 +15,8 @@ mp-audio = { path = "crates/audio" }
 mp-library = { path = "crates/library" }
 mp-engine = { path = "crates/engine" }
 mp-keys = { path = "crates/keys" }
+mp-discord = { path = "crates/discord" }
+mp-update = { path = "crates/update" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 unicode-normalization = "0.1"

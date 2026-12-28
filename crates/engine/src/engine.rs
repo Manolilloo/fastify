@@ -10,6 +10,7 @@ use mp_audio::{
     AudioCache, CacheEvent,
     eq::Gains,
     player::{Clock, Device, Listener, Media, MediaKind, Player, PlayerEvent, Sound},
+    surround::Surround,
 };
 use mp_core::{
     ErrorKind, SourceError, SourceRef,
@@ -178,6 +179,12 @@ impl Engine {
     pub fn direct(&self, on: bool) {
         self.player.direct(on);
     }
+    pub fn surround(&self, s: Surround) {
+        self.player.surround(s);
+    }
+    pub fn ceiling(&self, max: f32) {
+        self.player.ceiling(max);
+    }
     pub fn sound(&self) -> Option<Sound> {
         self.player.sound()
     }
@@ -328,7 +335,7 @@ impl Actor {
         let later = lib.setting::<(Option<u64>, u32)>("position").filter(|p| p.0 == q.current().map(|i| i.uid));
         let resume_ms = later.map_or(resume_ms, |p| p.1);
         let autoplay = lib.setting::<Settings>("settings").unwrap_or_default().autoplay;
-        let volume = lib.setting("volume").unwrap_or(0.5f32).clamp(0.0, 1.0);
+        let volume = lib.setting("volume").unwrap_or(0.7f32).clamp(0.0, 1.0);
         let device = lib.setting::<Option<String>>("device").flatten();
         let check_at = (!d.timing.check.is_zero()).then(|| {
             let last: f64 = lib.setting("tool_checked").unwrap_or(0.0);
@@ -1281,5 +1288,6 @@ pub fn wanted(s: &Song) -> Wanted {
         album: s.album.as_ref().map(|a| a.name.clone()),
         duration_ms: s.duration_ms,
         isrc: s.isrc.clone(),
+        aliases: Vec::new(),
     }
 }

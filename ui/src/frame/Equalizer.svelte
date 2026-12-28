@@ -121,7 +121,7 @@
 </script>
 
 <svelte:window
-  onpointerdowncapture={(e) => { if (ui.eq && !(e.target as Element).closest("#eq,#barra,#menu,#avisos,.cuadro")) ui.eq = false; }}
+  onpointerdowncapture={(e) => { if (ui.eq && !(e.target as Element).closest("#eq,#barra,#opcine,#menu,#avisos,.cuadro")) ui.eq = false; }}
   onkeydowncapture={(e) => { if (e.key === "Escape" && ui.eq && !menu.now) { e.stopImmediatePropagation(); close(); } }} />
 
 <aside id="eq" class={["lam", "cajon", { apagado: !eq.enabled || direct() }]} aria-label="Ecualizador" inert={!ui.eq}>

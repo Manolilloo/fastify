@@ -2,6 +2,7 @@
 
 pub mod api;
 pub mod app;
+pub mod clips;
 pub mod color;
 pub mod downloads;
 pub mod engine;

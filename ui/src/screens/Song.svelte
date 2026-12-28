@@ -3,10 +3,11 @@
   import { tick, untrack } from "svelte";
   import { api, app, call, coverOf, isLiked, keyOf, lang, many, now, playing, same, time } from "../lib/api.svelte";
   import { download, enqueue, like, playOne, songMenu, toAlbum, toArtist, toTrack } from "../lib/actions.svelte";
-  import { albumCard, songCard, type CardProps } from "../lib/cards";
+  import { albumCard, once, songCard, type CardProps } from "../lib/cards";
   import { rise } from "../lib/motion";
   import { settle, type Place } from "../lib/nav.svelte";
   import type { Item, Song, SongPage } from "../lib/types";
+  import PlayIcon from "../parts/PlayIcon.svelte";
   import Bi from "../parts/Bi.svelte";
   import Card from "../parts/Card.svelte";
   import Header from "../parts/Header.svelte";
@@ -39,7 +40,7 @@
   const cols = $derived(w > 900 ? 2 : 1);
 </script>
 
-{#snippet cards(l: CardProps[])}{#each l as { key, ...x } (key)}<Card {...x} />{/each}{/snippet}
+{#snippet cards(l: CardProps[])}{#each once(l) as { key, ...x } (key)}<Card {...x} />{/each}{/snippet}
 
 <Header title={t.title} cover={coverOf(t, true)} kind="song">
   {#snippet meta()}
@@ -50,7 +51,7 @@
     {#if d?.plays}<span>La has puesto {many(d.plays, "vez", "veces")}</span>{/if}
   {/snippet}
   {#snippet acts()}
-    <button class="toca" aria-label={on && playing() ? "Pausa" : "Reproducir"} title={on && playing() ? "Pausa" : "Reproducir"} onclick={() => (on ? api("toggle") : playOne(t))}><Muda a="play" b="pausa" on={on && playing()} /></button>
+    <button class="toca" aria-label={on && playing() ? "Pausa" : "Reproducir"} title={on && playing() ? "Pausa" : "Reproducir"} onclick={() => (on ? api("toggle") : playOne(t))}><PlayIcon on={on && playing()} /></button>
     <Heart on={isLiked(t)} onclick={() => like(t)} />
     <Bi i="luego" t="Poner a continuación" onclick={() => enqueue([t], true)} />
     <Bi i="baja" t="Descargar" onclick={() => download([t])} />

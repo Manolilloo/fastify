@@ -5,6 +5,8 @@ use crate::{
     cache::{AudioCache, Canceller},
     eq::{self, Gains},
     player::{Clock, Device, Listener, Media, MediaKind, Player, PlayerEvent, Sound},
+    spatial::{Spatial, spatial},
+    surround::Surround,
 };
 use mp_core::{ErrorKind, SourceError};
 use std::{
@@ -22,11 +24,11 @@ use std::{
     time::Duration,
 };
 
-type Handle = *mut c_void;
-type OpenFn = unsafe extern "C" fn(*mut c_void, *mut c_char, *mut StreamInfo) -> c_int;
+pub(crate) type Handle = *mut c_void;
+pub(crate) type OpenFn = unsafe extern "C" fn(*mut c_void, *mut c_char, *mut StreamInfo) -> c_int;
 
 #[repr(C)]
-struct StreamInfo {
+pub(crate) struct StreamInfo {
     cookie: *mut c_void,
     read: Option<unsafe extern "C" fn(*mut c_void, *mut c_char, u64) -> i64>,
     seek: Option<unsafe extern "C" fn(*mut c_void, i64) -> i64>,
@@ -35,8 +37,8 @@ struct StreamInfo {
     cancel: Option<unsafe extern "C" fn(*mut c_void)>,
 }
 #[repr(C)]
-struct Event {
-    id: c_int,
+pub(crate) struct Event {
+    pub(crate) id: c_int,
     error: c_int,
     userdata: u64,
     data: *mut c_void,
@@ -86,9 +88,9 @@ const EQ_PACE: Duration = Duration::from_millis(5);
 
 macro_rules! api {
     ($($field:ident = $name:literal : fn($($t:ty),*) $(-> $r:ty)?;)*) => {
-        struct Api { $($field: unsafe extern "C" fn($($t),*) $(-> $r)?,)* _lib: libloading::Library }
+        pub(crate) struct Api { $(pub(crate) $field: unsafe extern "C" fn($($t),*) $(-> $r)?,)* _lib: libloading::Library }
         impl Api {
-            unsafe fn load(path: &Path) -> Result<Self, libloading::Error> {
+            pub(crate) unsafe fn load(path: &Path) -> Result<Self, libloading::Error> {
                 // SAFETY: el llamador garantiza que es libmpv; las firmas son las de client.h y stream_cb.h.
                 unsafe {
                     let lib = libloading::Library::new(path)?;
@@ -132,6 +134,11 @@ struct Shared {
     eq: Mutex<Equalizer>,
     /// Los archivos con Dolby Atmos, sin tocar hacia el equipo.
     direct: AtomicBool,
+    surround: Mutex<Surround>,
+    /// Suena por Windows: solo entonces importa si le pone sonido espacial.
+    windows: bool,
+    /// El volumen que quiere el usuario y cuánto es el máximo.
+    level: Mutex<(f32, f32)>,
     /// Un filtro más, al final: para medir.
     #[cfg(test)]
     tail: Mutex<Option<String>>,
@@ -149,6 +156,11 @@ struct Equalizer {
     base: Option<Gains>,
     /// Lo que suena va directo al equipo: sin filtros, que no lo entenderían.
     bypass: bool,
+    /// El sonido envolvente, listo para poner, y el que hay puesto.
+    round: Option<String>,
+    put: Option<String>,
+    /// Lo que suena ya trae más de dos canales: no hay nada que repartir.
+    many: bool,
     /// Pasos que faltan para empezar a moverlos.
     wait: u32,
     /// Hay un hilo moviéndolos.
@@ -260,6 +272,9 @@ impl Mpv {
                 quit: AtomicBool::new(false),
                 eq: Mutex::default(),
                 direct: AtomicBool::new(false),
+                surround: Mutex::default(),
+                windows: out == Output::Windows,
+                level: Mutex::new((1.0, 1.0)),
                 #[cfg(test)]
                 tail: Mutex::default(),
             })
@@ -377,6 +392,18 @@ impl Shared {
     }
     /// Con la canción abierta y antes de descodificar: es cuando se decide si va sin tocar.
     fn opened(&self) {
+        // La portada de dentro del archivo también cuenta como pista: hay que buscar la de sonido.
+        let track = |i: u32, k: &str| self.string(&format!("track-list/{i}/{k}"));
+        let count = self.number("track-list/count").unwrap_or(0.0) as u32;
+        let audio = (0..count).find(|&i| track(i, "type").as_deref() == Some("audio"));
+        let channels = audio.and_then(|i| self.number(&format!("track-list/{i}/demux-channel-count")));
+        if channels.is_some_and(|n| n > 2.0) {
+            let mut e = lock(&self.eq);
+            e.many = true;
+            if e.put.is_some() {
+                self.chain(&mut e);
+            }
+        }
         if !self.direct.load(Ordering::Acquire) {
             return;
         }
@@ -385,10 +412,7 @@ impl Shared {
             Some(MediaKind::File(p)) => p,
             _ => return,
         };
-        // La portada de dentro del archivo también cuenta como pista: hay que buscar la de sonido.
-        let track = |i: u32, k: &str| self.string(&format!("track-list/{i}/{k}"));
-        let count = self.number("track-list/count").unwrap_or(0.0) as u32;
-        let codec = (0..count).find(|&i| track(i, "type").as_deref() == Some("audio")).and_then(|i| track(i, "codec"));
+        let codec = audio.and_then(|i| track(i, "codec"));
         if !matches!(codec.as_deref(), Some("eac3" | "truehd")) || !self.profile(&file).is_some_and(|p| is_atmos(&p)) {
             return;
         }
@@ -480,12 +504,13 @@ fn parse_devices(json: &str) -> Vec<Device> {
 impl Shared {
     fn chain(&self, e: &mut Equalizer) {
         if e.bypass {
-            (e.cut, e.base) = (false, None);
+            (e.cut, e.base, e.put) = (false, None, None);
             self.set("af", "");
             return;
         }
         e.cut |= e.now.is_some();
-        let parts = [e.cut.then(|| eq::CUT.to_string()), e.now.map(|g| g.chain())];
+        e.put = e.round.clone().filter(|_| !e.many);
+        let parts = [e.cut.then(|| eq::CUT.to_string()), e.now.map(|g| g.chain()), e.put.clone()];
         let af: Vec<String> = parts.into_iter().flatten().collect();
         #[cfg(test)]
         let af: Vec<String> = af.into_iter().chain(lock(&self.tail).clone()).collect();
@@ -496,10 +521,24 @@ impl Shared {
     /// Pone la cadena con los valores de ahora si nació con otros. Se oye si está sonando: solo cuando ya hay un corte.
     fn refresh(&self) {
         let mut e = lock(&self.eq);
-        if e.now != e.base || e.cut && e.now.is_none() {
+        let round = e.round.as_ref().filter(|_| !e.many) != e.put.as_ref();
+        if e.now != e.base || e.cut && e.now.is_none() || round && !e.bypass {
             e.cut = false;
             self.chain(&mut e);
         }
+    }
+
+    /// Prepara el sonido envolvente para la salida de ahora. Se mira en cada canción: Windows no avisa si lo cambian.
+    fn place(&self) {
+        let s = *lock(&self.surround);
+        let device = self.string("audio-device").filter(|d| d != "auto");
+        // Preguntar a Windows cuesta un poco: solo si va a servir.
+        let by = if s != Surround::Off && self.windows { spatial(device.as_deref()) } else { Spatial::Off };
+        lock(&self.eq).round = s.chain(by);
+    }
+    fn level(&self) {
+        let (v, max) = *lock(&self.level);
+        self.set("volume", &format!("{:.2}", (v * max).clamp(0.0, 1.0) * 100.0));
     }
 
     /// De qué largo son los trozos.
@@ -622,7 +661,18 @@ impl Player for Mpv {
         self.shared.command(&["seek", &format!("{:.3}", ms as f64 / 1000.0), "absolute+exact"]);
     }
     fn volume(&self, v: f32) {
-        self.shared.set("volume", &format!("{:.1}", v.clamp(0.0, 1.0) * 100.0));
+        lock(&self.shared.level).0 = v.clamp(0.0, 1.0);
+        self.shared.level();
+    }
+    fn ceiling(&self, max: f32) {
+        lock(&self.shared.level).1 = max.clamp(0.0, 1.0);
+        self.shared.level();
+    }
+    fn surround(&self, s: Surround) {
+        if std::mem::replace(&mut *lock(&self.shared.surround), s) != s {
+            self.shared.place();
+            self.shared.refresh();
+        }
     }
     fn stop(&self) {
         *lock(&self.shared.next) = None;
@@ -632,8 +682,9 @@ impl Player for Mpv {
         self.shared.devices()
     }
     fn set_device(&self, id: Option<&str>) {
-        self.shared.refresh();
         self.shared.set("audio-device", id.unwrap_or("auto"));
+        self.shared.place();
+        self.shared.refresh();
     }
     fn equalizer(&self, g: Option<Gains>) {
         let mut e = lock(&self.shared.eq);
@@ -736,7 +787,11 @@ fn pump(s: &Shared, out: &Listener) {
                 if e.userdata == OPENED {
                     s.opened();
                 } else {
-                    lock(&s.eq).bypass = false;
+                    {
+                        let mut e = lock(&s.eq);
+                        (e.bypass, e.many) = (false, false);
+                    }
+                    s.place();
                     s.refresh();
                 }
                 // SAFETY: se contesta una vez a cada aviso.
@@ -891,7 +946,7 @@ unsafe extern "C" fn cancel_stream(cookie: *mut c_void) {
 mod atmos;
 #[cfg(test)]
 #[path = "eq_measure.rs"]
-mod measure;
+pub(crate) mod measure;
 
 #[cfg(test)]
 mod tests {

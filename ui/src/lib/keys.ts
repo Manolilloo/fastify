@@ -5,7 +5,8 @@ import { finder } from "./finder.svelte";
 import { back, forward, ui } from "./nav.svelte";
 import { jumpBy, next, previous } from "./player";
 import { prefs } from "./prefs.svelte";
-import { setMini } from "./window";
+import { toggleSide } from "./side.svelte";
+import { setFull, setMini } from "./window";
 
 const MODES = ["nada", "una", "toda"] as const;
 export function keys(e: KeyboardEvent) {
@@ -21,6 +22,7 @@ export function keys(e: KeyboardEvent) {
     if (k === "j") return run(() => { ui.eq = false; ui.queue = !ui.queue; });
     if (k === "e" && eq.ready) return run(() => { ui.queue = false; ui.eq = !ui.eq; });
     if (k === "m") return run(() => setMini("square"));
+    if (k === "d") return run(toggleSide);
     if (k === "f" || k === "k") return run(() => finder.box?.focus());
     if (typing) return;
     if (k === "l") return run(() => { if (ui.music) prefs.lyrics = MODES[(MODES.indexOf(prefs.lyrics) + 1) % 3]; else ui.music = true; });
@@ -35,6 +37,8 @@ export function keys(e: KeyboardEvent) {
     if (e.key === "ArrowRight") run(forward);
     return;
   }
+  if (e.key === "F11") return run(() => { setFull(!ui.full); if (ui.full) ui.music = true; });
+  if (e.key === "Escape" && ui.full) return setFull(false);
   if (e.key === "Escape" && ui.music) return void (ui.music = false);
   if (typing || e.metaKey) return;
   if (e.key === " " && !t.closest?.("button,a")) return run(() => api("toggle"));

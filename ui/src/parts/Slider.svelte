@@ -1,13 +1,15 @@
 <!-- Deslizador: progreso, volumen y ajustes. `value` va de `min` a `max`; `onset` lo recibe mientras se arrastra y `ondone` al soltar. -->
 <script lang="ts">
   import type { Snippet } from "svelte";
-  let { value, min = 0, max = 1, step = 0.05, label, text, class: c = "desl", onset, ondone, onhover, children }: {
+  let { value, min = 0, max = 1, step = 0.05, label, text, class: c = "desl", up = false, onset, ondone, onhover, children }: {
     value: number; min?: number; max?: number; step?: number; label: string; text?: string; class?: string;
+    /** De pie: el máximo, arriba. */
+    up?: boolean;
     onset: (v: number) => void; ondone?: (v: number) => void; onhover?: (v: number) => void; children?: Snippet;
   } = $props();
   let held = $state(false);
   const part = $derived(max > min ? Math.max(0, Math.min(1, (value - min) / (max - min))) : 0);
-  const at = (e: PointerEvent) => { const q = (e.currentTarget as Element).getBoundingClientRect(); return min + Math.max(0, Math.min(1, (e.clientX - q.left) / q.width)) * (max - min); };
+  const at = (e: PointerEvent) => { const q = (e.currentTarget as Element).getBoundingClientRect(); const k = up ? (q.bottom - e.clientY) / q.height : (e.clientX - q.left) / q.width; return min + Math.max(0, Math.min(1, k)) * (max - min); };
   let last = 0;
   const set = (v: number) => onset((last = v));
   function key(e: KeyboardEvent) {
@@ -20,7 +22,7 @@
   }
 </script>
 
-<div class={c} role="slider" tabindex="0" aria-label={label} aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(part * 100)} aria-valuetext={text}
+<div class={c} role="slider" tabindex="0" aria-orientation={up ? "vertical" : "horizontal"} aria-label={label} aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(part * 100)} aria-valuetext={text}
   data-noarrastra data-agarra={held || undefined} style:--v={part}
   onpointerdown={(e) => { if (e.button) return; e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); held = true; set(at(e)); }}
   onpointermove={(e) => { const v = at(e); if (held) set(v); onhover?.(v); }}

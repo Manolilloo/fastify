@@ -1,11 +1,11 @@
 <!-- Un artista: lo más escuchado, sus discos y lo que hay suyo en la biblioteca. -->
 <script lang="ts">
   import { tick } from "svelte";
-  import { api, app, call, coverOf, keyOf, many, sentence, sized } from "../lib/api.svelte";
-  import { albumGroup, groupMenu, library, play } from "../lib/actions.svelte";
+  import { api, app, coverOf, keyOf, many, sentence, sized } from "../lib/api.svelte";
+  import { albumGroup, artistPage, groupMenu, library, play } from "../lib/actions.svelte";
   import { rise } from "../lib/motion";
   import { go, placeKey, settle, type Place } from "../lib/nav.svelte";
-  import type { AlbumHit, ArtistPage, Item, Problem, Results, Song, Track } from "../lib/types";
+  import type { AlbumHit, ArtistPage, Item, Problem, Song, Track } from "../lib/types";
   import Btn from "../parts/Btn.svelte";
   import Card from "../parts/Card.svelte";
   import Empty from "../parts/Empty.svelte";
@@ -23,15 +23,9 @@
   const name = $derived(d?.page?.artist.name ?? place.hint.title ?? place.arg.replace(/^~/, ""));
   async function load() {
     bad = "";
-    let id: string | undefined = place.arg, page: ArtistPage | null = null;
-    try {
-      // Solo se sabe su nombre: se busca su página, y vale si se llama igual.
-      if (id.startsWith("~")) {
-        const n = id.slice(1).toLowerCase();
-        id = (await call<Results>("search", { query: id.slice(1), kind: "artists" })).artists.find((a) => a.name.toLowerCase() === n)?.id;
-      }
-      if (id) page = await call<ArtistPage>("artist", { id });
-    } catch (e) { bad = (e as Problem).message; }
+    let page: ArtistPage | null = null;
+    try { page = await artistPage(place.arg); } catch (e) { bad = (e as Problem).message; }
+    const id = page?.artist.id ?? (place.arg.startsWith("~") ? "" : place.arg);
     const who = page?.artist.name ?? name;
     const mine = (await library().catch(() => [])).filter((s) => s.artists.some((a) => (id && a.id === id) || a.name === who));
     d = { page, mine, all: [] };
@@ -54,7 +48,7 @@
 {#snippet discs(t: string, l: AlbumHit[])}
   {#if l.length}
     <Shelf>{#snippet head()}<h2>{t}</h2>{/snippet}
-      {#each l as a (a.id)}
+      {#each l as a, i (`${i}${a.id}`)}
         {const g = $derived(albumGroup(a.id, a.title))}
         <Card kind="album" at={placeKey("album", a.id)} cover={sized(a.cover, true)} title={a.title} sub={a.year ?? a.kind} onopen={(el) => go("album", a.id, { title: a.title, cover: sized(a.cover, true), sub: name }, el)}
           onplay={async () => play(await g.get(), 0, g, { whole: true })} onmenu={(e) => groupMenu(e, g)} />

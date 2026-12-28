@@ -10,7 +10,7 @@
   import { untrack } from "svelte";
   import { commas, api, app, artists, call, coverOf, cut, keyOf, lang, many, offline, same, sized, time } from "../lib/api.svelte";
   import { play, playOne, shownLists, songMenu, songPlace, toSong, toTrack } from "../lib/actions.svelte";
-  import { albumCard, artistCard, listCard, publicCard, type CardProps } from "../lib/cards";
+  import { albumCard, artistCard, listCard, once, publicCard, type CardProps } from "../lib/cards";
   import { find, finder } from "../lib/finder.svelte";
   import { rise } from "../lib/motion";
   import { getView, go, ui, type Place } from "../lib/nav.svelte";
@@ -33,7 +33,7 @@
   let tab = $state(untrack(() => place.hint.tab) ?? "all"), asked = $state(""), busy = $state(false), bad = $state<Problem | null>(null);
   let mine = $state.raw<Song[]>([]), net = $state.raw<Partial<Record<Kind, Results>>>({});
   let before = $state.raw<Search[]>([]);
-  const q = $derived(finder.q.trim()), link = $derived(/^https?:\/\/|youtu\.?be/.test(q));
+  const q = $derived(finder.q.trim()), link = $derived(/^https?:\/\/|^spotify:|youtu\.?be/.test(q));
 
   // Al volver, el campo y los resultados están como estaban.
   untrack(() => { if (place.hint.q && !finder.q) { finder.q = place.hint.q; } });
@@ -108,6 +108,7 @@
   /* un enlace pegado: una lista se puede oír o guardar; una canción, poner */
   let seen = $state.raw<{ title: string; tracks: Track[]; list: boolean } | null>(null);
   async function readLink(t: string) {
+    if (/spotify/.test(t)) return void ([seen, busy, bad] = [null, false, null]);
     [seen, busy, bad] = [null, true, null];
     try {
       const id = t.match(/(?:v=|youtu\.be\/|shorts\/)([\w-]{11})/)?.[1];
@@ -121,13 +122,17 @@
     busy = false;
   }
   const hear = () => (seen!.list ? play(seen!.tracks, 0, { name: seen!.title }) : playOne(seen!.tracks[0]));
+  let keeping = $state(false);
   async function keep() {
+    if (keeping) return;
+    keeping = true;
     const r = await api<Imported>("import_link", { link: q });
+    keeping = false;
     if (r) { toast(`«${cut(r.name)}» guardada con ${many(r.total)}`); go("list", r.playlist, { title: r.name }); }
   }
 </script>
 
-{#snippet cards(l: CardProps[])}{#each l as { key, ...x } (key)}<Card {...x} />{/each}{/snippet}
+{#snippet cards(l: CardProps[])}{#each once(l) as { key, ...x } (key)}<Card {...x} />{/each}{/snippet}
 
 <div aria-live="polite">
 <Trouble />
@@ -140,7 +145,10 @@
           <span style="min-width:0"><b class="corta" style="display:block" lang={lang(s.query)}>{s.query}</b>{#if s.song}<small class="corta">Pusiste {s.song.title}</small>{/if}</span></button><Bi i="x" t="Quitar de la lista" onclick={() => forget(s)} /></div>
       {/each}
     </div>
-  {:else}<Empty i="lupa" title="Busca lo que sea">Títulos, artistas o lo poco que recuerdes. También puedes pegar un enlace de YouTube, de una canción o de una lista.</Empty>{/if}
+  {:else}<Empty i="lupa" title="Busca lo que sea">Títulos, artistas o lo poco que recuerdes. También puedes pegar un enlace de YouTube o de una lista de Spotify.</Empty>{/if}
+{:else if spotify && /playlist|album/.test(q)}
+  <Empty i="enlace" title="Es una lista de Spotify">Puedo leer los nombres y buscar cada canción. Se guarda como lista tuya y se va llenando sola.
+    {#snippet actions()}<Btn i="baja" kind="pri" disabled={keeping} onclick={keep}>{keeping ? "Trayéndola…" : "Traer la lista"}</Btn>{/snippet}</Empty>
 {:else if link}
   {#if busy}<div class="dos"><div class="mejor esq"></div><Skeleton n={3} /></div>
   {:else if seen}
@@ -155,7 +163,7 @@
       </div>
     </div>
     {#if seen.list}<section class="sec" {@attach rise}><Rows rows={rows(seen.tracks)} from={{ name: seen.title }} /></section>{/if}
-  {:else}<Empty i="enlace" title="No se puede abrir ese enlace">{spotify ? "Spotify no deja leer sus enlaces. Busca la canción por su nombre, o trae la lista desde un archivo." : (bad?.message ?? "Tiene que ser de una canción o de una lista pública de YouTube.")}{#snippet actions()}<Btn onclick={() => go("import")}>Traer una lista</Btn>{/snippet}</Empty>{/if}
+  {:else}<Empty i="enlace" title="No se puede abrir ese enlace">{spotify ? "De Spotify puedo traer listas y álbumes. Una canción suelta, búscala por su nombre." : (bad?.message ?? "Tiene que ser de una canción o de una lista pública de YouTube.")}{#snippet actions()}<Btn onclick={() => go("import")}>Traer una lista</Btn>{/snippet}</Empty>{/if}
 {:else}
   <Tabs tabs={TABS} value={tab} label="Qué buscar" onpick={pick} />
   {#if nothing && !busy}

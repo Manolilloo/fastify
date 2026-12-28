@@ -13,7 +13,7 @@ use std::{
     io::{Cursor, Read},
     path::{Path, PathBuf},
     process::{Command, Stdio},
-    sync::Mutex,
+    sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
 
@@ -64,11 +64,11 @@ impl YtDlp {
         Ok(v)
     }
 
-    fn extract(&self, exe: &Path, id: &str, with_js: bool) -> Result<Playable, SourceError> {
+    fn extract(&self, exe: &Path, id: &str, format: &str, with_js: bool) -> Result<Playable, SourceError> {
         let mut c = Command::new(exe);
         c.args(["--ignore-config", "--no-playlist", "--no-progress", "--no-update", "--color", "never", "--encoding", "utf-8"])
             .args(["--socket-timeout", "10", "--retries", "1", "--extractor-retries", "1"])
-            .args(["-f", "bestaudio[acodec=opus]/bestaudio[acodec^=mp4a]/bestaudio", "-j"]);
+            .args(["-f", format, "-j"]);
         if !with_js {
             // Sin motor de JavaScript abre en 2,3 s en vez de 3,6 y no obliga a instalar Deno.
             c.arg("--no-js-runtimes");
@@ -140,15 +140,33 @@ impl YtDlp {
     }
 }
 
+const AUDIO: &str = "bestaudio[acodec=opus]/bestaudio[acodec^=mp4a]/bestaudio";
+/// Sin sonido y a 720 líneas como mucho: es lo que cabe en una tarjeta.
+const PICTURE: &str = "bv[height<=720][vcodec^=vp9][protocol=https]/bv[height<=720][vcodec^=avc1][protocol=https]";
+
+/// Lo mismo, pero da la imagen de un vídeo, muda.
+pub struct Pictures(pub Arc<YtDlp>);
+impl Resolver for Pictures {
+    fn resolve(&self, id: &str) -> Result<Playable, SourceError> {
+        self.0.open(id, PICTURE)
+    }
+}
+
 impl Resolver for YtDlp {
     fn resolve(&self, id: &str) -> Result<Playable, SourceError> {
+        self.open(id, AUDIO)
+    }
+}
+
+impl YtDlp {
+    fn open(&self, id: &str, format: &str) -> Result<Playable, SourceError> {
         if id.len() != 11 || !id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') {
             return Err(SourceError::new(ErrorKind::Unavailable, "identificador de vídeo no válido"));
         }
         let exe = self.exe()?;
-        match self.extract(&exe, id, false) {
+        match self.extract(&exe, id, format, false) {
             // Por si YouTube deja de responder a la vía rápida: se prueba la completa, que usa Deno si está.
-            Err(e) if e.kind == ErrorKind::Outdated => self.extract(&exe, id, true).map_err(|_| e),
+            Err(e) if e.kind == ErrorKind::Outdated => self.extract(&exe, id, format, true).map_err(|_| e),
             r => r,
         }
     }

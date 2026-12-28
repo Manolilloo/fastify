@@ -43,6 +43,7 @@ Lo que más le importa: que el **Inicio** quede muy bonito, que las **animacione
 
 - [x] Sus opciones salen de la barra de abajo y pasan a la propia pantalla: un menú pequeño que aparece al acercar el ratón, justo encima de los controles, para personalizarla.
 - [x] Mejorar sus animaciones.
+- [x] Después (28-12-2026): una tarjeta alta con la portada y su disco, letra centrada y más gruesa, puntos que laten en los huecos, y una sola pastilla de mandos que sale al mover el ratón y se esconde con el puntero. Con `F11`, pantalla completa.
 - [x] Si la canción no tiene letra, se ve la portada en grande sin preguntar nada. El botón de la letra queda en gris y, al pasar el ratón, dice que no hay letra.
 - [x] No ofrecer escribir ni importar letras: nadie lo va a hacer. Como mucho, muy escondido.
 
@@ -75,3 +76,25 @@ Lo que más le importa: que el **Inicio** quede muy bonito, que las **animacione
 - **Memoria** (límite, 250 MB): 187-210 en Inicio y 226-242 con la letra. Tras mucho uso, 260-300. Abrir y volver cuatro veces seguidas llega a 394 y luego baja sola (al empezar la ronda, 766).
 - Que el usuario la pruebe y diga qué cambiar, y verla en un PC modesto.
 - La biblioteca de 12.000 canciones, la canción instrumental, la app sin conexión y el mosaico de Inicio al cambiar de orden se han mirado con datos simulados.
+
+## Modo cine, segunda vuelta (28-12-2026)
+
+- [x] Vinilo redondo, como el de Aurion: chocaba con el estilo del disco de los álbumes.
+- [x] Tres puntos: una sola ola que dura lo que dura la melodía.
+- [x] Letras con las palabras pegadas o levantadas: ahora solo se mueve la que se canta, y no crece.
+- [x] Iconos de cada vista como un dibujo de la pantalla, con su nombre encima al pasar el ratón.
+- [x] Al pasar por la tarjeta: corazón grande, tiempos, mandos y volumen a su izquierda.
+- [x] La tarjeta gira media vuelta al cambiar de canción, y lleva el videoclip si el artista lo tiene.
+- [x] Sin letra: vinilo grande o tarjeta, a elegir.
+- [x] Fondo con la propia portada girando muy despacio (una vuelta cada 110 s), en toda la app.
+- [x] Panel derecho (`Ctrl+D`) con letra, vídeos y artista. Se recuerda aparte dentro y fuera del modo cine.
+- [x] Discord, «Escuchando Fastify»: con el número de la aplicación puesto y aceptado por Discord.
+
+## Reproductor y actualizaciones (28-12-2026)
+
+- [x] Mandos de la barra más cuidados: centrados, con su gesto al pulsarlos y un punto debajo de lo encendido.
+- [x] Línea de tiempo con la silueta de cada canción; al pasar el ratón, el minuto y el verso.
+- [x] Actualizaciones automáticas con portada de novedades. Faltan la clave de firma y un sitio público.
+- [x] Icono nuevo: la F morada, en la app, la bandeja y el instalador.
+- [x] Discord: el artista junto al nombre, como con Spotify.
+- [x] Vídeos del repositorio, con la app nueva.

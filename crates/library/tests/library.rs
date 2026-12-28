@@ -102,7 +102,7 @@ fn playlist_order() {
 }
 
 fn entry(t: &str) -> Entry {
-    Entry { wanted: Wanted { title: t.into(), isrc: Some(format!("ISRC{t}")), ..Default::default() }, direct: None }
+    Entry { wanted: Wanted { title: t.into(), isrc: Some(format!("ISRC{t}")), ..Default::default() }, ..Default::default() }
 }
 
 #[test]
@@ -113,9 +113,9 @@ fn import_survives_and_review_keeps_the_place() {
         let (l, _) = Library::open(&path).unwrap();
         let p = l.create_playlist("Mía", None).unwrap();
         l.queue_import(p, &[entry("0"), entry("1"), entry("2"), entry("3")]).unwrap();
-        let n = l.next_import().unwrap().unwrap();
+        let n = l.next_imports(1, &[]).unwrap().remove(0);
         l.accept_import(n.id, &track("v0", "0", "x")).unwrap();
-        let n = l.next_import().unwrap().unwrap();
+        let n = l.next_imports(1, &[]).unwrap().remove(0);
         l.doubt_import(
             n.id,
             &[Candidate { track: track("v1", "1", "x"), score: 0.7, verdict: Verdict::Doubtful, reasons: vec!["dudas".into()] }],
@@ -125,11 +125,11 @@ fn import_survives_and_review_keeps_the_place() {
     };
     // Se cierra y se vuelve a abrir: sigue por donde iba.
     let (l, _) = Library::open(&path).unwrap();
-    let n = l.next_import().unwrap().unwrap();
+    let n = l.next_imports(1, &[]).unwrap().remove(0);
     assert_eq!(n.entry.wanted.title, "2");
     l.accept_import(n.id, &track("v2", "2", "x")).unwrap();
-    l.doubt_import(l.next_import().unwrap().unwrap().id, &[]).unwrap();
-    assert!(l.next_import().unwrap().is_none());
+    l.doubt_import(l.next_imports(1, &[]).unwrap().remove(0).id, &[]).unwrap();
+    assert!(l.next_imports(1, &[]).unwrap().is_empty());
     let g = l.import_progress(p).unwrap().unwrap();
     assert_eq!((g.total, g.added, g.review, g.missing, g.pending), (4, 2, 1, 1, 0));
 
@@ -488,4 +488,24 @@ fn home_stays_quick_with_a_long_history() {
     let t = std::time::Instant::now();
     assert_eq!(l.heard(20).unwrap().len(), 21);
     assert!(t.elapsed().as_millis() < 150, "{:?}", t.elapsed());
+}
+
+#[test]
+fn what_was_not_found_can_be_tried_again_with_better_data() {
+    let l = Library::open(&dir("reintentar").join("b.db")).unwrap().0;
+    let p = l.create_playlist("Mía", Some("https://open.spotify.com/playlist/x")).unwrap();
+    l.queue_import(p, &[entry("0"), entry("1"), entry("2")]).unwrap();
+    let all = l.next_imports(5, &[]).unwrap();
+    assert_eq!(l.next_imports(5, &[all[0].id]).unwrap().len(), 2, "sin las que ya tiene alguien");
+    l.accept_import(all[0].id, &track("v0", "0", "x")).unwrap();
+    l.doubt_import(all[1].id, &[]).unwrap();
+    l.dismiss_import(all[2].id).unwrap();
+    assert!(!l.import_pending(all[1].id).unwrap());
+    let mut better = entry("1");
+    better.wanted.aliases = vec!["林ゆうき".into()];
+    // Ni la que ya entró ni la que se descartó vuelven.
+    assert_eq!(l.retry_import(p, &[entry("0"), better]).unwrap(), 1);
+    let again = l.next_imports(5, &[]).unwrap();
+    assert_eq!((again.len(), again[0].id, again[0].entry.wanted.aliases.len()), (1, all[1].id, 1));
+    assert_eq!(l.playlist_origin(p).unwrap().as_deref(), Some("https://open.spotify.com/playlist/x"));
 }

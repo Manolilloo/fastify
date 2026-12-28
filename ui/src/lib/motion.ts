@@ -75,3 +75,14 @@ export function enter(el: Element, from: Keyframe = { opacity: 0, transform: "tr
 /** Para `{@attach}`: lo que llega con la pantalla ya abierta entra, no aparece de golpe. */
 export const rise = (el: HTMLElement) => untrack(() => { enter(el, { opacity: 0, transform: "translateY(.75rem)" }, 380); });
 export const smooth = (): ScrollBehavior => (calm() ? "auto" : "smooth");
+
+/* ---- gestos de los botones de la barra: cada uno se mueve como lo que hace ---- */
+const drawing = (e: Event) => (calm() ? null : (e.currentTarget as Element).querySelector("svg"));
+/** Siguiente y anterior: la flecha sale por un lado y entra por el otro. */
+export const pass = (e: Event, d: 1 | -1) => drawing(e)?.animate([{ translate: "0", opacity: 1 }, { translate: `${d * 0.625}rem`, opacity: 0, offset: 0.4 }, { translate: `${d * -0.625}rem`, opacity: 0, offset: 0.41 }, { translate: "0", opacity: 1 }], { duration: 340, easing: "cubic-bezier(.4,0,.2,1)" });
+/** Repetir: media vuelta, que deja el dibujo igual. */
+export const spin = (e: Event) => drawing(e)?.animate([{ rotate: "0deg" }, { rotate: "180deg" }], { duration: 460, easing: EASE });
+/** Aleatorio: los dos caminos se vuelven a trazar. */
+export function trace(e: Event) {
+  drawing(e)?.querySelectorAll("path").forEach((p) => { const l = p.getTotalLength(); p.animate([{ strokeDasharray: `0 ${l}` }, { strokeDasharray: `${l} 0` }], { duration: 480, easing: EASE }); });
+}

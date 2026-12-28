@@ -1,4 +1,4 @@
-<!-- Traer listas de un archivo o de YouTube, y elegir las canciones dudosas. -->
+<!-- Traer listas de un archivo, de Spotify o de YouTube, y elegir las canciones dudosas. -->
 <script lang="ts">
   import { tick } from "svelte";
   import { commas, api, app, artists, call, coverOf, cut, lang, many, sentence, time } from "../lib/api.svelte";
@@ -20,7 +20,7 @@
   $effect(() => {
     [app.imports, app.library];
     // Solo se pregunta por las listas que vinieron de fuera.
-    Promise.all(app.lists.map((l) => api<Progress | null>("import_progress", { playlist: l.id }))).then((p) => (runs = p.filter((x): x is Progress => !!x && x.total > 0 && x.pending + x.review > 0)));
+    Promise.all(app.lists.map((l) => api<Progress | null>("import_progress", { playlist: l.id }))).then((p) => (runs = p.filter((x): x is Progress => !!x && x.total > 0 && x.pending + x.review + x.missing > 0)));
     api<Review[]>("review").then((r) => (review = r ?? []));
   });
   const left = $derived(review.filter((r) => !hidden.includes(r.id)));
@@ -42,16 +42,26 @@
   async function online() {
     const t = link.trim();
     if (!t || busy) return;
-    if (/spotify/.test(t)) return void (wrong = "Spotify no deja leer sus enlaces. Usa el archivo de Exportify o de TuneMyMusic.");
     if (/youtu\.?be/.test(t) && !/list=/.test(t)) return void (wrong = "Ese enlace es de una canción, no de una lista. Pégalo en el buscador.");
     [busy, wrong] = ["link", ""];
-    try { said([await call<Imported>("import_link", { link: t })]); link = ""; } catch (e) { wrong = `${sentence((e as Problem).message)}.`; }
+    try {
+      const x = await call<Imported>("import_link", { link: t });
+      said([x]);
+      link = "";
+      if (x.capped) wrong = `Spotify solo enseña las 100 primeras de cada lista. Si «${cut(x.name)}» tiene más, tráela entera con el archivo de Exportify o de TuneMyMusic.`;
+    } catch (e) { wrong = `${sentence((e as Problem).message)}.`; }
     busy = "";
   }
   async function accept(r: Review, t: Track) {
     hidden.push(r.id);
     if ((await api("accept_review", { item: r.id, track: t })) === undefined) hidden = hidden.filter((x) => x !== r.id);
     else toast(`Elegida «${cut(t.title)}»`);
+  }
+  let again = $state(0);
+  async function retry(playlist: number) {
+    again = playlist;
+    await api("retry_import", { playlist });
+    again = 0;
   }
   function dismiss(r: Review) {
     hidden.push(r.id);
@@ -85,15 +95,15 @@
     <Btn i="carpeta" kind="pri" disabled={!!busy} onclick={() => pick.click()}>{busy === "file" ? "Leyéndolo…" : "Elegir archivo"}</Btn>
   </div>
   <div class="via">
-    <h2>Un enlace</h2><p>Pega el enlace de una lista de YouTube o de YouTube Music. Tiene que ser pública o abrirse con el enlace.</p>
-    <div class="enlace"><Field i="enlace" label="https://music.youtube.com/playlist?list=…" bind:value={link} onenter={online} oninput={() => (wrong = "")} /><Btn disabled={!link.trim() || !!busy} onclick={online}>{busy === "link" ? "Trayéndola…" : "Traer"}</Btn></div>
+    <h2>Un enlace</h2><p>Pega el enlace de una lista de Spotify, de YouTube o de YouTube Music. Tiene que ser pública. De Spotify llegan los nombres y cada canción se busca sola.</p>
+    <div class="enlace"><Field i="enlace" label="https://open.spotify.com/playlist/…" bind:value={link} onenter={online} oninput={() => (wrong = "")} /><Btn disabled={!link.trim() || !!busy} onclick={online}>{busy === "link" ? "Trayéndola…" : "Traer"}</Btn></div>
     <p role="alert" class="malo">{wrong}</p>
   </div>
 </div>
 {#each runs as m (m.playlist)}
   <section class="marcha">
-    <div class="tit"><h2 lang={lang(m.name)}>{listOf(m.playlist)?.name ?? m.name}</h2><span>{#if m.pending}<Btn kind="sutil" onclick={() => api("cancel_import", { playlist: m.playlist })}>Parar</Btn>{/if}<Btn onclick={() => go("list", m.playlist, { title: m.name })}>Ver la lista</Btn></span></div>
-    <p style="color:var(--suave)">{m.pending ? `Buscando canción a canción. ${m.pending === 1 ? "Queda una" : `Quedan ${m.pending}`}; puedes seguir a lo tuyo.` : "Terminado. Falta lo que tienes que elegir tú."}</p>
+    <div class="tit"><h2 lang={lang(m.name)}>{listOf(m.playlist)?.name ?? m.name}</h2><span>{#if m.pending}<Btn kind="sutil" onclick={() => api("cancel_import", { playlist: m.playlist })}>Parar</Btn>{:else}<Btn i="otra" disabled={again === m.playlist} onclick={() => retry(m.playlist)}>{again === m.playlist ? "Buscando…" : "Buscar otra vez las que faltan"}</Btn>{/if}<Btn onclick={() => go("list", m.playlist, { title: m.name })}>Ver la lista</Btn></span></div>
+    <p style="color:var(--suave)">{m.pending ? `Buscando las canciones. ${m.pending === 1 ? "Queda una" : `Quedan ${m.pending}`}; puedes seguir a lo tuyo.` : "Terminado. Falta lo que tienes que elegir tú."}</p>
     <div class="barraD"><i style="width:{(m.added / m.total) * 100}%"></i><i style="width:{(m.review / m.total) * 100}%;background:var(--aviso)"></i><i style="width:{(m.missing / m.total) * 100}%;background:var(--mal)"></i></div>
     <div class="cifras"><span><b>{m.added}</b> encontradas</span><span><b>{m.review}</b> por revisar</span><span><b>{m.missing}</b> sin rastro</span></div>
   </section>

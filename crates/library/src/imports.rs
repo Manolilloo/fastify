@@ -55,17 +55,48 @@ impl Library {
         Ok(())
     }
 
-    /// Siguiente canción por buscar.
-    pub fn next_import(&self) -> Result<Option<PendingEntry>> {
-        let row: Option<(i64, i64, String)> = self
-            .db()
-            .query_row(
-                "SELECT id, playlist_id, entry FROM import_item WHERE state='pending' ORDER BY playlist_id, position LIMIT 1",
-                [],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-            )
-            .optional()?;
-        row.map(|(id, playlist, e)| Ok(PendingEntry { id, playlist, entry: serde_json::from_str(&e)? })).transpose()
+    /// Las siguientes canciones por buscar, sin contar las de `skip`.
+    pub fn next_imports(&self, n: usize, skip: &[i64]) -> Result<Vec<PendingEntry>> {
+        let db = self.db();
+        let mut q = db.prepare_cached(
+            "SELECT id, playlist_id, entry FROM import_item WHERE state='pending' \
+             AND id NOT IN (SELECT value FROM json_each(?1)) ORDER BY playlist_id, position LIMIT ?2",
+        )?;
+        let rows: Vec<(i64, i64, String)> = q
+            .query_map(params![serde_json::to_string(skip)?, n as i64], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        rows.into_iter().map(|(id, playlist, e)| Ok(PendingEntry { id, playlist, entry: serde_json::from_str(&e)? })).collect()
+    }
+
+    /// ¿Sigue haciendo falta buscarla? Puede que la lista ya no esté.
+    pub fn import_pending(&self, item: i64) -> Result<bool> {
+        let q = "SELECT EXISTS(SELECT 1 FROM import_item WHERE id=?1 AND state='pending')";
+        Ok(self.db().query_row(q, [item], |r| r.get(0))?)
+    }
+
+    /// Vuelve a dejar por buscar las dudosas y las que no aparecieron. `fresh`: lo que dice ahora su sitio de origen, que
+    /// puede traer más datos que la primera vez.
+    pub fn retry_import(&self, playlist: i64, fresh: &[Entry]) -> Result<usize> {
+        let mut db = self.db();
+        let tx = db.transaction()?;
+        let old: Vec<(i64, String)> = tx
+            .prepare("SELECT id, entry FROM import_item WHERE playlist_id=?1 AND state IN ('review','missing')")?
+            .query_map([playlist], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        for (id, e) in &old {
+            let was: Entry = serde_json::from_str(e)?;
+            let same = |f: &&Entry| f.wanted.title == was.wanted.title && f.wanted.artists == was.wanted.artists;
+            let e = fresh.iter().find(same).map_or_else(|| Ok(e.clone()), serde_json::to_string)?;
+            tx.execute("UPDATE import_item SET state='pending', candidates=NULL, entry=?2 WHERE id=?1", params![id, e])?;
+        }
+        tx.commit()?;
+        Ok(old.len())
+    }
+
+    /// El enlace del que vino una lista.
+    pub fn playlist_origin(&self, playlist: i64) -> Result<Option<String>> {
+        let row = self.db().query_row("SELECT origin FROM playlist WHERE id=?1", [playlist], |r| r.get(0)).optional()?;
+        Ok(row.flatten())
     }
 
     /// Pone la canción en el sitio que le tocaba en la lista. Vale para la importación y para «Revisar».

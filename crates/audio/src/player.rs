@@ -1,6 +1,6 @@
 //! Contrato del reproductor. La cola y las letras solo conocen esto, no libmpv.
 
-use crate::eq::Gains;
+use crate::{eq::Gains, surround::Surround};
 use serde::{Deserialize, Serialize};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -112,6 +112,10 @@ pub trait Player: Send + Sync {
     fn equalizer(&self, _: Option<Gains>) {}
     /// Mandar sin tocar los archivos propios con Dolby Atmos, desde la próxima canción. Si el equipo no puede, suenan normal.
     fn direct(&self, _: bool) {}
+    /// Reparte lo que está en estéreo. Lo que ya trae más canales no se toca.
+    fn surround(&self, _: Surround) {}
+    /// Cuánto suena con el volumen al máximo, de 0 a 1.
+    fn ceiling(&self, _: f32) {}
     /// `None` si no suena nada.
     fn sound(&self) -> Option<Sound> {
         None

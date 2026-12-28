@@ -8,6 +8,9 @@
   import { arriveBack } from "./lib/flight";
   import { back, forward, getView, here, nav, settle, ui, type Name } from "./lib/nav.svelte";
   import { applyPrefs } from "./lib/prefs.svelte";
+  import { followShape } from "./lib/shape.svelte";
+  import { side } from "./lib/side.svelte";
+  import { followUpdates, up } from "./lib/updates.svelte";
   import { followMusic, spread } from "./lib/stage.svelte";
   import Backdrop from "./frame/Backdrop.svelte";
   import Bar from "./frame/Bar.svelte";
@@ -15,9 +18,12 @@
   import LyricsSheet from "./frame/LyricsSheet.svelte";
   import Mini from "./frame/Mini.svelte";
   import Music from "./frame/Music.svelte";
+  import News from "./frame/News.svelte";
   import Panel from "./frame/Panel.svelte";
+  import Side from "./frame/Side.svelte";
   import Queue from "./frame/Queue.svelte";
   import TopBar from "./frame/TopBar.svelte";
+  import Update from "./frame/Update.svelte";
   import Menu from "./parts/Menu.svelte";
   import Toasts from "./parts/Toasts.svelte";
   import Album from "./screens/Album.svelte";
@@ -42,6 +48,8 @@
   applyPrefs();
   followLyrics();
   followMusic();
+  followShape();
+  followUpdates();
   start().then(loadEq);
   // El estilo lee de aquí cómo está todo.
   $effect(() => {
@@ -57,6 +65,7 @@
     p?.clock;
     wake();
   });
+  $effect.pre(() => { const d = document.documentElement.dataset; d.lado = side.out ? "1" : "0"; d.ladocine = side.cine ? "1" : "0"; });
   // La pantalla que se deja se funde mientras entra la nueva: nada desaparece de golpe.
   const leave = (n: HTMLElement) => { n.style.pointerEvents = "none"; const d = nav.turned; return { duration: ui.mini ? 0 : 150, css: (k: number, u: number) => (calm() ? `opacity:${k}` : `opacity:${k * k};transform:translateY(${-d * u * 0.7}rem)`) }; };
   let first = true;
@@ -84,10 +93,13 @@
   <TopBar />
   {#if slot}<Music {slot} />{/if}
   <Panel />
+  <Side />
   <Queue />
   {#if eq.ready}<Equalizer />{/if}
   <Bar bind:slot />
   <LyricsSheet />
 </div>
+{#if !ui.mini && !ui.music}<Update />{/if}
+{#if up.sheet}<News {...up.sheet} />{/if}
 <Toasts />
 <Menu />

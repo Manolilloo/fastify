@@ -48,6 +48,14 @@ pub enum Request {
         song: Option<i64>,
         track: Option<Track>,
     },
+    /// Su videoclip, sin sonido, o `null`.
+    Clip {
+        song: i64,
+    },
+    /// La silueta de una canción, para su línea de tiempo.
+    Shape {
+        song: i64,
+    },
     OnlinePlaylist {
         link: String,
     },
@@ -178,6 +186,9 @@ pub enum Request {
         link: String,
     },
     ImportProgress {
+        playlist: i64,
+    },
+    RetryImport {
         playlist: i64,
     },
     CancelImport {
@@ -329,6 +340,8 @@ impl App {
                 };
                 json(self.song_page(id)?)
             }
+            Q::Clip { song } => json(self.clip(song)?),
+            Q::Shape { song } => json(self.shape(song)?),
             Q::OnlinePlaylist { link } => json(self.online_playlist(&link)?),
             Q::Remember { tracks } => json(self.remember(&tracks)?),
 
@@ -386,6 +399,7 @@ impl App {
             }
             Q::ImportLink { link } => json(self.import_link(&link)?),
             Q::ImportProgress { playlist } => json(self.import_progress(playlist)?),
+            Q::RetryImport { playlist } => json(self.retry_import(playlist)?),
             Q::CancelImport { playlist } => json(self.cancel_import(playlist)?),
             Q::Review => json(self.review()?),
             Q::AcceptReview { item, track } => json(self.accept_review(item, &track)?),

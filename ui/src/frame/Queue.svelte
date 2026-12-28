@@ -26,7 +26,7 @@
 </script>
 
 <svelte:window
-  onpointerdowncapture={(e) => { if (ui.queue && !(e.target as Element).closest("#cola,#barra,#menu,#avisos,.cuadro")) ui.queue = false; }}
+  onpointerdowncapture={(e) => { if (ui.queue && !(e.target as Element).closest("#cola,#barra,#opcine,#menu,#avisos,.cuadro")) ui.queue = false; }}
   onkeydowncapture={(e) => { if (e.key === "Escape" && ui.queue && !menu.now) { e.stopImmediatePropagation(); close(); } }} />
 
 <aside id="cola" class="lam cajon" aria-label="Cola" bind:this={el} inert={!ui.queue}>

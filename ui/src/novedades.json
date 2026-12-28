@@ -1,0 +1,19 @@
+[
+  {
+    "version": "0.2.0",
+    "title": "Cada canción tiene ahora su propia silueta",
+    "items": [
+      { "kind": "new", "title": "Línea de tiempo con silueta", "text": "Engorda donde la canción aprieta y se afina donde se calma. Pasa el ratón y verás el verso de ese momento." },
+      { "kind": "new", "title": "Actualizaciones automáticas", "text": "Se descargan solas y se ponen cuando no molestan. Luego verás aquí qué ha cambiado." },
+      { "kind": "new", "title": "Panel del artista", "text": "Letra, vídeos y artista a la derecha, con Ctrl+D." },
+      { "kind": "new", "title": "Escuchando Fastify, en Discord", "text": "Tu perfil enseña la canción y por dónde va. Se quita en Ajustes." },
+      { "kind": "new", "title": "Videoclip en la tarjeta", "text": "Mudo y dentro del modo cine, si el artista tiene uno." },
+      { "kind": "new", "title": "Tus listas de Spotify", "text": "Pega el enlace de una lista pública y se busca cada canción." },
+      { "kind": "better", "title": "Los mandos de la barra", "text": "Centrados, con más vida, y un punto debajo de lo que está encendido." },
+      { "kind": "better", "title": "El modo cine", "text": "Vinilo nuevo, tarjeta que gira al cambiar de canción y mandos encima." },
+      { "kind": "better", "title": "Un Inicio más lleno", "text": "Lo que más pones, mezclas y música por descubrir." },
+      { "kind": "fixed", "title": "Palabras pegadas en las letras", "text": "Cada una guarda su hueco mientras se canta." },
+      { "kind": "fixed", "title": "Volumen demasiado alto", "text": "La barra entera llega hasta un máximo que eliges tú." }
+    ]
+  }
+]

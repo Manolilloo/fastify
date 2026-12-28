@@ -3,7 +3,13 @@ import { invoke } from "@tauri-apps/api/core";
 import { calm } from "./motion";
 import { ui } from "./nav.svelte";
 
-export const win = (action: "minimize" | "maximize" | "close" | "drag") => { invoke("window", { action }).catch(() => {}); };
+export const win = (action: "minimize" | "maximize" | "close" | "drag" | "fill" | "unfill") => { invoke("window", { action }).catch(() => {}); };
+/** Pantalla completa, solo en el modo cine. */
+export function setFull(on: boolean) {
+  if (ui.full === on) return;
+  ui.full = on;
+  win(on ? "fill" : "unfill");
+}
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let busy = false;
 /** «square» y «thin» la reducen y la dejan siempre encima; vacío la devuelve a su sitio. */

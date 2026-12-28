@@ -4,22 +4,23 @@ import { pace, Spring } from "./motion";
 import { ui } from "./nav.svelte";
 import { prefs } from "./prefs.svelte";
 
-type Box = { x: number; y: number; w: number; r: number };
+type Box = { x: number; y: number; w: number; h: number; r: number };
 const root = document.documentElement;
 let el: HTMLElement | undefined, small: Element, big: Element;
-const from: Box = { x: 0, y: 0, w: 0, r: 0 };
+const from: Box = { x: 0, y: 0, w: 0, h: 0, r: 0 };
 let shown = false;
 const draw = () => {
   if (!el) return;
-  const p = open.v, x = from.x + (gx.v - from.x) * p, y = from.y + (gy.v - from.y) * p, w = from.w + (gw.v - from.w) * p, r = from.r + (gr.v - from.r) * p, k = w / 640;
+  const p = open.v, x = from.x + (gx.v - from.x) * p, y = from.y + (gy.v - from.y) * p, w = from.w + (gw.v - from.w) * p, h = from.h + (gh.v - from.h) * p, r = from.r + (gr.v - from.r) * p, k = w / 640;
   el.style.transform = `translate3d(${x}px,${y}px,0) scale(${k})`;
+  el.style.height = `${(h / k).toFixed(1)}px`;
   el.style.borderRadius = `${r / k}px`;
 };
-const [gx, gy, gw, gr] = [0.05, 0.05, 0.05, 0.05].map((eps) => new Spring(0, draw, { resp: 0.5, eps }));
+const [gx, gy, gw, gh, gr] = [0.05, 0.05, 0.05, 0.05, 0.05].map((eps) => new Spring(0, draw, { resp: 0.5, eps }));
 /** `mode`: qué se ve de la letra. Es lo que eligió el usuario, salvo que la canción no tenga letra o no tenga tiempos. */
 export const stage = $state({ seen: false, mode: "nada" as "nada" | "una" | "toda" });
 /** Reparte `--p` solo a quien lo usa. Puesto en la raíz, cada fotograma recalcularía el estilo de la app entera. */
-export const spread = () => { const p = open.v.toFixed(4); for (const e of document.querySelectorAll<HTMLElement>("#velo,#cabeza,#vista,#panel,#musica,#musica .letra,#musica .dicho,#viajera .foto,#abre")) e.style.setProperty("--p", p); };
+export const spread = () => { const p = open.v.toFixed(4); for (const e of document.querySelectorAll<HTMLElement>("#velo,#cabeza,#vista,#panel,#musica,#musica .letra,#musica .dicho,#viajera .foto,#ficha,#lado,#barra")) e.style.setProperty("--p", p); };
 export const open: Spring = new Spring(0, (v) => {
   draw();
   spread();
@@ -27,18 +28,19 @@ export const open: Spring = new Spring(0, (v) => {
   root.toggleAttribute("data-tapada", v > 0.98);
   if (v > 0.004 !== shown) { shown = v > 0.004; stage.seen = shown; }
 }, { resp: 0.5 });
-const read = (e: Element): Box => { const q = e.getBoundingClientRect(); return { x: q.left, y: q.top, w: q.width, r: parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0 }; };
+const read = (e: Element): Box => { const q = e.getBoundingClientRect(); return { x: q.left, y: q.top, w: q.width, h: q.height, r: round(getComputedStyle(e).borderTopLeftRadius, q.width) }; };
+const round = (r: string, w: number) => ((parseFloat(r) || 0) * (r.endsWith("%") ? w / 100 : 1));
 /** Vuelve a medir los dos huecos. `now`: sin moverse, al cambiar el tamaño de la ventana. */
 export function measure(now = false) {
   if (!el) return;
   Object.assign(from, read(small));
   const g = read(big);
-  gx.to(g.x, { now }); gy.to(g.y, { now }); gw.to(g.w, { now }); gr.to(g.r, { now });
+  gx.to(g.x, { now }); gy.to(g.y, { now }); gw.to(g.w, { now }); gh.to(g.h, { now }); gr.to(g.r, { now });
   draw();
 }
 export function setStage(traveller: HTMLElement, slot: Element, place: Element) {
   [el, small, big] = [traveller, slot, place];
-  el.style.width = el.style.height = "640px";
+  el.style.width = "640px";
   const o = new ResizeObserver(() => measure(true));
   o.observe(document.body);
   // Al volver de la ventana pequeña el hueco reaparece sin que la ventana cambie de tamaño.
@@ -54,7 +56,7 @@ export function followMusic() {
     const t = setTimeout(() => (stage.mode = want), words.busy ? 1500 : 0);
     return () => clearTimeout(t);
   });
-  $effect(() => { root.dataset.letra = stage.mode; });
+  $effect.pre(() => { root.dataset.letra = stage.mode; root.dataset.arte = stage.mode === "nada" ? prefs.art : "carta"; });
   $effect(() => { open.to(ui.music ? 1 : 0, { vel: speed }); speed = undefined; });
   // Palabra a palabra hacen falta 60 por segundo; verso a verso, 20; para la barra sola, 5.
   $effect(() => {
@@ -62,7 +64,7 @@ export function followMusic() {
     pace(!read ? 200 : ui.mini || prefs.saver || words.view?.sync === "line" ? 50 : 10);
   });
 }
-/** La barra es el asa: un toque abre o cierra; al arrastrar va pegada al ratón y al soltar conserva la velocidad. */
+/** La barra es el asa: un toque la abre; al arrastrar va pegada al ratón y al soltar conserva la velocidad. */
 export function dragBar(bar: HTMLElement) {
   bar.addEventListener("pointerdown", (e) => {
     if (e.button || (e.target as Element).closest("button:not(#abre),input,[data-noarrastra]")) return;
@@ -80,7 +82,10 @@ export function dragBar(bar: HTMLElement) {
       const v = v0 + d / h;
       open.to(v < 0 ? v * 0.25 : v > 1 ? 1 + (v - 1) * 0.25 : v, { now: true });
     };
+    let over = false;
     const end = (e: PointerEvent) => {
+      if (over) return;
+      over = true;
       bar.removeEventListener("pointermove", go);
       delete root.dataset.arrastra;
       if (!moved) { if (tap && e.type === "pointerup") ui.music = !ui.music; return; }
@@ -95,5 +100,7 @@ export function dragBar(bar: HTMLElement) {
     bar.addEventListener("pointermove", go);
     bar.addEventListener("pointerup", end, { once: true });
     bar.addEventListener("pointercancel", end, { once: true });
+    // Si se pierde el ratón sin soltarlo, no se queda a medias.
+    bar.addEventListener("lostpointercapture", end, { once: true });
   });
 }

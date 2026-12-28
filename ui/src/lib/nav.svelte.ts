@@ -15,7 +15,7 @@ let ahead: Place[] = [];
 /** Estas cuelgan siempre de Inicio; lo demás, de donde se abrió. */
 const ROOTS = new Set<Name>(["search", "library", "settings"]);
 export const nav = { get canBack() { return path.length > 1; }, turned: 1 };
-export const ui = $state({ music: false, queue: false, eq: false, mini: "" as "" | "square" | "thin", rename: 0, panel: false });
+export const ui = $state({ music: false, full: false, queue: false, eq: false, mini: "" as "" | "square" | "thin", rename: 0, panel: false });
 export const here = () => path[path.length - 1];
 export const isAt = (name: Name, arg = "") => here().name === name && here().arg === arg;
 export const placeKey = (name: Name, arg: string | number) => `${name}:${arg}`;

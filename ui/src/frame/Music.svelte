@@ -1,28 +1,33 @@
-<!-- Modo cine: la portada grande y la letra en tres tamaños. -->
+<!-- Modo cine: la portada, en grande o en una tarjeta con su disco, y la letra en tres tamaños. -->
 <script lang="ts">
   import { untrack } from "svelte";
+  import { cubicInOut } from "svelte/easing";
   import { fade } from "svelte/transition";
   import { app, coverOf, lang, now } from "../lib/api.svelte";
-  import { toArtist } from "../lib/actions.svelte";
-  import { follow, langOf, lyric, lyricTime, seekVerse, sung, words } from "../lib/lyrics.svelte";
+  import { toAlbum, toArtist } from "../lib/actions.svelte";
+  import { follow, langOf, lyric, lyricTime, seekVerse, sung, until, words } from "../lib/lyrics.svelte";
   import { calm, enter, onframe, paint } from "../lib/motion";
   import { ui } from "../lib/nav.svelte";
   import { turn } from "../lib/player";
   import { prefs } from "../lib/prefs.svelte";
+  import { side } from "../lib/side.svelte";
   import { measure, setStage, stage } from "../lib/stage.svelte";
   import { badge } from "../lib/sound";
-  import Bi from "../parts/Bi.svelte";
   import Btn from "../parts/Btn.svelte";
+  import Clip from "../parts/Clip.svelte";
   import Cover from "../parts/Cover.svelte";
+  import Disc from "../parts/Disc.svelte";
+  import CardControls from "./CardControls.svelte";
   import CineOptions from "./CineOptions.svelte";
+  import Rest from "./Rest.svelte";
   import Verse from "./Verse.svelte";
 
   let { slot }: { slot: HTMLElement } = $props();
   const t = $derived(now()), mode = $derived(stage.mode);
-  let place = $state<HTMLElement>()!, traveller = $state<HTMLElement>()!, one = $state<HTMLElement>(), all = $state<HTMLElement>()!, roll = $state<HTMLElement>()!, head = $state<HTMLElement>();
+  let place = $state<HTMLElement>()!, traveller = $state<HTMLElement>()!, one = $state<HTMLElement>(), all = $state<HTMLElement>()!, roll = $state<HTMLElement>()!, head = $state<HTMLElement>(), card = $state<HTMLElement>();
   $effect(() => setStage(traveller, slot, place));
   // Al cambiar de tamaño la letra, la portada va a su sitio nuevo y lo demás entra detrás.
-  $effect(() => { mode; untrack(() => requestAnimationFrame(() => { measure(); if (stage.seen) for (const e of [head, all]) if (e?.offsetWidth) enter(e, { opacity: 0, transform: "translateY(26px)" }, 560, 90); })); });
+  $effect(() => { mode; untrack(() => requestAnimationFrame(() => { measure(); if (stage.seen) for (const e of [head, card, all]) if (e?.offsetWidth) enter(e, { opacity: 0, transform: "translateY(26px)" }, 560, 90); })); });
 
   // La letra que se va se funde en una copia quieta y la que llega entra: al cambiar de canción nada parpadea.
   $effect.pre(() => {
@@ -31,7 +36,6 @@
       if (!stage.seen || mode !== "toda") return;
       if (roll?.children.length) {
         const g = all.cloneNode(true) as HTMLElement;
-        g.querySelector("#alritmo-c")?.remove();
         g.firstElementChild!.classList.add("quieta");
         g.inert = true;
         g.style.pointerEvents = "none";
@@ -54,7 +58,7 @@
       if (e.dataset.f === f) continue;
       e.dataset.f = f;
       (e.firstElementChild as HTMLElement).style.setProperty("--f", f);
-      e.classList.toggle("canta", f > "0" && f < "1");
+      e.classList.toggle("canta", +f > 0 && +f < 1);
     }
   }); });
   // Una línea sin tiempos dentro se enciende entera.
@@ -66,7 +70,7 @@
     lyric.verses; mode; prefs.size; prefs.face; prefs.furigana; prefs.roman; prefs.align; prefs.scale; sized;
     if (mode !== "toda" || !roll) return;
     const h = all.clientHeight;
-    ys = ([...roll.children] as HTMLElement[]).map((v) => v.offsetTop + v.offsetHeight / 2 - h * 0.42);
+    ys = ([...roll.children] as HTMLElement[]).map((v) => v.offsetTop + v.offsetHeight / 2 - h * 0.46);
     // Al medir de nuevo se coloca sin rodar.
     still = true;
     const f = requestAnimationFrame(() => requestAnimationFrame(() => (still = false)));
@@ -93,16 +97,15 @@
   const verse = $derived(lyric.timed ? lyric.verses[words.line] : undefined);
   const which = $derived(`${t?.id}:${verse ? words.line : "inicio"}`);
   $effect(() => { which; paint(); });
-  /** La portada nueva empuja a la vieja: desde la derecha al avanzar y desde la izquierda al volver. */
-  const push = (_: Element, o: { out?: boolean }) => { const d = turn.dir * (o.out ? -1 : 1); return { duration: calm() ? 120 : 520, easing: (x: number) => 1 - (1 - x) ** 4, css: (k: number, u: number) => (calm() ? `opacity:${k}` : `transform:translateX(${u * d * (o.out ? 34 : 100)}%);${o.out ? `filter:brightness(${0.4 + k * 0.6})` : "z-index:1"}`) }; };
+  /** Al cambiar de canción la tarjeta da media vuelta y por detrás está la siguiente. La cara de dentro (portada o vídeo) y la de fuera (texto) giran a la vez. */
+  const flip = (_: Element, o: { out?: boolean }) => { const d = turn.dir * (o.out ? -1 : 1); return { duration: calm() ? 140 : 880, easing: cubicInOut, css: (k: number, u: number) => (calm() ? `opacity:${k}` : `transform:perspective(calc(var(--ancha)*3.4)) rotateY(${(u * d * 180).toFixed(2)}deg)`) }; };
+  const disc = $derived(mode === "nada" && prefs.art === "vinilo");
+  $effect(() => { side.on; prefs.art; untrack(() => requestAnimationFrame(() => measure())); });
 </script>
-
-{#snippet dots()}<span class="pausa" aria-hidden="true"><i></i><i></i><i></i></span>{/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <section id="musica" class={{ ve: stage.seen }} aria-label="Modo cine" inert={!ui.music}>
   <div class="hueco" bind:this={place}></div>
-  <Bi i="abajo" t="Cerrar el modo cine (Esc)" id="cerrarcine" onclick={() => (ui.music = false)} />
   {#if t}
     {#key t.id}
       <div class="titular" bind:this={head} in:fade={{ duration: calm() ? 90 : 360, delay: 80 }} out:fade={{ duration: calm() ? 90 : 160 }}>
@@ -116,7 +119,7 @@
     {#if mode === "una" && t && stage.seen}
       {#key which}
         <div class={["verso entra", { aire: (verse?.line.text.length ?? 0) > 62 }]} data-sync={flat ? "line" : "word"} lang={verse && langOf(verse)} bind:this={one} out:leave>
-          {#if verse?.line.text}<Verse v={verse} />{:else}{@render dots()}{/if}
+          {#if verse?.line.text}<Verse v={verse} />{:else}<Rest start={verse?.start ?? 0} end={verse ? until(words.line) : (lyric.verses[0]?.start ?? 0)} />{/if}
         </div>
       {/key}
     {/if}
@@ -126,15 +129,35 @@
       {#if mode === "toda" && t}
         {#each lyric.verses as v, i}{const d = $derived(i - words.line)}
           <button class={["verso", { act: d === 0, ido: d < 0, lejos: Math.abs(d) > 14 }]} style="--k:{Math.max(0, Math.min(9, d + 1))};--b:{Math.min(4, Math.max(0, Math.abs(d) - 1))}" data-sync={flat ? "line" : "word"} lang={langOf(v)} onclick={() => { release(); seekVerse(v); }}>
-            {#if v.line.text}<Verse {v} />{:else}{@render dots()}{/if}
+            {#if v.line.text}<Verse {v} />{:else}<Rest start={v.start ?? 0} end={until(i)} />{/if}
           </button>
         {/each}
       {/if}
     </div>
-    {#if free && lyric.timed}<span id="alritmo-c" transition:fade={{ duration: 140 }}><Btn i="otra" id="alritmo" onclick={release}>Volver al verso</Btn></span>{/if}
   </div>
+  {#if free && lyric.timed && mode === "toda"}<span id="alritmo" transition:fade={{ duration: 140 }}><Btn i="otra" onclick={release}>Volver al verso</Btn></span>{/if}
   <CineOptions />
 </section>
 <div id="viajera" aria-hidden="true" bind:this={traveller}>
-  <div class="foto">{#if t}{#key t.id}<div in:push={{}} out:push={{ out: true }}><Cover src={coverOf(t, true)} name={t.title} lazy={false} /></div>{/key}{/if}</div>
+  <div class="foto">{#if t}{#key t.id}<div class="naipe" in:flip={{}} out:flip={{ out: true }}><Cover src={coverOf(t, true)} name={t.title} lazy={false} /><Clip song={t.id} on={ui.music && !disc} /></div>{/key}{/if}</div>
+</div>
+<div id="ficha" role="group" aria-label="Lo que suena" inert={!ui.music} bind:this={card}>
+  {#if t}
+    {#key t.id}
+      <div class="naipe" in:flip={{}} out:flip={{ out: true }}>
+        {#if disc}<Disc src={coverOf(t, true)} name={t.title} full />
+        {:else if mode !== "una"}
+          <div class="pie">
+            <Disc src={coverOf(t)} name={t.title} />
+            <div>
+              <b class={{ largo: t.title.length > 34 }} lang={lang(t.title)}>{t.title}</b>
+              {#if t.album && t.album.name !== t.title}<button class="enl corta" lang={lang(t.album.name)} onclick={() => toAlbum(t)}>{t.album.name}</button>{/if}
+              <p class="corta">{#each t.artists as a, i}{i ? ", " : ""}<button class="enl" lang={lang(a.name)} onclick={() => toArtist(a)}>{a.name}</button>{/each}</p>
+            </div>
+          </div>
+        {/if}
+      </div>
+    {/key}
+    <CardControls {t} />
+  {/if}
 </div>

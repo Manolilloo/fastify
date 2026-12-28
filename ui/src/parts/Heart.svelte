@@ -9,4 +9,4 @@
   }
 </script>
 
-<Bi i="cor" t={on ? "Quitar de Me gusta" : "Me gusta"} data-hace="gusta" aria-pressed={on} onclick={press} />
+<Bi i="cor" t={on ? "Quitar de Me gusta" : "Me gusta"} title={undefined} data-t={on ? "Quitar de Me gusta" : "Me gusta"} data-hace="gusta" aria-pressed={on} onclick={press} />

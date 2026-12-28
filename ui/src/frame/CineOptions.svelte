@@ -1,37 +1,70 @@
-<!-- Las opciones del modo cine: un menú pequeño encima de los mandos, que sale al acercar el ratón. -->
+<!-- Los mandos del modo cine: una sola pastilla que sale al mover el ratón y se esconde sola, con el puntero. -->
 <script lang="ts">
+  import { api, app, playing } from "../lib/api.svelte";
+  import { eq } from "../lib/eq.svelte";
   import { lyric, words } from "../lib/lyrics.svelte";
   import { menu, openMenu } from "../lib/menu.svelte";
   import { ui } from "../lib/nav.svelte";
+  import { cycleRepeat, next, previous, toggleShuffle } from "../lib/player";
+  import type { Icon } from "../lib/icons";
   import { prefs } from "../lib/prefs.svelte";
+  import { side, toggleSide } from "../lib/side.svelte";
   import { stage } from "../lib/stage.svelte";
+  import { setFull } from "../lib/window";
+  import PlayIcon from "../parts/PlayIcon.svelte";
   import Bi from "../parts/Bi.svelte";
-  import Tabs from "../parts/Tabs.svelte";
+  import Muda from "../parts/Muda.svelte";
+  import Seek from "../parts/Seek.svelte";
   import CineAdjust from "./CineAdjust.svelte";
+  const p = $derived(app.player);
   let near = $state(false), timer = 0, el = $state<HTMLElement>()!, held = $state(false);
   const wait = (ms: number) => { clearTimeout(timer); timer = window.setTimeout(() => (near = false), ms); };
   // Al abrir se enseña un momento: así se sabe que está.
-  $effect(() => { if (ui.music) { near = true; wait(2600); } else near = false; });
+  $effect(() => { if (ui.music) { near = true; wait(2600); } else { near = false; setFull(false); } });
   function look(e: PointerEvent) {
-    if (!ui.music || e.buttons) return;
-    const bar = document.getElementById("barra")!.getBoundingClientRect().top, over = el.contains(e.target as Node);
-    if (over || (e.clientY > bar - innerHeight * 0.2 && e.clientY < bar + 6)) { near = true; if (over) clearTimeout(timer); else wait(1800); } else if (near) wait(350);
+    // Al cambiar algo debajo del puntero también llega un aviso, sin que se haya movido.
+    if (!ui.music || (!e.movementX && !e.movementY)) return;
+    near = true;
+    if ((e.target as Element).closest?.("#opcine,#marco")) clearTimeout(timer); else wait(2000);
   }
-  const show = $derived(ui.music && (near || held || !!menu.now?.from?.closest("#opcine")));
-  const read = $derived(lyric.verses.some((v) => v.line.reading));
+  const show = $derived(ui.music && (near || held || ui.queue || ui.eq || !!menu.now?.from?.closest("#opcine")));
+  $effect(() => { document.documentElement.toggleAttribute("data-quieto", ui.music && !show); });
   const none = $derived(lyric.verses.length ? "" : words.busy ? "Buscando la letra…" : words.view?.instrumental ? "Es instrumental: no tiene letra" : "Esta canción no tiene letra");
-  const step = (d: number) => { prefs.size = Math.max(0.6, Math.min(1.7, Math.round((prefs.size + d) * 10) / 10)); };
+  type View = { i: Icon; t: string; on: boolean; no?: string; f: () => void };
+  const views = $derived<View[]>([
+    { i: "vLetra", t: "Tarjeta y letra", on: stage.mode === "toda", no: none, f: () => (prefs.lyrics = "toda") },
+    { i: "vVerso", t: "Verso a verso", on: stage.mode === "una", no: none || (lyric.timed ? "" : "Esta letra no tiene tiempos: solo se puede leer entera"), f: () => (prefs.lyrics = "una") },
+    ...([["carta", "vCarta", "Solo la tarjeta"], ["vinilo", "vDisco", "Solo el vinilo"]] as const).map(([k, i, t]) => ({
+      i, t, on: stage.mode === "nada" && prefs.art === k,
+      // Si esta canción no tiene letra, no se quita para las que sí.
+      f: () => { prefs.art = k; if (lyric.verses.length) prefs.lyrics = "nada"; },
+    })),
+  ]);
 </script>
 
 <svelte:window onpointermove={look} />
-<div id="opcine" class="lam" role="group" aria-label="Opciones del modo cine" data-ve={show || undefined} bind:this={el}
+<svelte:document onpointerleave={() => { if (near) wait(400); }} />
+<div id="opcine" role="group" aria-label="Mandos del modo cine" data-ve={show || undefined} bind:this={el}
   onfocusin={(e) => (held = (e.target as Element).matches(":focus-visible"))} onfocusout={() => (held = false)}>
-  <Tabs tabs={[["nada", "Portada", "l0"], ["una", "Un verso", "l1"], ["toda", "Letra", "l2"]]} value={stage.mode} label="Letra" onpick={(k) => (prefs.lyrics = k)} off={(k) => (k === "nada" ? "" : none || (k === "una" && !lyric.timed ? "Esta letra no tiene tiempos: solo se puede leer entera" : ""))} />
-  {#if stage.mode !== "nada"}
+  <Seek />
+  <div class="fila-cine">
+    {@render b("azar", p?.shuffle ? "Quitar el aleatorio" : "Aleatorio", toggleShuffle, { "aria-pressed": !!p?.shuffle, "data-hace": "azar" })}
+    {@render b("ant", "Anterior", previous)}
+    <button class="bi" aria-label={playing() ? "Pausa" : "Reproducir"} data-t={playing() ? "Pausa" : "Reproducir"} onclick={() => api("toggle")}><PlayIcon on={playing()} /></button>
+    {@render b("sig", "Siguiente", next, { disabled: !p?.has_next })}
+    {@render b("rep", { off: "Repetir", all: "Repitiendo todo", one: "Repitiendo esta" }[p?.repeat ?? "off"], cycleRepeat, { "aria-pressed": p?.repeat !== "off", "data-hace": "rep", "data-modo": p?.repeat })}
     <s></s>
-    {#if read}<Tabs tabs={[["no", "Original"], ["debajo", "Las dos"], ["sola", "Romanizada"]]} value={prefs.roman} label="Escritura" onpick={(k) => (prefs.roman = k)} /><s></s>{/if}
-    <Bi i="menos" t="Letra más pequeña" onclick={() => step(-0.1)} /><Bi i="suma" t="Letra más grande" onclick={() => step(0.1)} />
-  {/if}
-  <s></s>
-  <Bi i="orden" t="Personalizar" onclick={(e) => openMenu([{ part: CineAdjust }], e, { up: true })} />
+    {#each views as v (v.i)}{@render b(v.i, v.no || v.t, () => { if (!v.no) v.f(); }, { "aria-pressed": v.on, "aria-disabled": !!v.no })}{/each}
+    <s></s>
+    {@render b("edita", "Personalizar", (e) => openMenu([{ part: CineAdjust }], e, { up: true }))}
+    {#if eq.ready}{@render b("eq", "Ecualizador", () => { ui.queue = false; ui.eq = !ui.eq; }, { "aria-pressed": ui.eq, "data-hace": "eq" })}{/if}
+    {@render b("cola", "Lo que viene después", () => { ui.eq = false; ui.queue = !ui.queue; }, { "aria-pressed": ui.queue })}
+    {#if side.fits}{@render b("lado", side.on ? "Ocultar el panel" : "Panel del artista", toggleSide, { "aria-pressed": side.on })}{/if}
+    <s></s>
+    {@render b("cine", "Salir del modo cine", () => (ui.music = false), { id: "cerrarcine", "aria-pressed": true })}
+    {@render b(ui.full ? "recoge" : "llena", ui.full ? "Salir de pantalla completa" : "Pantalla completa", () => setFull(!ui.full), { "aria-pressed": ui.full })}
+  </div>
 </div>
+
+<!-- El nombre sale encima al momento: el de Windows tarda y tapa lo de abajo. -->
+{#snippet b(i: Icon, t: string, f: (e: MouseEvent) => void, more: Record<string, unknown> = {})}<Bi {i} {t} title={undefined} data-t={t} onclick={f} {...more} />{/snippet}

@@ -2,6 +2,7 @@
 //! usan solo esto; está descrita en `docs/API.md`.
 
 use crate::{
+    clips::{Clip, ClipPart, Clips},
     downloads::{self, Asked, Downloads, DownloadsView, Free},
     engine::{Command, Deps, Engine, Timing},
     equalizer::Equalizer,
@@ -19,6 +20,7 @@ use mp_audio::{
     mpv::Output,
     player::{Clock, Device, Listener, NoPlayer, Player, Sound},
     spatial::{Spatial, spatial},
+    surround::Surround,
 };
 use mp_core::{ErrorKind, SourceError, Track};
 
@@ -30,9 +32,10 @@ use mp_sources::{
     AlbumPage, ArtistPage, Catalog, Playable, PlaylistPage, Resolver, SearchKind, SearchResults,
     gate::{Gate, Pace},
     http::{Http, RealHttp},
-    import::parse_file,
+    import::{ParsedList, parse_file},
+    spotify,
     youtube::{YouTube, playlist_id},
-    ytdlp::YtDlp,
+    ytdlp::{Pictures, YtDlp},
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -81,10 +84,29 @@ pub struct Settings {
     pub autoplay: bool,
     /// Mandar sin tocar los archivos propios con Dolby Atmos, a un receptor o barra que lo entienda.
     pub atmos_direct: bool,
+    pub surround: Surround,
+    /// Cuánto suena con la barra al máximo: 1 es sin rebajar nada, y con auriculares hace daño.
+    pub max_volume: f32,
+    /// Enseñar en Discord lo que suena, si está abierto.
+    pub discord: bool,
+    /// Buscar versiones nuevas de la app y ponerlas solas.
+    pub updates: bool,
 }
+/// La mitad de la barra de antes: unos 18 dB menos.
+const MAX_VOLUME: f32 = 0.5;
 impl Default for Settings {
     fn default() -> Self {
-        Self { cache_mb: 1024, close_to_tray: true, prefetch_lyrics: true, autoplay: true, atmos_direct: false }
+        Self {
+            cache_mb: 1024,
+            close_to_tray: true,
+            prefetch_lyrics: true,
+            autoplay: true,
+            atmos_direct: false,
+            surround: Surround::Off,
+            max_volume: MAX_VOLUME,
+            discord: true,
+            updates: true,
+        }
     }
 }
 
@@ -126,6 +148,8 @@ pub struct Imported {
     pub total: usize,
     /// Filas ilegibles, o vídeos que YouTube ya no deja ver.
     pub skipped: usize,
+    /// El sitio de donde viene no enseña más: puede que falten las del final.
+    pub capped: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -149,12 +173,16 @@ pub struct Parts {
     /// Para lo que pide el usuario, y para el trabajo de fondo.
     pub catalog: Arc<dyn Catalog>,
     pub slow_catalog: Arc<dyn Catalog>,
+    /// El que busca las canciones de una lista que se trae.
+    pub batch_catalog: Arc<dyn Catalog>,
     pub lrclib: LrcLib,
     pub gate: Arc<Gate>,
     pub update: Arc<dyn Fn() -> Result<Option<String>> + Send + Sync>,
     pub tool_version: Box<dyn Fn() -> Result<String> + Send + Sync>,
     /// Para las descargas: a ritmo lento.
     pub slow_resolver: Arc<dyn Resolver>,
+    /// Da la imagen de un vídeo, sin sonido.
+    pub pictures: Arc<dyn Resolver>,
     pub free: Free,
     /// Mínimo entre dos descargas.
     pub download_gap: Duration,
@@ -170,10 +198,12 @@ pub struct App {
     catalog: Arc<dyn Catalog>,
     words: Arc<Words>,
     importer: Importer,
+    http: Arc<dyn Http>,
     downloads: Arc<Downloads>,
     equalizer: Equalizer,
     home: Home,
     song_pages: SongPages,
+    clips: Clips,
     painter: Arc<Painter>,
     gate: Arc<Gate>,
     emit: Arc<dyn Fn(Event) + Send + Sync>,
@@ -181,6 +211,8 @@ pub struct App {
     audio: std::result::Result<String, String>,
     opened: &'static str,
     scanning: Arc<Mutex<()>>,
+    /// La libmpv con la que se mide la silueta de cada canción, de una en una.
+    measuring: Mutex<Option<PathBuf>>,
 }
 
 /// Todo lo que toca YouTube pasa por el mismo control de ritmo.
@@ -215,10 +247,12 @@ impl App {
             http,
             resolver: Arc::new(Gated { inner: tool.clone(), gate: gate.clone(), pace: Pace::Interactive }),
             slow_resolver: Arc::new(Gated { inner: tool.clone(), gate: gate.clone(), pace: Pace::Background }),
+            pictures: Arc::new(Gated { inner: Arc::new(Pictures(tool.clone())), gate: gate.clone(), pace: Pace::Interactive }),
             free: Arc::new(downloads::free_space),
             // Unas 4 canciones por minuto: una lista de 100, en menos de media hora.
             download_gap: Duration::from_secs(15),
             slow_catalog: Arc::new(yt.background()),
+            batch_catalog: Arc::new(yt.batch()),
             catalog: Arc::new(yt),
             gate,
             update: if p.no_update { Arc::new(|| Ok(None)) } else { Arc::new(move || t.update(&*h)) },
@@ -238,7 +272,8 @@ impl App {
                 Arc::new(NoPlayer { message, events })
             }
         })?;
-        Ok(Self { audio, ..app })
+        let measuring = Mutex::new(p.libmpv.iter().find(|f| f.is_file()).cloned());
+        Ok(Self { audio, measuring, ..app })
     }
 
     fn mpv(p: &Paths, cache: Arc<AudioCache>, events: Listener) -> std::result::Result<Mpv, (String, Listener)> {
@@ -259,7 +294,15 @@ impl App {
         let lib = Arc::new(p.library);
         p.catalog = Arc::new(Recent::new(p.catalog, lib.clone()));
         p.slow_catalog = Arc::new(Recent::new(p.slow_catalog, lib.clone()));
+        p.batch_catalog = Arc::new(Recent::new(p.batch_catalog, lib.clone()));
         let settings: Settings = lib.setting("settings").unwrap_or_default();
+        // Quien ya tenía un volumen puesto lo sigue oyendo igual de alto, con más barra por delante.
+        if !lib.setting::<bool>("volume_scaled").unwrap_or(false) {
+            if let Some(v) = lib.setting::<f32>("volume") {
+                lib.set_setting("volume", &(v / settings.max_volume).clamp(0.0, 1.0))?;
+            }
+            lib.set_setting("volume_scaled", &true)?;
+        }
         let cache = AudioCache::new(p.audio_dir, u64::from(settings.cache_mb) << 20, p.http.clone(), p.resolver)
             .map_err(|e| bad(format!("no se puede preparar la caché: {e}")))?;
         let cache = Arc::new(cache);
@@ -290,7 +333,7 @@ impl App {
         let g = p.gate.clone();
         let blocked: Arc<dyn Fn() -> Option<Duration> + Send + Sync> = Arc::new(move || g.blocked_for());
         let retry = p.timing.retry;
-        let http = p.http.clone();
+        let (http, web) = (p.http.clone(), p.http.clone());
         let downloads = Downloads::new(
             p.downloads_dir,
             downloads::Deps {
@@ -318,7 +361,13 @@ impl App {
             emit: heard,
             timing: p.timing,
         };
-        let engine = Engine::new(deps, |events| player(events, &cache));
+        let engine = Engine::new(deps, |events| {
+            let p = player(events, &cache);
+            // Antes que nada: ni un instante a todo volumen.
+            p.ceiling(settings.max_volume);
+            p.surround(settings.surround);
+            p
+        });
         let downloads = Arc::new(downloads);
         let (l, d, tell) = (lib.clone(), downloads.clone(), engine.remote());
         let disk = move |id| cover_on_disk(&l, &d, id).map(|c| c.0);
@@ -328,9 +377,12 @@ impl App {
             .clone();
         let home = Home::new(lib.clone(), p.slow_catalog.clone(), emit.clone());
         let song_pages = SongPages::new(lib.clone(), p.catalog.clone(), emit.clone());
-        engine.direct(lib.setting::<Settings>("settings").unwrap_or_default().atmos_direct);
+        let clips = Clips::new(lib.clone(), web.clone(), p.catalog.clone(), p.pictures);
+        engine.direct(settings.atmos_direct);
+        let w = web.clone();
+        let disc = Box::new(move |id: &str| spotify::disc(&*w, id));
         let equalizer = Equalizer::new(lib.clone(), Box::new(engine.equalizer()));
-        let importer = Importer::new(lib.clone(), p.slow_catalog, blocked, emit.clone(), retry);
+        let importer = Importer::new(lib.clone(), p.batch_catalog, disc, blocked, emit.clone(), retry);
         let app = Self {
             lib,
             engine,
@@ -338,10 +390,12 @@ impl App {
             catalog: p.catalog,
             words,
             importer,
+            http: web,
             downloads,
             equalizer,
             home,
             song_pages,
+            clips,
             painter,
             gate: p.gate,
             emit,
@@ -352,6 +406,7 @@ impl App {
                 Opened::Restored { .. } => "restored",
                 Opened::Reset { .. } => "reset",
             },
+            measuring: Mutex::default(),
             scanning: Arc::default(),
         };
         app.scan_all(Duration::from_secs(10));
@@ -446,6 +501,37 @@ impl App {
         let song = self.lib.song(id)?.ok_or_else(|| bad("esa canción ya no está"))?;
         self.painter.song(&song);
         self.song_pages.view(song)
+    }
+
+    /// Su videoclip mudo, si lo tiene y se puede ver ahora.
+    pub fn clip(&self, id: i64) -> Result<Option<Clip>> {
+        let Some(song) = self.lib.song(id)? else { return Ok(None) };
+        Ok(self.clips.of(&song).unwrap_or_default())
+    }
+
+    /// Lo fuerte que suena en cada momento, de 0 a 255. `None` mientras no esté entera en el disco; vacía si no se puede medir.
+    pub fn shape(&self, id: i64) -> Result<Option<Vec<u8>>> {
+        let key = format!("shape:{id}");
+        if let Some((v, _)) = self.lib.page::<Vec<u8>>(&key) {
+            return Ok(Some(v));
+        }
+        let Some(song) = self.lib.song(id)? else { return Ok(None) };
+        let own = song.sources.iter().filter(|s| s.source == "local").map(|s| PathBuf::from(&s.id)).find(|p| p.is_file());
+        let saved = || self.downloads.offline().file(id).map(PathBuf::from);
+        let heard = || song.sources.iter().filter(|s| s.source != "local").find_map(|s| self.cache.file(&s.id));
+        let file = own.or_else(saved).or_else(heard);
+        let Some(file) = file else { return Ok(None) };
+        let dll = self.measuring.lock().unwrap_or_else(|e| e.into_inner());
+        let v = dll.as_ref().and_then(|d| mp_audio::shape::shape(d, &file)).unwrap_or_default();
+        if !v.is_empty() {
+            self.lib.keep_page(&key, &v)?;
+        }
+        Ok(Some(v))
+    }
+
+    /// Un trozo de ese videoclip, desde el byte `from`.
+    pub fn clip_part(&self, id: i64, from: u64) -> Option<ClipPart> {
+        self.clips.part(&self.lib.song(id).ok()??, from).ok()?
     }
 
     /// Da de alta fichas encontradas fuera y devuelve sus números.
@@ -583,34 +669,52 @@ impl App {
         let lists = parse_file(name, bytes).map_err(|e| bad(e.0))?;
         let mut out = Vec::new();
         for l in lists {
-            let id = self.lib.create_playlist(&l.name, None)?;
-            self.lib.queue_import(id, &l.entries)?;
-            out.push(Imported { playlist: id, name: l.name, total: l.entries.len(), skipped: l.skipped });
+            out.push(self.queue_list(l, None)?);
         }
         self.importer.wake();
         self.changed();
         Ok(out)
     }
+    fn queue_list(&self, l: ParsedList, link: Option<&str>) -> Result<Imported> {
+        let id = self.lib.create_playlist(&l.name, link)?;
+        self.lib.queue_import(id, &l.entries)?;
+        Ok(Imported { playlist: id, name: l.name, total: l.entries.len(), skipped: l.skipped, capped: false })
+    }
 
-    /// Lista pública de YouTube o YouTube Music. No hay nada que buscar: ya dice qué vídeo es cada una.
+    /// Lista pública de YouTube, YouTube Music o Spotify. De Spotify solo vienen los nombres: se buscan después, como las
+    /// de un archivo. De YouTube no hay nada que buscar: ya dice qué vídeo es cada una.
     pub fn import_link(&self, link: &str) -> Result<Imported> {
+        if spotify::is_link(link) {
+            let l = spotify::read(&*self.http, link)?;
+            let capped = l.entries.len() + l.skipped >= spotify::SHOWN;
+            let out = Imported { capped, ..self.queue_list(l, Some(link))? };
+            self.importer.wake();
+            self.changed();
+            return Ok(out);
+        }
         let Some(list) = playlist_id(link) else {
-            return Err(bad(if link.contains("spotify") {
-                "Spotify no deja leer listas sin cuenta: expórtala a CSV (por ejemplo con TuneMyMusic) y abre el archivo"
-            } else {
-                "ese enlace no es de una lista de YouTube"
-            }));
+            return Err(bad("ese enlace no es de una lista de YouTube ni de Spotify"));
         };
         let p = self.catalog.playlist(&list)?;
         let songs = self.remember(&p.tracks)?;
         let id = self.lib.create_playlist(&p.title, Some(link))?;
         self.lib.add_to_playlist(id, &songs)?;
         self.changed();
-        Ok(Imported { playlist: id, name: p.title, total: songs.len(), skipped: p.unavailable })
+        Ok(Imported { playlist: id, name: p.title, total: songs.len(), skipped: p.unavailable, capped: false })
     }
 
     pub fn import_progress(&self, playlist: i64) -> Result<Option<ImportProgress>> {
         self.lib.import_progress(playlist).map_err(Into::into)
+    }
+    /// Busca otra vez las dudosas y las que no aparecieron. Devuelve cuántas.
+    pub fn retry_import(&self, playlist: i64) -> Result<usize> {
+        let from = self.lib.playlist_origin(playlist)?.filter(|o| spotify::is_link(o));
+        // Si su página no contesta, se busca con lo que ya se sabía.
+        let fresh = from.and_then(|o| spotify::read(&*self.http, &o).ok()).map(|l| l.entries).unwrap_or_default();
+        let n = self.lib.retry_import(playlist, &fresh)?;
+        self.importer.wake();
+        (self.emit)(Event::Import { playlist });
+        Ok(n)
     }
     pub fn cancel_import(&self, playlist: i64) -> Result<()> {
         self.lib.cancel_import(playlist)?;
@@ -759,7 +863,8 @@ impl App {
         self.lib.setting("settings").unwrap_or_default()
     }
     pub fn set_settings(&self, s: &Settings) -> Result<()> {
-        let s = Settings { cache_mb: s.cache_mb.clamp(100, 100_000), ..s.clone() };
+        let max_volume = if s.max_volume.is_finite() { s.max_volume.clamp(0.1, 1.0) } else { MAX_VOLUME };
+        let s = Settings { cache_mb: s.cache_mb.clamp(100, 100_000), max_volume, ..s.clone() };
         self.cache.set_limit(u64::from(s.cache_mb) << 20);
         let before = self.settings();
         self.lib.set_setting("settings", &s)?;
@@ -767,6 +872,12 @@ impl App {
             self.send(Command::Autoplay(s.autoplay));
         }
         self.engine.direct(s.atmos_direct);
+        self.engine.surround(s.surround);
+        self.engine.ceiling(s.max_volume);
+        if s.discord != before.discord {
+            // Quien lo enseña mira el ajuste con cada aviso: así se entera ya.
+            (self.emit)(Event::Player { state: Box::new(self.player()) });
+        }
         Ok(())
     }
     pub fn clear_cache(&self) {

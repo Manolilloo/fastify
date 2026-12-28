@@ -5,10 +5,13 @@
   import { prefs } from "../lib/prefs.svelte";
   import { sheet } from "../lib/sheets.svelte";
   import { stage } from "../lib/stage.svelte";
+  import Bi from "../parts/Bi.svelte";
   import Slider from "../parts/Slider.svelte";
   import Switch from "../parts/Switch.svelte";
   import Tabs from "../parts/Tabs.svelte";
   import LyricsShift from "./LyricsShift.svelte";
+  const read = $derived(lyric.verses.some((v) => v.line.reading));
+  const step = (d: number) => { prefs.size = Math.max(0.6, Math.min(1.7, Math.round((prefs.size + d) * 10) / 10)); };
   const pct = (v: number) => `${Math.round(v * 100)} %`;
 </script>
 
@@ -19,9 +22,12 @@
     <div><span>Desenfoque</span><Slider label="Desenfoque" value={prefs.blur} text={pct(prefs.blur)} onset={(v) => (prefs.blur = v)} /></div>
     <div><span>Oscurecer</span><Slider label="Oscurecer" value={prefs.veil} text={pct(prefs.veil)} onset={(v) => (prefs.veil = v)} /></div>
   {/if}
+  <div><span>Videoclip en la tarjeta, si lo hay</span><Switch on={prefs.clip} label="Videoclip en la tarjeta" onset={(v) => (prefs.clip = v)} /></div>
   <div><span>Encoger la portada en pausa</span><Switch on={prefs.breathe} label="Encoger la portada en pausa" onset={(v) => (prefs.breathe = v)} /></div>
   {#if stage.mode !== "nada"}
     <h3>Letra</h3>
+    <div><span>Tamaño</span><span class="paso"><Bi i="menos" t="Letra más pequeña" onclick={() => step(-0.1)} /><b>{pct(prefs.size)}</b><Bi i="suma" t="Letra más grande" onclick={() => step(0.1)} /></span></div>
+    {#if read}<div><Tabs tabs={[["no", "Original"], ["debajo", "Las dos"], ["sola", "Romanizada"]]} value={prefs.roman} label="Escritura" onpick={(k) => (prefs.roman = k)} /></div>{/if}
     <div><Tabs tabs={[["normal", "Normal"], ["ancha", "Redonda"], ["serifa", "Con remates"]]} value={prefs.face} label="Tipo de letra" onpick={(k) => (prefs.face = k)} /></div>
     {#if stage.mode === "toda"}
       <div><span>Colocada</span><Tabs tabs={[["izquierda", "Izquierda"], ["centro", "Centro"]]} value={prefs.align} label="Colocación" onpick={(k) => (prefs.align = k)} /></div>

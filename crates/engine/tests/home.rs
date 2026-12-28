@@ -126,7 +126,7 @@ fn artist_page(name: &str) -> (String, ArtistPage) {
     let album = |i| AlbumHit { id: format!("MPRE{name}{i}"), title: format!("{name} disco {i}"), ..Default::default() };
     let artist = ArtistHit { id: id.clone(), name: name.into(), cover: Some(format!("https://c/{name}")) };
     let top = (0..5).map(|i| of(&format!("{name}t{i}"), &format!("{name} éxito {i}"), name)).collect();
-    (id, ArtistPage { artist, top, all_songs: None, albums: vec![album(0), album(1)], singles: vec![] })
+    (id, ArtistPage { artist, top, all_songs: None, albums: vec![album(0), album(1)], singles: vec![], ..Default::default() })
 }
 
 #[test]
@@ -293,4 +293,23 @@ fn own_covers_can_be_shown_everywhere() {
         let all = t.app.call(json!({"cmd": cmd})).unwrap().to_string();
         assert!(!all.contains("archivo:"), "{cmd}: {all}");
     }
+}
+
+/// La misma canción guardada dos veces daba dos filas iguales, y la ventana se quedaba a medio pintar.
+#[test]
+fn the_same_song_twice_gives_one_row() {
+    let d = dir("inicio-gemelas");
+    let t = open(&d, Default::default());
+    let own = [of("g1", "Gemela", "Uno"), of("g2", "Gemela (Audio)", "Uno"), of("g3", "Otra", "Uno")];
+    let ids = t.app.remember(&own).unwrap();
+    ids.iter().for_each(|i| t.app.like(*i, true).unwrap());
+    for o in &own {
+        let v = (0..12)
+            .map(|k| of(&format!("{}x{k}", o.source.id), &format!("{} rel {k}", o.source.id), &format!("{}a{k}", o.source.id)));
+        t.net.related.lock().unwrap().insert(o.source.id.clone(), v.collect());
+    }
+    let h = ready(&t);
+    let mut titles: Vec<&str> = h.groups.iter().filter(|g| g.kind == Kind::Because).map(|g| &g.title[..]).collect();
+    titles.sort_unstable();
+    assert_eq!(titles, ["Porque te gusta Gemela", "Porque te gusta Otra"]);
 }

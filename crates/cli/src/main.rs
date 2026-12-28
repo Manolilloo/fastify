@@ -29,10 +29,11 @@ fn main() {
         ["salidas", folder] => outputs(folder),
         ["despues", songs @ ..] => after(songs),
         ["inicio", songs @ ..] => home(songs),
+        ["traer", link] => bring(link),
         ["orden", all @ ..] if !all.is_empty() => orders(all),
         _ => {
             eprintln!(
-                "Uso:\n  mp buscar <texto>\n  mp abrir <id de vídeo>\n  mp emparejar <lista.csv> <salida.json>\n  mp letras <emparejado.json> <salida.json>\n  mp sonar <emparejado.json> <salida.json> <cuántas>   mide cuánto tarda en sonar cada una\n  mp larga <emparejado.json> <minutos>                 suena sin parar y apunta cada corte\n  mp salidas <carpeta con música>                      pasa por todas las salidas de audio sin parar\n  mp despues <texto>...                                pone cada canción y dice qué sonaría después\n  mp inicio <texto>...                                 guarda esas canciones y enseña el Inicio que sale\n  mp orden <json>...                                   órdenes de docs/API.md, una cada 8 segundos\nCon MP_SILENT=1 no sale sonido por los altavoces."
+                "Uso:\n  mp buscar <texto>\n  mp abrir <id de vídeo>\n  mp emparejar <lista.csv> <salida.json>\n  mp letras <emparejado.json> <salida.json>\n  mp sonar <emparejado.json> <salida.json> <cuántas>   mide cuánto tarda en sonar cada una\n  mp larga <emparejado.json> <minutos>                 suena sin parar y apunta cada corte\n  mp salidas <carpeta con música>                      pasa por todas las salidas de audio sin parar\n  mp despues <texto>...                                pone cada canción y dice qué sonaría después\n  mp inicio <texto>...                                 guarda esas canciones y enseña el Inicio que sale\n  mp traer <enlace o número de lista>                  trae una lista (o reintenta una que ya está) y dice cuánto tarda\n  mp orden <json>...                                   órdenes de docs/API.md, una cada 8 segundos\nCon MP_SILENT=1 no sale sonido por los altavoces."
             );
             std::process::exit(2);
         }
@@ -103,6 +104,7 @@ fn lyrics_file(file: &str, out: &str) -> R {
             album: t.album.as_ref().map(|a| a.name.clone()),
             duration_ms: t.duration_ms,
             isrc: None,
+            aliases: Vec::new(),
         };
         let mut asked = Vec::new();
         let found = lib.find_with(w, &[], &mut |lang| {
@@ -245,6 +247,49 @@ fn orders(all: &[&str]) -> R {
             std::thread::sleep(Duration::from_secs(8));
         }
         println!("{}", a.call(serde_json::from_str(o)?)?);
+    }
+    Ok(())
+}
+
+/// Trae una lista, o reintenta lo que le falta a una que ya está, y cuenta cómo va.
+fn bring(what: &str) -> R {
+    let (tx, _rx) = mpsc::channel();
+    let a = app(tx)?;
+    let start = Instant::now();
+    let list = match what.parse::<i64>() {
+        Ok(n) => {
+            println!("{} por buscar otra vez", a.retry_import(n)?);
+            n
+        }
+        Err(_) => a.import_link(what)?.playlist,
+    };
+    println!("leída en {:.1} s", start.elapsed().as_secs_f64());
+    let mut shown = 0;
+    while let Some(p) = a.import_progress(list)? {
+        let tenth = (p.total - p.pending) * 10 / p.total.max(1);
+        if tenth != shown || p.pending == 0 {
+            shown = tenth;
+            println!(
+                "{:>5.1} s: {} dentro, {} por revisar, {} sin rastro, {} por buscar",
+                start.elapsed().as_secs_f64(),
+                p.added,
+                p.review,
+                p.missing,
+                p.pending
+            );
+        }
+        if p.pending == 0 || start.elapsed() > Duration::from_secs(600) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    for r in a.review()? {
+        let w = &r.entry.wanted;
+        println!("¿? {} — {} {:?}", w.title, w.artists.join(", "), w.duration_ms.map(format_ms));
+        for c in r.candidates.iter().take(3) {
+            let t = &c.track;
+            println!("     {} — {} {:?} {:?}", t.title, t.artist_line(), t.duration_ms.map(format_ms), c.reasons);
+        }
     }
     Ok(())
 }
