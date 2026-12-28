@@ -275,8 +275,8 @@ async fn update_restart(h: AppHandle, u: State<'_, Updates>) -> Result<(), Strin
     Ok(())
 }
 
-/// El servicio de perfiles y amigos (`servicio/`). Vacío, la app no los enseña.
-const FRIENDS: &str = "";
+/// El servicio de perfiles y amigos (`servicio/`). No es una clave: es su dirección pública. Vacío, la app no los enseña.
+const FRIENDS: &str = "https://fastify-amigos.fastify-amigos.workers.dev";
 
 fn friends_at() -> String {
     // Para probarlo desde el proyecto con el servicio en local. La instalada no lo mira.
