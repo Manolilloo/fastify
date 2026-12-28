@@ -12,6 +12,7 @@
   import Songs from "../parts/Songs.svelte";
   import Tabs from "../parts/Tabs.svelte";
   import Trouble from "../parts/Trouble.svelte";
+  import { phone } from "../lib/device";
   import AddFolder from "./AddFolder.svelte";
   type Tab = "songs" | "lists" | "albums" | "artists" | "liked" | "offline";
   const TABS: [Tab, string][] = [["songs", "Canciones"], ["lists", "Listas"], ["albums", "Álbumes"], ["artists", "Artistas"], ["liked", "Me gusta"], ["offline", "Sin conexión"]];
@@ -83,6 +84,6 @@
 {:else if tab === "liked"}<Empty i="cor" title="Nada marcado aún">Pulsa el corazón en lo que te guste y lo tendrás aquí junto.</Empty>
 {:else if tab === "offline"}<Empty i="baja" title="Nada descargado">Descarga listas o canciones sueltas para oírlas sin conexión.</Empty>
 {:else}
-  <Empty title="La biblioteca está por llenar">Lo que guardes se queda aquí. También puedes sumar una carpeta con tu música: no se mueve ni se toca ningún archivo.
-    {#snippet actions()}<AddFolder kind="pri">Elegir una carpeta</AddFolder><Btn i="baja" onclick={() => go("import")}>Traer mis listas</Btn>{/snippet}</Empty>
+  <Empty title="La biblioteca está por llenar">Lo que guardes se queda aquí. También puedes sumar {phone ? "la música que ya llevas en el móvil" : "una carpeta con tu música"}: no se mueve ni se toca ningún archivo.
+    {#snippet actions()}<AddFolder kind="pri">{phone ? "Usar mi música" : "Elegir una carpeta"}</AddFolder><Btn i="baja" onclick={() => go("import")}>Traer mis listas</Btn>{/snippet}</Empty>
 {/if}

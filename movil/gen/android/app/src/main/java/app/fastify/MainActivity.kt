@@ -1,11 +1,69 @@
 package app.fastify
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.view.HapticFeedbackConstants
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : TauriActivity() {
+  /** Lo de atrás lo decide la interfaz: cerrar una hoja, volver o salir. */
+  override val handleBackNavigation = false
+
+  @Volatile private var margenes = "0,0,0"
+
   override fun onCreate(savedInstanceState: Bundle?) {
-    enableEdgeToEdge()
+    // Fastify siempre es oscuro: la hora y la batería, en blanco.
+    enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
     super.onCreate(savedInstanceState)
+  }
+
+  @SuppressLint("JavascriptInterface")
+  override fun onWebViewCreate(webView: WebView) {
+    webView.setBackgroundColor(getColor(R.color.fondo))
+    webView.overScrollMode = WebView.OVER_SCROLL_NEVER
+    webView.isVerticalScrollBarEnabled = false
+    webView.addJavascriptInterface(Movil(webView), "Movil")
+    ViewCompat.setOnApplyWindowInsetsListener(webView) { _, i ->
+      val barras = i.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+      val teclado = i.getInsets(WindowInsetsCompat.Type.ime()).bottom
+      val d = resources.displayMetrics.density
+      margenes = "${barras.top / d},${barras.bottom / d},${teclado / d}"
+      webView.evaluateJavascript("window.movil?.margenes('$margenes')", null)
+      // Ya se han repartido: si la vista los contara otra vez, encogería sola al salir el teclado.
+      WindowInsetsCompat.CONSUMED
+    }
+    onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+      override fun handleOnBackPressed() = webView.evaluateJavascript("window.movil?.atras()") { hecho ->
+        if (hecho != "true") moveTaskToBack(true)
+      }
+    })
+  }
+
+  /** Lo que la interfaz le pide a Android. */
+  private inner class Movil(private val web: WebView) {
+    @JavascriptInterface fun margenes() = margenes
+
+    @JavascriptInterface fun vibra() {
+      web.post { web.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
+    }
+
+    /** Permiso para la música guardada en el móvil. La carpeta va vacía si se ha dicho que no. */
+    @JavascriptInterface fun pideMusica() = runOnUiThread {
+      val permiso = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
+      requestPermissions(arrayOf(permiso)) { si ->
+        val carpeta = if (si == true) Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC).path else ""
+        web.evaluateJavascript("window.movil?.musica('$carpeta')", null)
+      }
+    }
   }
 }

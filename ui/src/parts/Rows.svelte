@@ -4,6 +4,9 @@
   import { tick, untrack, type Snippet } from "svelte";
   import { play, type Context, type From } from "../lib/actions.svelte";
   import { getView } from "../lib/nav.svelte";
+  import { phone } from "../lib/device";
+  import { onlost } from "../lib/motion";
+  import { buzz } from "../movil/movil";
   import { prefs } from "../lib/prefs.svelte";
   import type { Row as R } from "../lib/types";
   import Row from "./Row.svelte";
@@ -47,7 +50,8 @@
     a = Math.max(0, Math.floor((r.top - q.top) / high) - 5);
     b = Math.max(a + 1, Math.ceil((r.bottom - q.top) / high) + 5);
     // Bajo la barra fija las filas se desvanecen: así no hace falta taparlas con nada.
-    if (!under) return;
+    // En el móvil la barra se va con la página, y desvanecerlas una a una costaría fotogramas.
+    if (!under || phone) return;
     const edge = under.getBoundingClientRect().bottom;
     const dim = (e: HTMLElement, top: number) => { const t = (top - edge) / (high * 0.6) + 1; e.style.filter = t < 1 ? `opacity(${Math.max(0, t).toFixed(2)})` : ""; };
     for (const f of box.children as HTMLCollectionOf<HTMLElement>) if (f.dataset.lift === undefined) dim(f, q.top + seat(+f.dataset.i!) * high);
@@ -107,6 +111,7 @@
     lift = i * high;
     moving = true;
     grip.setPointerCapture(e.pointerId);
+    if (phone) buzz();
     const follow = () => {
       if (lifted === null) return;
       lift = Math.max(-high * 0.3, Math.min((list.length - 0.7) * high, i * high + y - y0 + w.scrollTop - s0));
@@ -129,7 +134,7 @@
       landing = window.setTimeout(() => { held = -1; if (i !== j) { shift(i, j); move(row, j); } }, 240);
     };
     grip.addEventListener("pointermove", go);
-    grip.addEventListener("lostpointercapture", end, { once: true });
+    onlost(grip, end);
   }
 </script>
 

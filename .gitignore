@@ -3,6 +3,7 @@
 /datos-prueba/
 node_modules/
 /ui/dist/
+/ui/dist-movil/
 /src-tauri/gen/
 *.log
 /datos

@@ -6,6 +6,8 @@
   import { menu } from "../lib/menu.svelte";
   import { ui } from "../lib/nav.svelte";
   import type { Home, Row as R, Song } from "../lib/types";
+  import { phone } from "../lib/device";
+  import { pull } from "../movil/movil";
   import Bi from "../parts/Bi.svelte";
   import Btn from "../parts/Btn.svelte";
   import Row from "../parts/Row.svelte";
@@ -35,7 +37,7 @@
   onkeydowncapture={(e) => { if (e.key === "Escape" && ui.queue && !menu.now) { e.stopImmediatePropagation(); close(); } }} />
 
 <aside id="cola" class="lam cajon" aria-label="Cola" bind:this={el} inert={!ui.queue}>
-  <header><h2 class="corta">{together() ? title() : "Cola"}</h2>{#if next.length && hands()}<Btn kind="sutil" onclick={clearQueue}>Vaciar</Btn>{/if}<Bi i="x" t="Cerrar la cola" onclick={close} /></header>
+  <header {@attach phone && pull(close)}><h2 class="corta">{together() ? title() : "Cola"}</h2>{#if next.length && hands()}<Btn kind="sutil" onclick={clearQueue}>Vaciar</Btn>{/if}<Bi i="x" t="Cerrar la cola" onclick={close} /></header>
   {#if ui.queue || late}
     {#if together()}
       <div class="junta"><div class="sellos">{#each jam.now.people.slice(0, seen) as p (p.code)}<span class={{ fuera: !p.here }}><Seal code={p.code} t={p.here ? nameOf(p.code) : `${nameOf(p.code)}, volviendo`} /></span>{/each}{#if jam.now.people.length > seen}<span class="mas-g">+{jam.now.people.length - seen}</span>{/if}</div>

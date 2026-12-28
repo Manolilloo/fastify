@@ -1,6 +1,8 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
-    <style name="Theme.fastify_movil" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your theme here. -->
+<resources>
+    <!-- Siempre oscuro, tenga lo que tenga puesto el móvil. -->
+    <style name="Theme.fastify_movil" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">@color/fondo</item>
+        <item name="android:colorBackground">@color/fondo</item>
+        <item name="android:forceDarkAllowed">false</item>
     </style>
 </resources>

@@ -18,6 +18,8 @@
   import Clip from "../parts/Clip.svelte";
   import Cover from "../parts/Cover.svelte";
   import Disc from "../parts/Disc.svelte";
+  import { phone } from "../lib/device";
+  import PhoneCine from "../movil/Cine.svelte";
   import CardControls from "./CardControls.svelte";
   import CineOptions from "./CineOptions.svelte";
   import Rest from "./Rest.svelte";
@@ -78,7 +80,7 @@
     y = lyric.timed ? (ys[Math.max(0, words.line)] ?? 0) : -all.clientHeight * 0.16;
   });
   $effect(() => { t?.id; release(); });
-  const release = () => { clearTimeout(timer); free = false; };
+  const release = () => { clearTimeout(timer); if (phone && roll) settleRoll(); free = false; };
   $effect(() => { document.fonts.ready.then(() => sized++); const o = new ResizeObserver(() => sized++); o.observe(all); return () => o.disconnect(); });
   function wheel(e: WheelEvent) {
     if (e.ctrlKey) { e.preventDefault(); prefs.size = Math.max(0.6, Math.min(1.7, Math.round((prefs.size - Math.sign(e.deltaY) * 0.05) * 100) / 100)); return; }
@@ -87,6 +89,54 @@
     y = Math.max(ys[0] - 40, Math.min(ys[ys.length - 1] + 40, y + e.deltaY));
     clearTimeout(timer);
     if (lyric.timed) timer = window.setTimeout(release, 4500);
+  }
+
+  /* Con el dedo se mueve el rollo entero, que es una sola capa: mover cada verso por su cuenta iría a tirones. Al volver, los versos cuentan ya con lo rodado. */
+  function finger(e: PointerEvent) {
+    if (!phone || !ys.length) return;
+    clearTimeout(timer);
+    cancelAnimationFrame(glide);
+    const y0 = e.clientY, d0 = rolled;
+    let moved = false, vel = 0, at = e.timeStamp, was = y0;
+    const go = (e: PointerEvent) => {
+      if (!moved && Math.abs(e.clientY - y0) < 8) return;
+      if (!moved) { moved = free = true; all.setPointerCapture(e.pointerId); }
+      vel = vel * 0.5 + ((was - e.clientY) / Math.max(1, e.timeStamp - at)) * 0.5;
+      [was, at] = [e.clientY, e.timeStamp];
+      shove(d0 + y0 - e.clientY);
+    };
+    const end = () => {
+      all.removeEventListener("pointermove", go);
+      if (moved) {
+        // El toque que acaba un arrastre no es para el verso de debajo.
+        const no = (c: Event) => c.stopPropagation();
+        addEventListener("click", no, { capture: true, once: true });
+        setTimeout(() => removeEventListener("click", no, true));
+        let t = performance.now();
+        const run = (n: number) => { const dt = Math.min(32, n - t); t = n; vel *= 0.997 ** dt; if (shove(rolled + vel * dt) && Math.abs(vel) > 0.02) glide = requestAnimationFrame(run); };
+        glide = requestAnimationFrame(run);
+      }
+      if (free && lyric.timed) timer = window.setTimeout(release, 4500);
+    };
+    all.addEventListener("pointermove", go);
+    addEventListener("pointerup", end, { once: true });
+    addEventListener("pointercancel", end, { once: true });
+  }
+  let rolled = 0, glide = 0;
+  /** Falso si ya no hay más letra por ese lado. */
+  function shove(d: number) {
+    const to = Math.max(ys[0] - 40 - y, Math.min(ys[ys.length - 1] + 40 - y, d));
+    rolled = to;
+    roll.style.transform = `translate3d(0,${-to}px,0)`;
+    return to === d;
+  }
+  /** El rollo vuelve a su sitio a la vez que los versos ruedan hasta el que toca. */
+  function settleRoll() {
+    cancelAnimationFrame(glide);
+    if (!rolled) return;
+    roll.animate([{ transform: `translate3d(0,${-rolled}px,0)` }, { transform: "none" }], { duration: calm() ? 0 : 620, easing: "cubic-bezier(.22,1,.3,1)" });
+    roll.style.transform = "";
+    rolled = 0;
   }
 
   /* el verso que sale se desvanece hacia arriba mientras entran las palabras del siguiente */
@@ -104,7 +154,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <section id="musica" class={{ ve: stage.seen }} aria-label="Modo cine" inert={!ui.music}>
   <div class="hueco" bind:this={place}></div>
-  {#if t}
+  {#if t && !phone}
     {#key t.id}
       <div class="titular" bind:this={head} in:fade={{ duration: calm() ? 90 : 360, delay: 80 }} out:fade={{ duration: calm() ? 90 : 160 }}>
         <h1 class={{ largo: t.title.length > 54 }} lang={lang(t.title)}>{t.title}</h1>
@@ -122,7 +172,7 @@
       {/key}
     {/if}
   </div>
-  <div class={["letra", { libre: !lyric.timed }]} bind:this={all} onwheel={wheel}>
+  <div class={["letra", { libre: !lyric.timed }]} bind:this={all} onwheel={wheel} onpointerdown={finger} role="presentation">
     <div class={["rollo", { suelto: free, quieta: still || !stage.seen }]} style:--y={y.toFixed(1)} bind:this={roll}>
       {#if mode === "toda" && t}
         {#each lyric.verses as v, i}{const d = $derived(i - words.line)}
@@ -134,8 +184,10 @@
     </div>
   </div>
   {#if free && lyric.timed && mode === "toda"}<span id="alritmo" transition:fade={{ duration: 140 }}><Btn i="otra" onclick={release}>Volver al verso</Btn></span>{/if}
-  <div class="tirar" role="presentation" onpointerdown={grab} ondblclick={widen}></div>
-  <CineOptions />
+  {#if phone}<PhoneCine />{:else}
+    <div class="tirar" role="presentation" onpointerdown={grab} ondblclick={widen}></div>
+    <CineOptions />
+  {/if}
 </section>
 <div id="viajera" aria-hidden="true" bind:this={traveller}>
   <div class="foto">{#if t}{#key t.id}<div class="naipe" in:flip={{}} out:flip={{ out: true }}><Cover src={coverOf(t, true)} name={t.title} lazy={false} /><Clip song={t.id} on={ui.music && !disc} /></div>{/key}{/if}</div>
@@ -145,7 +197,7 @@
     {#key t.id}
       <div class="naipe" in:flip={{}} out:flip={{ out: true }}>
         {#if disc}<div class="cara-n" transition:fade={{ duration: calm() ? 90 : 260 }}><Disc src={coverOf(t, true)} name={t.title} full /></div>
-        {:else if mode !== "una"}
+        {:else if mode !== "una" && !phone}
           <div class="cara-n" transition:fade={{ duration: calm() ? 90 : 260 }}><i class="sombra-n"></i><div class="pie">
             <Disc src={coverOf(t)} name={t.title} />
             <div>
@@ -157,6 +209,6 @@
         {/if}
       </div>
     {/key}
-    <CardControls {t} />
+    {#if !phone}<CardControls {t} />{/if}
   {/if}
 </div>

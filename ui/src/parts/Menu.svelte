@@ -1,8 +1,10 @@
 <!-- El menú flotante, con ratón y con teclado. -->
 <script lang="ts">
+  import { cubicIn } from "svelte/easing";
   import { sized } from "../lib/api.svelte";
   import { clean, closeMenu, menu, type Op } from "../lib/menu.svelte";
   import { calm, EASE } from "../lib/motion";
+  import { phone } from "../lib/device";
   import Cover from "./Cover.svelte";
   import Ic from "./Ic.svelte";
   let box = $state<HTMLElement>()!;
@@ -17,6 +19,8 @@
     o.from?.setAttribute("data-menu-abierto", "");
     requestAnimationFrame(() => {
       if (!box) return;
+      // En el móvil no sale junto al dedo: sube desde abajo, a todo lo ancho.
+      if (phone) { box.style.visibility = ""; box.animate([{ transform: calm() ? "none" : "translateY(100%)", opacity: calm() ? 0 : 1 }, { transform: "none", opacity: 1 }], { duration: calm() ? 90 : 380, easing: EASE }); return; }
       const w = box.offsetWidth, h = box.offsetHeight;
       const x = Math.max(8, Math.min(innerWidth - w - 8, o.anchored ? (o.x - w < 8 ? o.from!.getBoundingClientRect().left : o.x - w) : o.x));
       const y = Math.max(8, Math.min(innerHeight - h - 8, o.up ? (o.from?.closest("#opcine")?.getBoundingClientRect().top ?? o.y) - h - 6 : o.y));
@@ -40,13 +44,13 @@
     if (e.key === "Escape" || e.key === "Tab") { e.preventDefault(); close(); }
     e.stopPropagation();
   }
-  const leave = (n: Element) => { const o = +getComputedStyle(n).opacity; return { duration: calm() ? 70 : 120, css: (t: number) => `pointer-events:none;opacity:${t * o};transform:scale(${calm() ? 1 : 0.97 + 0.03 * t})` }; };
+  const leave = (n: Element) => { const o = +getComputedStyle(n).opacity; if (phone && !calm()) return { duration: 200, easing: cubicIn, css: (_: number, u: number) => `pointer-events:none;transform:translateY(${u * 105}%)` }; return { duration: calm() ? 70 : 120, css: (t: number) => `pointer-events:none;opacity:${t * o};transform:scale(${calm() ? 1 : 0.97 + 0.03 * t})` }; };
   const first = (el: HTMLInputElement) => { el.focus(); el.select(); };
 </script>
 
 <svelte:window
   onpointerdowncapture={(e) => { const t = e.target as Node; if (menu.now && !box.contains(t) && !menu.now.from?.contains(t)) closeMenu(); }}
-  onblur={closeMenu} onresize={closeMenu} onwheel={(e) => { if (menu.now && !box.contains(e.target as Node)) closeMenu(); }}
+  onblur={() => { if (!phone) closeMenu(); }} onresize={() => { if (!phone) closeMenu(); }} onwheel={(e) => { if (menu.now && !box.contains(e.target as Node)) closeMenu(); }}
   onkeydown={(e) => { if (menu.now && e.key === "Escape") { e.stopImmediatePropagation(); close(); } }} />
 
 {#if menu.now}

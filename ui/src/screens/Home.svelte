@@ -6,6 +6,7 @@
   import { ago, api, app, coverOf, lang, many, offline, since, sized } from "../lib/api.svelte";
   import { groupMenu, play, toArtist } from "../lib/actions.svelte";
   import { albumCard, groupCard, heardCard, songCard, type CardProps } from "../lib/cards";
+  import { phone } from "../lib/device";
   import { find } from "../lib/finder.svelte";
   import { openMenu } from "../lib/menu.svelte";
   import { go, placeKey, settle, type Place } from "../lib/nav.svelte";
@@ -35,7 +36,7 @@
   let w = $state(innerWidth * 0.88);
   const em = $derived(w && parseFloat(getComputedStyle(document.documentElement).fontSize));
   const fit = (one: number, min: number, max: number) => Math.max(min, Math.min(max, Math.round(w / (one * em))));
-  const c = $derived(fit(10.4, 4, 9)), b = $derived(fit(7.8, 5, 14)), col = $derived(Math.max(1, Math.min(4, Math.floor(w / (18.5 * em)))));
+  const c = $derived(phone ? 3 : fit(10.4, 4, 9)), b = $derived(phone ? 4 : fit(7.8, 5, 14)), col = $derived(Math.max(1, Math.min(4, Math.floor(w / (18.5 * em)))));
   /** Pocas búsquedas no llenan la fila de cuadros: van en tarjetas anchas. */
   const few = $derived((h?.searches.length ?? 0) < b), wide = $derived(Math.max(1, Math.min(col, h?.searches.length ?? 1)));
 
@@ -85,8 +86,8 @@
 {#if !h}
   <div class="mosaico" style:--c={c} aria-busy="true">{#each { length: room } as _, i}<div class={["esq", { grande: i < big }]}></div>{/each}</div>
 {:else if empty}
-  <Empty i="biblio" title="Aquí vivirá tu música">Escribe arriba lo primero que te apetezca oír. También puedes traer tus listas de Spotify o de YouTube, o abrir una carpeta del ordenador.
-    {#snippet actions()}<Btn i="baja" kind="pri" onclick={() => go("import")}>Traer mis listas</Btn><AddFolder>Elegir una carpeta</AddFolder>{/snippet}</Empty>
+  <Empty i="biblio" title="Aquí vivirá tu música">{phone ? "Busca" : "Escribe arriba"} lo primero que te apetezca oír. También puedes traer tus listas de Spotify o de YouTube, o {phone ? "sumar la música que ya llevas en el móvil" : "abrir una carpeta del ordenador"}.
+    {#snippet actions()}<Btn i="baja" kind="pri" onclick={() => go("import")}>Traer mis listas</Btn><AddFolder>{phone ? "Usar mi música" : "Elegir una carpeta"}</AddFolder>{/snippet}</Empty>
 {:else}
   <section class="mosaico" style:--c={used} aria-label="Lo último" {@attach rise}>{#each mosaic as { key, ...x }, i (key)}<div class={{ grande: i < big }} animate:flip={{ duration: calm() ? 0 : 520, easing: EASING }}><Card {...x} over sharp={i < big} /></div>{/each}</section>
 {/if}

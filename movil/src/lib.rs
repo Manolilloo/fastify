@@ -9,7 +9,7 @@ use jni::{
 };
 use mp_audio::{Mpv, mpv::Output, player::NoPlayer};
 use mp_core::{ErrorKind, SourceError};
-use mp_engine::{App, Command, Event, PlayerState, Status};
+use mp_engine::{App, Command, Event, PlayerState, Status, app::Settings};
 use mp_friends::Friends;
 use mp_jam::Jams;
 use mp_sources::{
@@ -137,6 +137,12 @@ fn open(own: PathBuf) -> Result<App, SourceError> {
             }
         },
     )?;
+    // En un móvil el volumen lo llevan sus botones: la app va siempre al máximo.
+    let own = app.settings();
+    if own.max_volume < 1.0 {
+        app.set_settings(&Settings { max_volume: 1.0, ..own }).map_err(fatal)?;
+    }
+    app.send(Command::Volume(1.0));
     Ok(app.measuring(lib.clone()))
 }
 
@@ -251,7 +257,8 @@ fn main() {
         })
         .register_asynchronous_uri_scheme_protocol("clip", move |_, r, done| {
             let (v, id) = (v.clone(), r.uri().path().trim_matches('/').parse::<i64>());
-            let from = r.headers().get("Range").and_then(|h| h.to_str().ok()?.strip_prefix("bytes=")?.split('-').next()?.parse().ok());
+            let from =
+                r.headers().get("Range").and_then(|h| h.to_str().ok()?.strip_prefix("bytes=")?.split('-').next()?.parse().ok());
             tauri::async_runtime::spawn_blocking(move || {
                 let Some(p) = id.ok().and_then(|id| v.get()?.clip_part(id, from.unwrap_or(0))) else {
                     return done.respond(Response::builder().status(404).body(Vec::new()).unwrap_or_default());

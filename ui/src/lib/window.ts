@@ -2,8 +2,10 @@
 import { invoke } from "@tauri-apps/api/core";
 import { calm } from "./motion";
 import { ui } from "./nav.svelte";
+import { phone } from "./device";
+import { phoneMusic } from "../movil/movil";
 
-export const win = (action: "minimize" | "maximize" | "close" | "drag" | "fill" | "unfill") => { invoke("window", { action }).catch(() => {}); };
+export const win = (action: "minimize" | "maximize" | "close" | "drag" | "fill" | "unfill") => { if (!phone) invoke("window", { action }).catch(() => {}); };
 /** Las franjas de arriba mueven la ventana, como su barra de título; dos pulsaciones la maximizan. A pantalla completa no hay nada que mover. */
 export const grab = (e: PointerEvent) => { if (!e.button && e.detail < 2 && !ui.full) win("drag"); };
 export const widen = () => { if (!ui.full) win("maximize"); };
@@ -34,4 +36,4 @@ export async function setMini(shape: typeof ui.mini) {
   setTimeout(() => back.cancel(), 240);
   busy = false;
 }
-export const pickFolder = () => invoke<string | null>("pick_folder").catch(() => null);
+export const pickFolder = () => phone ? phoneMusic() : invoke<string | null>("pick_folder").catch(() => null);

@@ -8,6 +8,8 @@
   import { ui } from "../lib/nav.svelte";
   import { side, toggleSide } from "../lib/side.svelte";
   import type { ArtistPage, Item } from "../lib/types";
+  import { phone } from "../lib/device";
+  import { pull } from "../movil/movil";
   import Bi from "../parts/Bi.svelte";
   import Btn from "../parts/Btn.svelte";
   import Cover from "../parts/Cover.svelte";
@@ -49,7 +51,7 @@
 
 <aside id="lado" class={{ ve: side.on }} aria-label="Lo que suena" inert={!side.on}>
   {#if t && (side.on || late)}
-    <header><span class="corta">{playedFrom.name || (playedFrom.seed && playedFrom.seed !== t.title ? `Parecido a «${cut(playedFrom.seed, 30)}»` : "Sonando ahora")}</span><Bi i="puntos" t="Más opciones" onclick={(e) => songMenu(t, e, { play: () => api("resume") })} /><Bi i="x" t="Ocultar el panel (Ctrl+D)" onclick={toggleSide} /></header>
+    <header {@attach phone && pull(toggleSide)}><span class="corta">{playedFrom.name || (playedFrom.seed && playedFrom.seed !== t.title ? `Parecido a «${cut(playedFrom.seed, 30)}»` : "Sonando ahora")}</span><Bi i="puntos" t="Más opciones" onclick={(e) => songMenu(t, e, { play: () => api("resume") })} /><Bi i="x" t={phone ? "Cerrar" : "Ocultar el panel (Ctrl+D)"} onclick={toggleSide} /></header>
     <div class="cu">
       <div class="gran">
         {#key t.id}<div class="frente" in:fade={{ duration: dur }}><Cover src={coverOf(t, true)} name={t.title} lazy={false} /></div>{/key}

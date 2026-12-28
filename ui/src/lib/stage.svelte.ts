@@ -1,6 +1,6 @@
 // La pantalla de música: un número de 0 a 1 mueve la portada, el fondo y las pantallas. Se abre pulsando o arrastrando la barra.
 import { lyric, words } from "./lyrics.svelte";
-import { enter, ghost, pace, Spring } from "./motion";
+import { enter, ghost, onlost, pace, Spring } from "./motion";
 import { ui } from "./nav.svelte";
 import { prefs } from "./prefs.svelte";
 import { side } from "./side.svelte";
@@ -25,7 +25,7 @@ const [gx, gy, gw, gh, gr] = [0.05, 0.05, 0.05, 0.05, 0.05].map((eps) => new Spr
 /** `mode`: qué se ve de la letra. Es lo que eligió el usuario, salvo que la canción no tenga letra o no tenga tiempos. */
 export const stage = $state({ seen: false, mode: "nada" as "nada" | "una" | "toda" });
 /** Reparte `--p` solo a quien lo usa. Puesto en la raíz, cada fotograma recalcularía el estilo de la app entera. */
-export const spread = () => { const p = open.v.toFixed(4); for (const e of document.querySelectorAll<HTMLElement>("#velo,#cabeza,#vista,#panel,#musica,#musica .letra,#musica .dicho,#viajera .foto,#ficha,#lado,#barra")) e.style.setProperty("--p", p); };
+export const spread = () => { const p = open.v.toFixed(4); for (const e of document.querySelectorAll<HTMLElement>("#velo,#cabeza,#vista,#panel,#musica,#musica .letra,#musica .dicho,#viajera .foto,#ficha,#lado,#barra,#pestanas")) e.style.setProperty("--p", p); };
 export const open: Spring = new Spring(0, (v) => {
   draw();
   spread();
@@ -86,18 +86,25 @@ export function followMusic() {
   });
 }
 /** La barra es el asa: un toque la abre; al arrastrar va pegada al ratón y al soltar conserva la velocidad. */
-export function dragBar(bar: HTMLElement) {
-  bar.addEventListener("pointerdown", (e) => {
+export function dragBar(bar: HTMLElement, o: {
+  /** Es la zona que lo cierra: un toque no hace nada. */
+  close?: boolean;
+  /** Llevada de lado: cuánto, si ya se ha soltado y a qué velocidad. */
+  slide?: (dx: number, end: boolean, vel: number) => void;
+} = {}) {
+  const press = (e: PointerEvent) => {
     if (e.button || (e.target as Element).closest("button:not(#abre),input,[data-noarrastra]")) return;
-    const tap = !(e.target as Element).closest("#abre");
-    const y0 = e.clientY, h = innerHeight * 0.72, v0 = open.v;
-    let moved = false, past = [[e.timeStamp, y0]];
+    const tap = !o.close && !(e.target as Element).closest("#abre");
+    const x0 = e.clientX, y0 = e.clientY, h = innerHeight * 0.72, v0 = open.v;
+    let moved = false, across = false, past = [[e.timeStamp, y0]], wide = [[e.timeStamp, x0]];
     const go = (e: PointerEvent) => {
-      const d = y0 - e.clientY;
-      if (!moved && Math.abs(d) < 7) return;
+      const d = y0 - e.clientY, dx = e.clientX - x0;
+      if (!moved && Math.abs(d) < 7 && (!o.slide || Math.abs(dx) < 7)) return;
+      if (!moved) across = !!o.slide && Math.abs(dx) > Math.abs(d);
       // Se agarra al empezar a arrastrar y no antes: así un toque en el nombre sigue siendo un clic suyo.
       if (!moved) bar.setPointerCapture(e.pointerId);
       moved = true;
+      if (across) { wide = [...wide.slice(-4), [e.timeStamp, e.clientX]]; return o.slide!(dx, false, 0); }
       root.dataset.arrastra = "1";
       past = [...past.slice(-4), [e.timeStamp, e.clientY]];
       const v = v0 + d / h;
@@ -107,14 +114,17 @@ export function dragBar(bar: HTMLElement) {
     const end = (e: PointerEvent) => {
       if (over) return;
       over = true;
+      off();
       bar.removeEventListener("pointermove", go);
       delete root.dataset.arrastra;
       if (!moved) { if (tap && e.type === "pointerup") ui.music = !ui.music; return; }
+      const pace = (l: number[][]) => ((l[l.length - 1][1] - l[0][1]) / Math.max(1, l[l.length - 1][0] - l[0][0])) * 1000;
       // Soltar encima del nombre no cuenta como pulsarlo.
       const no = (c: Event) => c.stopPropagation();
       addEventListener("click", no, { capture: true, once: true });
       setTimeout(() => removeEventListener("click", no, true));
-      const [a, b] = [past[0], past[past.length - 1]], vel = ((a[1] - b[1]) / Math.max(1, b[0] - a[0])) * 1000 / h, up = open.v + vel * 0.18 > 0.5;
+      if (across) return o.slide!(e.type === "pointerup" ? e.clientX - x0 : 0, true, e.type === "pointerup" ? pace(wide) : 0);
+      const vel = -pace(past) / h, up = open.v + vel * 0.18 > 0.5;
       if (up === ui.music) open.to(up ? 1 : 0, { vel });
       else { speed = vel; ui.music = up; }
     };
@@ -122,6 +132,8 @@ export function dragBar(bar: HTMLElement) {
     bar.addEventListener("pointerup", end, { once: true });
     bar.addEventListener("pointercancel", end, { once: true });
     // Si se pierde el ratón sin soltarlo, no se queda a medias.
-    bar.addEventListener("lostpointercapture", end, { once: true });
-  });
+    const off = onlost(bar, end);
+  };
+  bar.addEventListener("pointerdown", press);
+  return () => bar.removeEventListener("pointerdown", press);
 }

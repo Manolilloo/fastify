@@ -1,9 +1,10 @@
-<!-- Ajustes. Los de aspecto se guardan en este ordenador y se ven al momento. -->
+<!-- Ajustes. Los de aspecto se guardan en este aparato y se ven al momento. -->
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
   import { api, app, bytes, coverOf, loadSound, now } from "../lib/api.svelte";
   import { current, eq, setOn } from "../lib/eq.svelte";
   import { setDelay, words } from "../lib/lyrics.svelte";
+  import { phone } from "../lib/device";
   import { openMenu } from "../lib/menu.svelte";
   import { smooth } from "../lib/motion";
   import { getView, go, ui, type Place } from "../lib/nav.svelte";
@@ -52,6 +53,7 @@
     later("Carpeta fuera de la biblioteca. Los archivos siguen donde estaban", "carpeta", () => api("remove_folder", { path: f }), () => { folders = [...folders, f]; });
   }
   const piece = $derived(!info ? "" : info.audio.Err ? `Falta la pieza del sonido: ${info.audio.Err}` : info.ytdlp.Err ? `Falta la pieza de YouTube: ${info.ytdlp.Err}` : `Pieza de YouTube ${info.ytdlp.Ok}.`);
+  const EQ_AT = phone ? "También en el modo cine." : "También en la barra o con Ctrl+E.";
   let hasDiscord = $state(false);
   invoke<boolean>("has_discord").then((v) => (hasDiscord = v), () => {});
 </script>
@@ -73,10 +75,10 @@
       {/if}
       {#snippet color()}<Tabs tabs={[["cover", "De la portada"], ["fixed", "Fijo"]]} value={prefs.color} label="Color" onpick={set("color")} />{/snippet}{@render row("Color", "El de los botones y el texto.", color)}
       {#if prefs.color === "fixed"}{#snippet hue()}<div class="tonos" role="group" aria-label="Tono">{#each [25, 55, 90, 145, 195, 255, 300, 350] as h}<button style="--t:{h}" aria-label="Tono {h}" aria-pressed={prefs.hue === h} onclick={() => (prefs.hue = h)}></button>{/each}</div>{/snippet}{@render row("Tono", "", hue)}{/if}
-      {#snippet scale()}<Tabs tabs={[["0.9", "Pequeño"], ["1", "Normal"], ["1.12", "Grande"], ["1.25", "Enorme"]]} value={String(prefs.scale)} label="Tamaño de todo" onpick={(v) => (prefs.scale = +v)} />{/snippet}{@render row("Tamaño de todo", "Además crece solo con la ventana.", scale)}
+      {#snippet scale()}<Tabs tabs={[["0.9", "Pequeño"], ["1", "Normal"], ["1.12", "Grande"], ["1.25", "Enorme"]]} value={String(prefs.scale)} label="Tamaño de todo" onpick={(v) => (prefs.scale = +v)} />{/snippet}{@render row("Tamaño de todo", phone ? "" : "Además crece solo con la ventana.", scale)}
       {#snippet corners()}<Tabs tabs={[["0.35", "Marcadas"], ["1", "Redondas"], ["1.6", "Muy redondas"]]} value={String(prefs.corners)} label="Esquinas" onpick={(v) => (prefs.corners = +v)} />{/snippet}{@render row("Esquinas", "", corners)}
-      {#snippet search()}<Tabs tabs={[["centro", "Centrada"], ["ancha", "A todo lo ancho"]]} value={prefs.search} label="Caja de buscar" onpick={set("search")} />{/snippet}{@render row("Caja de buscar", "", search)}
-      {#snippet raised()}<Switch on={prefs.raised} label="Relieve en la caja de buscar" onset={set("raised")} />{/snippet}{@render row("Relieve en la caja de buscar", "", raised)}
+      {#if !phone}{#snippet search()}<Tabs tabs={[["centro", "Centrada"], ["ancha", "A todo lo ancho"]]} value={prefs.search} label="Caja de buscar" onpick={set("search")} />{/snippet}{@render row("Caja de buscar", "", search)}{/if}
+      {#if !phone}{#snippet raised()}<Switch on={prefs.raised} label="Relieve en la caja de buscar" onset={set("raised")} />{/snippet}{@render row("Relieve en la caja de buscar", "", raised)}{/if}
       {#snippet dense()}<Tabs tabs={[["normal", "Normales"], ["compacta", "Compactas"]]} value={prefs.density} label="Filas de canciones" onpick={set("density")} />{/snippet}{@render row("Filas de canciones", "Compactas enseñan más a la vez.", dense)}
       <div style="padding-top:.875rem"><Btn i="otra" kind="sutil" onclick={() => { resetLook(); toast("Aspecto original"); }}>Dejarlo como venía</Btn></div>
     </section>
@@ -84,8 +86,8 @@
       {#each HOME as [k, t] (k)}{#snippet part()}<Switch on={!prefs.hide.includes(k)} label={t} onset={(v) => showPart(k, v)} />{/snippet}{@render row(t, "", part)}{/each}
     </section>
     <section id="a-motion"><h2>Movimiento</h2>
-      {#snippet mov()}<Tabs tabs={[["sutil", "Sutil"], ["equilibrado", "Equilibrado"], ["expresivo", "Expresivo"]]} value={prefs.motion} label="Animaciones" onpick={set("motion")} />{/snippet}{@render row("Animaciones", "Sutil quita los desplazamientos. Si Windows pide menos movimiento, se usa esta.", mov)}
-      {#snippet saver()}<Switch on={prefs.saver} label="Bajo consumo" onset={set("saver")} />{/snippet}{@render row("Bajo consumo", "Fondo quieto, sin transparencias ni relleno palabra a palabra. Para portátiles justos o mientras juegas.", saver)}
+      {#snippet mov()}<Tabs tabs={[["sutil", "Sutil"], ["equilibrado", "Equilibrado"], ["expresivo", "Expresivo"]]} value={prefs.motion} label="Animaciones" onpick={set("motion")} />{/snippet}{@render row("Animaciones", "Sutil quita los desplazamientos. Si " + (phone ? "Android" : "Windows") + " pide menos movimiento, se usa esta.", mov)}
+      {#snippet saver()}<Switch on={prefs.saver} label="Bajo consumo" onset={set("saver")} />{/snippet}{@render row("Bajo consumo", "Fondo quieto, sin transparencias ni relleno palabra a palabra. Para " + (phone ? "móviles justos o con poca batería." : "portátiles justos o mientras juegas."), saver)}
     </section>
     <section id="a-lyrics"><h2>Letras</h2>
       {#snippet s2()}<p class="verso" lang={prefs.roman === "sola" ? undefined : "ja"}>{#if prefs.roman === "sola"}Yoru no suizokukan{:else}<span class="pal"><ruby>夜<rt>よる</rt></ruby>{#if prefs.roman === "debajo"}<span class="lat">yoru</span>{/if}</span><span class="pal">の{#if prefs.roman === "debajo"}<span class="lat">no</span>{/if}</span><span class="pal"><ruby>水族館<rt>すいぞくかん</rt></ruby>{#if prefs.roman === "debajo"}<span class="lat">suizokukan</span>{/if}</span>{/if}</p>{/snippet}{@render sample(s2)}
@@ -95,36 +97,36 @@
       {#snippet roman()}<Tabs tabs={[["no", "Original"], ["debajo", "Las dos"], ["sola", "Romanizada"]]} value={prefs.roman} label="Japonés y coreano" onpick={set("roman")} />{/snippet}{@render row("Japonés y coreano", "Romanizada quita su escritura y deja solo cómo suena.", roman)}
       {#if prefs.roman !== "sola"}{#snippet furi()}<Switch on={prefs.furigana} label="Furigana" onset={set("furigana")} />{/snippet}{@render row("Furigana", "La lectura en kana encima de los kanji.", furi)}{/if}
       {#snippet face()}<Tabs tabs={[["normal", "Normal"], ["ancha", "Redonda"], ["serifa", "Con remates"]]} value={prefs.face} label="Tipo de letra" onpick={set("face")} />{/snippet}{@render row("Tipo de letra", "", face)}
-      {#snippet size()}<span class="val">{pct(prefs.size)}</span><Slider label="Tamaño" value={prefs.size} min={0.6} max={1.7} text={pct(prefs.size)} onset={set("size")} />{/snippet}{@render row("Tamaño", "En el modo cine, también con Ctrl y la rueda del ratón.", size)}
+      {#snippet size()}<span class="val">{pct(prefs.size)}</span><Slider label="Tamaño" value={prefs.size} min={0.6} max={1.7} text={pct(prefs.size)} onset={set("size")} />{/snippet}{@render row("Tamaño", phone ? "" : "En el modo cine, también con Ctrl y la rueda del ratón.", size)}
       {#snippet align()}<Tabs tabs={[["izquierda", "Izquierda"], ["centro", "Centro"]]} value={prefs.align} label="Colocación" onpick={set("align")} />{/snippet}{@render row("Colocación de la letra entera", "", align)}
       {#snippet soft()}<Switch on={prefs.soft} label="Difuminar los versos lejanos" onset={set("soft")} />{/snippet}{@render row("Difuminar los versos lejanos", "", soft)}
       {#snippet breathe()}<Switch on={prefs.breathe} label="Encoger la portada en pausa" onset={set("breathe")} />{/snippet}{@render row("Encoger la portada en pausa", "", breathe)}
       {#if s}{#snippet pre()}<Switch on={s!.prefetch_lyrics} label="Buscar la letra de lo que suena" onset={(v) => { s!.prefetch_lyrics = v; save(); }} />{/snippet}{@render row("Buscar la letra de lo que suena", "Aunque no la estés mirando, para que esté lista al abrirla.", pre)}{/if}
     </section>
     <section id="a-sound"><h2>Sonido</h2>
-      {#if eq.ready}{#snippet equal()}<Btn i="eq" onclick={() => (ui.eq = true)}>Abrirlo</Btn><Switch on={eq.enabled} label="Ecualizador" onset={setOn} />{/snippet}{@render row("Ecualizador", eq.enabled ? `Encendido${current() ? `, con «${current()!.name}»` : ", a tu gusto"}. También en la barra o con Ctrl+E.` : "Apagado. También en la barra o con Ctrl+E.", equal)}{/if}
-      {#if s?.max_volume !== undefined}{#snippet top()}<span class="val">{pct(s!.max_volume!)}</span><Slider label="Volumen máximo" value={s!.max_volume!} min={0.1} max={1} text={pct(s!.max_volume!)} onset={(v) => (s!.max_volume = Math.round(v * 50) / 50)} ondone={save} />{/snippet}{@render row("Volumen máximo", "Hasta dónde llega la barra de abajo. Bájalo si te suena demasiado fuerte, y súbelo si con tus altavoces se queda corto.", top)}{/if}
+      {#if eq.ready}{#snippet equal()}<Btn i="eq" onclick={() => (ui.eq = true)}>Abrirlo</Btn><Switch on={eq.enabled} label="Ecualizador" onset={setOn} />{/snippet}{@render row("Ecualizador", eq.enabled ? `Encendido${current() ? `, con «${current()!.name}»` : ", a tu gusto"}. ${EQ_AT}` : `Apagado. ${EQ_AT}`, equal)}{/if}
+      {#if !phone}{#if s?.max_volume !== undefined}{#snippet top()}<span class="val">{pct(s!.max_volume!)}</span><Slider label="Volumen máximo" value={s!.max_volume!} min={0.1} max={1} text={pct(s!.max_volume!)} onset={(v) => (s!.max_volume = Math.round(v * 50) / 50)} ondone={save} />{/snippet}{@render row("Volumen máximo", "Hasta dónde llega la barra de abajo. Bájalo si te suena demasiado fuerte, y súbelo si con tus altavoces se queda corto.", top)}{/if}{/if}
       {#if s?.surround !== undefined}{#snippet round()}<Tabs tabs={[["off", "Apagado"], ["soft", "Suave"], ["wide", "Amplio"]]} value={s!.surround!} label="Sonido envolvente" onpick={(v) => { s!.surround = v; save().then(() => setTimeout(loadSound, 700)); }} />{/snippet}{@render row("Sonido envolvente", "Reparte la canción a tu alrededor, sobre todo con cascos. Se oye al momento.", round)}{/if}
       {#if s && s.autoplay !== undefined}{#snippet auto()}<Switch on={s!.autoplay!} label="Seguir con música parecida" onset={(v) => { s!.autoplay = v; save(); }} />{/snippet}{@render row("Seguir con música parecida", "Cuando se acaba lo que has puesto.", auto)}{/if}
       {#if s?.discord !== undefined && hasDiscord}{#snippet dis()}<Switch on={s!.discord!} label="Enseñarlo en Discord" onset={(v) => { s!.discord = v; save(); }} />{/snippet}{@render row("Enseñarlo en Discord", "Si está abierto, tu perfil dice «Escuchando Fastify» con la canción, el artista y por dónde va. En pausa se quita.", dis)}{/if}
-      {#snippet dev()}<Btn onclick={out}><span class="corta" style="max-width:16rem">{speaker}</span></Btn>{/snippet}{@render row("Sale por", "", dev)}
+      {#if !phone}{#snippet dev()}<Btn onclick={out}><span class="corta" style="max-width:16rem">{speaker}</span></Btn>{/snippet}{@render row("Sale por", "", dev)}{/if}
       {#snippet late()}<span class="val">{Math.round(words.delay)} ms</span><Slider label="Retraso de la salida" value={words.delay} max={600} step={0.02} text="{Math.round(words.delay)} milisegundos" onset={(v) => (words.delay = Math.round(v / 10) * 10)} ondone={() => setDelay(words.delay)} />{/snippet}
       {@render row("Retraso de esta salida", "Los auriculares Bluetooth suenan un poco tarde. Muévelo hasta que la letra vaya con la voz; se recuerda para cada salida.", late)}
-      {#if app.sound}{#snippet spatial()}{/snippet}{@render row("Lo que hace Windows", describe(), spatial)}{/if}
-      {#if receiver}{#snippet raw()}<Switch on={s!.atmos_direct!} label="Mandar Dolby Atmos sin tocar" onset={(v) => { s!.atmos_direct = v; save(); }} />{/snippet}{@render row("Mandar Dolby Atmos sin tocar", "Solo para un receptor, tele o barra con Dolby Atmos, y solo con archivos tuyos que lo lleven. Mientras suenan, los demás programas se quedan sin esa salida. Si tu equipo no puede, la canción suena normal. Vale desde la siguiente.", raw)}{/if}
+      {#if !phone}{#if app.sound}{#snippet spatial()}{/snippet}{@render row("Lo que hace Windows", describe(), spatial)}{/if}{/if}
+      {#if !phone}{#if receiver}{#snippet raw()}<Switch on={s!.atmos_direct!} label="Mandar Dolby Atmos sin tocar" onset={(v) => { s!.atmos_direct = v; save(); }} />{/snippet}{@render row("Mandar Dolby Atmos sin tocar", "Solo para un receptor, tele o barra con Dolby Atmos, y solo con archivos tuyos que lo lleven. Mientras suenan, los demás programas se quedan sin esa salida. Si tu equipo no puede, la canción suena normal. Vale desde la siguiente.", raw)}{/if}{/if}
     </section>
     <section id="a-space"><h2>Espacio y carpetas</h2>
       {#if s}{#snippet cache()}<span class="val" style="min-width:4.4rem">{bytes(s!.cache_mb * 2 ** 20)}</span><Slider label="Memoria de lo escuchado" value={s!.cache_mb} min={100} max={8192} text={bytes(s!.cache_mb * 2 ** 20)} onset={(v) => (s!.cache_mb = Math.round(v / 50) * 50)} ondone={save} />{/snippet}{@render row("Memoria de lo escuchado", "Guarda lo último que ha sonado para no volver a pedirlo. Las descargas van aparte.", cache)}{/if}
       {#if info}{#snippet clear()}<Btn disabled={!info!.cache_bytes} onclick={async () => { const n = info!.cache_bytes; await api("clear_cache"); await load(); toast(`${bytes(Math.max(0, n - (info?.cache_bytes ?? 0)))} libres`); }}>Vaciarla</Btn>{/snippet}{@render row(info.cache_bytes ? `Ocupa ${bytes(info.cache_bytes)} ahora` : "Está vacía", "", clear)}{/if}
       {#each folders as f (f)}{#snippet rm()}<Bi i="x" t="Dejar de usar la carpeta" onclick={() => dropFolder(f)} />{/snippet}{@render row(f, "", rm)}{/each}
       {#snippet down()}<Btn i="baja" onclick={() => go("downloads")}>Ver descargas</Btn>{/snippet}{@render row("Descargas", "Lo guardado para escuchar sin conexión.", down)}
-      <div style="padding-top:.875rem"><AddFolder i="suma" onadd={load}>Añadir carpeta</AddFolder></div>
+      <div style="padding-top:.875rem"><AddFolder i="suma" onadd={load}>{phone ? "Sumar la música del móvil" : "Añadir carpeta"}</AddFolder></div>
     </section>
     <section id="a-app"><h2>La app</h2>
-      {#if s}{#snippet tray()}<Switch on={s!.close_to_tray} label="Seguir en la bandeja" onset={(v) => { s!.close_to_tray = v; save(); }} />{/snippet}{@render row("Al cerrar, seguir en la bandeja", "La música no se corta al cerrar la ventana.", tray)}{/if}
+      {#if !phone}{#if s}{#snippet tray()}<Switch on={s!.close_to_tray} label="Seguir en la bandeja" onset={(v) => { s!.close_to_tray = v; save(); }} />{/snippet}{@render row("Al cerrar, seguir en la bandeja", "La música no se corta al cerrar la ventana.", tray)}{/if}{/if}
       {#snippet bring()}<Btn i="baja" onclick={() => go("import")}>Traer listas</Btn>{/snippet}{@render row("Traer listas de otra app", "", bring)}
-      {#snippet hist()}<Btn onclick={() => later("Historial borrado", "borra", async () => { await api("clear_history"); await api("forget_search", { id: null }); }, () => {})}>Borrarlo</Btn>{/snippet}{@render row("Lo que has buscado y escuchado", "Solo está en este ordenador. De ahí sale Inicio.", hist)}
-      {#if s?.updates !== undefined}{#snippet fresh()}<Switch on={s!.updates!} label="Actualizarse sola" onset={(v) => { s!.updates = v; save(); }} />{/snippet}{@render row("Actualizarse sola", "Baja las versiones nuevas y las pone al cerrar, o cuando no suena nada y no estás haciendo nada.", fresh)}{/if}
+      {#snippet hist()}<Btn onclick={() => later("Historial borrado", "borra", async () => { await api("clear_history"); await api("forget_search", { id: null }); }, () => {})}>Borrarlo</Btn>{/snippet}{@render row("Lo que has buscado y escuchado", "Solo está en este " + (phone ? "móvil" : "ordenador") + ". De ahí sale Inicio.", hist)}
+      {#if !phone}{#if s?.updates !== undefined}{#snippet fresh()}<Switch on={s!.updates!} label="Actualizarse sola" onset={(v) => { s!.updates = v; save(); }} />{/snippet}{@render row("Actualizarse sola", "Baja las versiones nuevas y las pone al cerrar, o cuando no suena nada y no estás haciendo nada.", fresh)}{/if}{/if}
       {#if info}{#snippet ver()}<Btn onclick={readNews}>Novedades</Btn>{#if up.now?.phase === "ready"}<Btn kind="pri" onclick={restart}>Reiniciar y ponerla</Btn>{:else if up.now && up.now.phase !== "off"}<Btn disabled={["checking", "downloading", "installing"].includes(up.now.phase)} onclick={check}>Buscar</Btn>{/if}{/snippet}{@render row(`Versión ${info.version}`, [status(), piece].filter(Boolean).join(" "), ver)}{/if}
     </section>
   </div>

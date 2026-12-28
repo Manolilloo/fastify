@@ -1,5 +1,6 @@
 <!-- Traer listas de un archivo, de Spotify o de YouTube, y elegir las canciones dudosas. -->
 <script lang="ts">
+  import { phone } from "../lib/device";
   import { tick } from "svelte";
   import { commas, api, app, artists, call, coverOf, cut, lang, many, sentence, time } from "../lib/api.svelte";
   import { listOf, play } from "../lib/actions.svelte";
@@ -90,7 +91,7 @@
 <h2 style="font-size:30px;letter-spacing:-.03em;margin-top:4px">Traer mis listas</h2>
 <div class="vias">
   <div class={["via", "soltar", { sobre: over > 0 }]} role="group" aria-label="Soltar un archivo" ondragenter={(e) => { e.preventDefault(); over++; }} ondragleave={() => over--} ondragover={(e) => e.preventDefault()} ondrop={(e) => { e.preventDefault(); file(e.dataTransfer?.files[0]); }}>
-    <h2>Un archivo</h2><p>Suelta aquí el CSV de tus listas de Spotify (lo sacan Exportify y TuneMyMusic), una lista M3U o un texto con una canción por línea. Cada lista llega con su nombre y su orden.</p>
+    <h2>Un archivo</h2><p>{phone ? "Elige" : "Suelta aquí"} el CSV de tus listas de Spotify (lo sacan Exportify y TuneMyMusic), una lista M3U o un texto con una canción por línea. Cada lista llega con su nombre y su orden.</p>
     <input type="file" accept=".csv,.json,.m3u,.m3u8,.txt" hidden bind:this={pick} onchange={() => file(pick.files?.[0])} />
     <Btn i="carpeta" kind="pri" disabled={!!busy} onclick={() => pick.click()}>{busy === "file" ? "Leyéndolo…" : "Elegir archivo"}</Btn>
   </div>

@@ -11,6 +11,7 @@
   import { commas, api, app, artists, call, coverOf, cut, keyOf, lang, many, offline, same, sized, time } from "../lib/api.svelte";
   import { play, playOne, shownLists, songMenu, songPlace, toSong, toTrack } from "../lib/actions.svelte";
   import { albumCard, artistCard, listCard, once, publicCard, type CardProps } from "../lib/cards";
+  import { phone } from "../lib/device";
   import { find, finder } from "../lib/finder.svelte";
   import { rise } from "../lib/motion";
   import { getView, go, ui, type Place } from "../lib/nav.svelte";
@@ -38,7 +39,8 @@
   // Al volver, el campo y los resultados están como estaban.
   untrack(() => { if (place.hint.q && !finder.q) { finder.q = place.hint.q; } });
   $effect(() => { place.hint.q = q; place.hint.tab = tab; });
-  $effect(() => { if (!untrack(() => finder.q) && !ui.music) finder.box?.focus({ preventScroll: true }); });
+  // En el móvil el teclado taparía media pantalla: sale al tocar el campo.
+  $effect(() => { if (!phone && !untrack(() => finder.q) && !ui.music) finder.box?.focus({ preventScroll: true }); });
   $effect(() => { app.home; api<Home>("home").then((h) => (before = h?.searches ?? [])); });
 
   const spotify = $derived(/spotify/.test(q));
@@ -170,11 +172,11 @@
     {#if offline()}<Empty i="sinred" title="Nada tuyo con ese nombre">Sin conexión solo puedo mirar en tu biblioteca. En cuanto vuelva, busco también en YouTube.</Empty>
     {:else if bad}<Empty i="alerta" title="No he podido buscar en YouTube">{bad.message}.{#snippet actions()}<Btn i="otra" onclick={() => online(q)}>Reintentar</Btn>{/snippet}</Empty>
     {:else if asked === q}<Empty i="lupa" title="Nada con «{cut(q)}»">Prueba con menos palabras o con el nombre del artista. Si tienes el enlace de YouTube, pégalo arriba.</Empty>
-    {:else}<p class="sinada">Pulsa Intro para buscar en YouTube.</p>{/if}
+    {:else}<p class="sinada">{phone ? "Pulsa la lupa del teclado" : "Pulsa Intro"} para buscar en YouTube.</p>{/if}
   {:else if tab === "all"}
     <div class="dos">
       {#if songs[0]}
-        <div class="mejor"><div class="grande"><Card over sharp kind="song" at={songPlace(songs[0])} cover={coverOf(songs[0], true)} title={songs[0].title} sub={artists(songs[0])} onopen={(el) => { note(songs[0]); toSong(songs[0], el); }} onplay={() => start(songs[0])} onmenu={(e) => songMenu(songs[0], e)} /></div></div>
+        <div class="mejor"><div class="grande"><Card over sharp kind="song" at={songPlace(songs[0])} cover={coverOf(songs[0], true)} title={songs[0].title} sub={artists(songs[0])} onopen={(el) => { if (phone) return start(songs[0]); note(songs[0]); toSong(songs[0], el); }} onplay={() => start(songs[0])} onmenu={(e) => songMenu(songs[0], e)} /></div></div>
         <div><Rows rows={rows(songs.slice(0, 5))} onplay={(i) => start(songs[i])} />{#if songs.length > 5}<Btn kind="sutil" style="margin:8px 0 0 -4px" onclick={() => pick("songs")}>Ver más canciones</Btn>{/if}</div>
       {:else if busy}<div class="mejor esq"></div><Skeleton n={4} />{/if}
     </div>

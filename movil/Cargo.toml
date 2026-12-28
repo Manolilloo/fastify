@@ -15,7 +15,8 @@ custom-protocol = ["tauri/custom-protocol"]
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
-[dependencies]
+# Todo cuelga de Android: en Windows este paquete queda vacío y no estorba a la app de escritorio.
+[target.'cfg(target_os = "android")'.dependencies]
 mp-core.workspace = true
 mp-audio.workspace = true
 mp-library.workspace = true
@@ -27,8 +28,6 @@ mp-jam.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tauri = { version = "2", features = [] }
-
-[target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21"
 libloading = "0.9"
 

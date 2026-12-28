@@ -1,0 +1,4 @@
+<!-- La F en blanco: el aviso de lo que suena y los iconos de un solo color. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="24dp" android:height="24dp" android:viewportWidth="1024" android:viewportHeight="1024">
+    <path android:fillColor="#fff" android:strokeColor="#fff" android:strokeWidth="44" android:strokeLineJoin="round" android:pathData="M170 846 L268 396 C296 268 384 200 506 200 C618 200 690 248 786 248 C834 248 872 236 902 218 C892 320 822 384 722 384 C628 384 584 348 506 348 C446 348 414 386 412 424 C410 462 438 490 484 490 C584 490 646 534 740 534 C784 534 818 524 846 506 C836 604 768 664 674 664 C584 664 538 632 462 632 C402 632 368 664 356 718 L327 846 Z" />
+</vector>

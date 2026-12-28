@@ -26,6 +26,8 @@ export function wake() {
     raf = requestAnimationFrame(step);
   } else timer ||= window.setTimeout(() => { timer = 0; raf ||= requestAnimationFrame(step); }, gap);
 }
+/** Hay algo desplazándose ahora mismo. */
+export const busy = () => alive.size > 0;
 document.addEventListener("visibilitychange", wake);
 /** Pinta ahora, aunque esté en pausa. */
 export const paint = () => { raf ||= requestAnimationFrame(step); };
@@ -97,4 +99,12 @@ export const roll = (e: Event) => drawing(e)?.animate([{ rotate: "0deg", transla
 /** Aleatorio: los dos caminos se vuelven a trazar. */
 export function trace(e: Event) {
   drawing(e)?.querySelectorAll("path").forEach((p) => { const l = p.getTotalLength(); p.animate([{ strokeDasharray: `0 ${l}` }, { strokeDasharray: `${l} 0` }], { duration: 480, easing: EASE }); });
+}
+
+/** Avisa si `el` pierde el arrastre sin soltarlo. Con el dedo, el navegador se lo da primero a lo que hay debajo y ese aviso también sube hasta aquí: no cuenta. */
+export function onlost(el: HTMLElement, end: (e: PointerEvent) => void) {
+  const off = () => el.removeEventListener("lostpointercapture", f);
+  const f = (e: PointerEvent) => { if (e.target === el) { off(); end(e); } };
+  el.addEventListener("lostpointercapture", f);
+  return off;
 }

@@ -5,9 +5,11 @@
   import { BANDS, TOP, current, db, eq, hz, lowered, presets, setBand, setOn, usePreset, type Preset } from "../lib/eq.svelte";
   import { deletePreset, renamePreset, savePreset } from "../lib/eqPresets";
   import { menu, openMenu, type Ops } from "../lib/menu.svelte";
-  import { calm, EASING, Spring } from "../lib/motion";
+  import { calm, EASING, onlost, Spring } from "../lib/motion";
   import { direct } from "../lib/sound";
   import { ui } from "../lib/nav.svelte";
+  import { phone } from "../lib/device";
+  import { pull } from "../movil/movil";
   import Bi from "../parts/Bi.svelte";
   import Btn from "../parts/Btn.svelte";
   import Switch from "../parts/Switch.svelte";
@@ -89,7 +91,7 @@
     held = focus = one;
     if (!bead) { lastV = value(e.clientY - q.top); put(one, lastV); }
     field!.addEventListener("pointermove", go);
-    field!.addEventListener("lostpointercapture", end, { once: true });
+    onlost(field!, end);
   }
   const zero = (e: MouseEvent) => { const b = (e.target as Element).closest<HTMLElement>("[data-banda]"); setBand(b ? +b.dataset.banda! : column(e.clientX - field!.getBoundingClientRect().left), 0); };
   const get = (i: number) => (i < 0 ? eq.preamp : eq.bands[i]);
@@ -126,7 +128,7 @@
 
 <aside id="eq" class={["lam", "cajon", { apagado: !eq.enabled || direct() }]} aria-label="Ecualizador" inert={!ui.eq}>
   {#if ui.eq || late}
-    <header><h2>Ecualizador</h2><span class="estado">{direct() ? "Esta canción va sin tocar a tu equipo" : eq.enabled ? "Encendido" : "Apagado"}</span><Switch on={eq.enabled} label="Ecualizador" onset={setOn} /><Bi i="x" t="Cerrar el ecualizador" onclick={close} /></header>
+    <header {@attach phone && pull(close)}><h2>Ecualizador</h2><span class="estado">{direct() ? "Esta canción va sin tocar a tu equipo" : eq.enabled ? "Encendido" : "Apagado"}</span><Switch on={eq.enabled} label="Ecualizador" onset={setOn} /><Bi i="x" t="Cerrar el ecualizador" onclick={close} /></header>
 
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="onda" data-noarrastra bind:this={field} bind:clientWidth={w} bind:clientHeight={h} {@attach wheel} onpointerdown={down} ondblclick={zero}

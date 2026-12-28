@@ -19,3 +19,6 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+# Rust y la página las llaman por su nombre: ni se quitan ni se les cambia.
+-keep class app.fastify.** { *; }
+-keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }

@@ -8,6 +8,10 @@
   import { arriveBack } from "./lib/flight";
   import { followFriends, fr } from "./lib/friends.svelte";
   import { followJam } from "./lib/jam.svelte";
+  import { phone } from "./lib/device";
+  import { menu } from "./lib/menu.svelte";
+  import PhoneBar from "./movil/Bar.svelte";
+  import PhoneTabs from "./movil/Tabs.svelte";
   import { back, forward, getView, here, nav, settle, ui, type Name } from "./lib/nav.svelte";
   import { applyPrefs } from "./lib/prefs.svelte";
   import { followShape } from "./lib/shape.svelte";
@@ -98,15 +102,16 @@
   {/key}
   <TopBar />
   {#if slot}<Music {slot} />{/if}
-  <Panel />
+  {#if phone}<PhoneTabs />{:else}<Panel />{/if}
   <Side />
   <Queue />
   {#if eq.ready}<Equalizer />{/if}
-  <Bar bind:slot />
+  {#if phone}<PhoneBar bind:slot />{:else}<Bar bind:slot />{/if}
   <LyricsSheet />
 </div>
 {#if !ui.mini}<Update />{/if}
 {#if fr.welcome && !ui.mini}<Welcome />{/if}
 {#if up.sheet}<News {...up.sheet} />{/if}
+{#if phone}<div class={["telon", { ve: ui.queue || ui.eq || ui.side }]} role="presentation" onpointerdown={() => (ui.side = false)}></div><div class={["telon", "alto", { ve: !!menu.now }]}></div>{/if}
 <Toasts />
 <Menu />

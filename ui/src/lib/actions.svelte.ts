@@ -1,8 +1,8 @@
 // Qué pasa al pulsar algo: poner, encolar, guardar en listas, descargar. Todas las pantallas llaman aquí.
-import { api, app, artists, call, coverOf, cut, downloadOf, hasFile, isLiked, isSong, keyOf, loadDownloads, loadLists, loadQueue, many, offline, bytes, sourcesOf } from "./api.svelte";
+import { api, app, artists, call, coverOf, cut, downloadOf, hasFile, isLiked, isSong, keyOf, loadDownloads, loadLists, loadQueue, many, now, offline, bytes, same, sourcesOf } from "./api.svelte";
 import { hands, hostName } from "./jam.svelte";
 import { openMenu, type Ops } from "./menu.svelte";
-import { back, go, isAt, placeKey } from "./nav.svelte";
+import { back, go, isAt, placeKey, ui } from "./nav.svelte";
 import { later, toast } from "./toast.svelte";
 import type { ArtistPage, Entry, Home, Item, Lyrics, Origin, Playlist, Queue, Results, Song, Track } from "./types";
 
@@ -55,6 +55,8 @@ export async function playOne(t: Item) {
   [playedFrom.name, playedFrom.seed] = ["", t.title];
   if ((await api("play_track", { track: track(t) })) !== undefined) offered(t);
 }
+/** En el móvil, tocar una canción la pone; si ya suena, la abre. */
+export const tapSong = (t: Item) => (same(now(), t) ? void (ui.music = true) : void playOne(t));
 export async function enqueue(ts: Item[], next: boolean) {
   if (!ts.length) return;
   const old = new Set(app.queue.items.map((i) => i.uid)), idle = !app.player?.song;

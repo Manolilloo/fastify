@@ -1,6 +1,7 @@
 // De cada cosa (canción, álbum, lista, artista, mezcla), su ficha: qué se ve, a dónde lleva y qué suena.
+import { phone } from "./device";
 import type { Kind } from "../parts/Art.svelte";
-import { albumGroup, groupMenu, listGroup, listOf, play, playOne, songMenu, songPlace, toArtist, toSong } from "./actions.svelte";
+import { albumGroup, groupMenu, listGroup, listOf, play, playOne, songMenu, songPlace, tapSong, toArtist, toSong } from "./actions.svelte";
 import { artists, call, coverOf, many, sized } from "./api.svelte";
 import { go, placeKey } from "./nav.svelte";
 import type { AlbumHit, ArtistHit, GroupCard, Heard, Item, Mix, OnlineList, Outside, Playlist } from "./types";
@@ -9,7 +10,7 @@ export type CardProps = { key: string; kind: Kind; at: string; cover: string | n
 
 export const songCard = (t: Item, when = ""): CardProps => ({
   key: `s${t.title}${artists(t)}`, kind: "song", at: songPlace(t), cover: coverOf(t, true), title: t.title, sub: artists(t) ? `${artists(t)}${when}` : when.replace(/^, (.)/, (_, c) => c.toUpperCase()),
-  onopen: (el) => toSong(t, el), onplay: () => playOne(t), onmenu: (e) => songMenu(t, e),
+  onopen: (el) => (phone ? tapSong(t) : toSong(t, el)), onplay: () => playOne(t), onmenu: (e) => songMenu(t, e),
 });
 export function albumCard(a: Pick<AlbumHit, "id" | "title" | "artist" | "cover">, sub = a.artist): CardProps {
   const g = albumGroup(a.id, a.title), cover = sized(a.cover, true);

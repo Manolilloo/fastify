@@ -4,6 +4,8 @@
   import type { HTMLAttributes } from "svelte/elements";
   import { api, artists, coverOf, downloadOf, hasFile, isLiked, isSong, lang, now, offline, playing, same, time } from "../lib/api.svelte";
   import { songMenu, songPlace, toAlbum, toArtist, toSong, type Context } from "../lib/actions.svelte";
+  import { phone } from "../lib/device";
+  import { ui } from "../lib/nav.svelte";
   import type { Item } from "../lib/types";
   import Bi from "./Bi.svelte";
   import Cover from "./Cover.svelte";
@@ -27,7 +29,7 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <div class={["fila", { suena: on, connum: num, nodisp: off }]} role="button" tabindex="-1" data-vuela data-lugar={songPlace(t)} bind:this={el}
-  onclick={() => (onopen ? onopen() : toSong(t, el))} oncontextmenu={menu} {...rest}>
+  onclick={() => (onopen ? onopen() : !phone ? toSong(t, el) : on ? (ui.music = true) : onplay())} oncontextmenu={menu} {...rest}>
   <!-- Al soltar lo arrastrado llega un clic: no es para la fila. -->
   {#if grip}<span class="asa" aria-hidden="true" onclick={(e) => e.stopPropagation()}><Ic n="asa" /></span>{/if}
   {#if num}<span class="ord">{num}</span>{/if}

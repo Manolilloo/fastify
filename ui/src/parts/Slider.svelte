@@ -26,6 +26,6 @@
   data-noarrastra data-agarra={held || undefined} style:--v={part}
   onpointerdown={(e) => { if (e.button) return; e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); held = true; set(at(e)); }}
   onpointermove={(e) => { const v = at(e); if (held) set(v); onhover?.(v); }}
-  onlostpointercapture={() => { if (held) ondone?.(last); held = false; }} onkeydown={key}>
+  onlostpointercapture={(e) => { if (e.target !== e.currentTarget) return; if (held) ondone?.(last); held = false; }} onkeydown={key}>
   {#if children}{@render children()}{:else}<i></i>{/if}
 </div>

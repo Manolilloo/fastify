@@ -28,6 +28,20 @@ android {
         buildConfigField("String", "YTDLP", "\"2026.12.12-1\"")
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
     }
+    // Las librerías, comprimidas: el archivo que se pasa a un amigo pesa la mitad.
+    packaging { jniLibs { useLegacyPackaging = true } }
+    // La llave vive fuera del proyecto (ver movil/LEEME.md); sin ella, la versión final sale sin firmar.
+    val llave = File(System.getProperty("user.home"), ".fastify/android.p12")
+    signingConfigs {
+        create("fastify") {
+            if (llave.exists()) {
+                storeFile = llave
+                storePassword = File(llave.parentFile, "android.clave").readText().trim()
+                keyAlias = "fastify"
+                keyPassword = storePassword
+            }
+        }
+    }
     buildTypes {
         getByName("debug") {
             manifestPlaceholders["usesCleartextTraffic"] = "true"
@@ -42,6 +56,7 @@ android {
             }
         }
         getByName("release") {
+            if (llave.exists()) signingConfig = signingConfigs.getByName("fastify")
             optimization {
                enable = true
             }

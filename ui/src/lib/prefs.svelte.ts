@@ -1,15 +1,17 @@
 // Lo que cada uno personaliza. Se guarda en este ordenador y se aplica en todas partes a la vez.
+import { phone } from "./device";
+
 const DEFAULTS = {
   v: 4,
   color: "cover" as "cover" | "fixed", hue: 255,
   /** El fondo: en movimiento, quieto o un color; cuánto se desenfoca y cuánto lo tapa el velo, de 0 a 1. */
-  back: "vivo" as "vivo" | "quieto" | "solido", blur: 0.7, veil: 0.35,
+  back: "vivo" as "vivo" | "quieto" | "solido", blur: 0.7, veil: phone ? 0.45 : 0.35,
   scale: 1, corners: 1, density: "normal" as "normal" | "compacta",
   search: "centro" as "centro" | "ancha", raised: true,
   motion: "equilibrado" as "sutil" | "equilibrado" | "expresivo", saver: false,
-  lyrics: "toda" as "nada" | "una" | "toda", face: "normal" as "normal" | "ancha" | "serifa", size: 1, align: "centro" as "izquierda" | "centro",
+  lyrics: (phone ? "una" : "toda") as "nada" | "una" | "toda", face: "normal" as "normal" | "ancha" | "serifa", size: 1, align: "centro" as "izquierda" | "centro",
   /** Cómo suena el japonés y el coreano: debajo, sola (sin su escritura) o nada. */
-  roman: "debajo" as "debajo" | "sola" | "no", furigana: true, soft: true, breathe: true,
+  roman: "debajo" as "debajo" | "sola" | "no", furigana: true, soft: !phone, breathe: true,
   /** Sin letra, o con ella quitada: un vinilo girando o la tarjeta. Y el videoclip mudo dentro de la tarjeta. */
   art: "vinilo" as "vinilo" | "carta", clip: true,
   /** En la barra, lo que queda en vez de lo que dura. */
@@ -45,6 +47,8 @@ export const showPart = (k: string, on: boolean) => (prefs.hide = on ? prefs.hid
 const root = document.documentElement;
 /** Todo se mide en «rem»: al crecer la ventana, crece la app entera y no solo los huecos. */
 function fit() {
+  // Un móvil no es una ventana encogida: se parte de su tamaño normal y solo se ajusta un poco a lo ancho que sea.
+  if (phone) { root.style.fontSize = `${Math.round(16 * Math.max(0.9, Math.min(1.12, innerWidth / 400)) * prefs.scale * 2) / 2}px`; return; }
   const k = Math.max(0.94, Math.min(innerWidth / 1280, innerHeight / 780) ** 0.6);
   root.style.fontSize = `${Math.round(16 * Math.min(1.7, k) * prefs.scale * 2) / 2}px`;
 }

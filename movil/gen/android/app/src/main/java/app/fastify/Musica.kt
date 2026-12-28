@@ -129,7 +129,7 @@ class Musica : Service() {
   private fun aviso(): Notification {
     val s = Puente.ultimo
     return Notification.Builder(this, "musica")
-      .setSmallIcon(Icon.createWithResource(this, android.R.drawable.ic_media_play))
+      .setSmallIcon(Icon.createWithResource(this, R.drawable.aviso))
       .setContentTitle(s.optString("titulo")).setContentText(s.optString("artista")).setLargeIcon(portada)
       .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
       .setStyle(Notification.MediaStyle().setMediaSession(sesion.sessionToken))

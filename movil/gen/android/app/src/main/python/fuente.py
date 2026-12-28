@@ -19,12 +19,11 @@ def version():
     return __version__
 
 
-class Registro:
-    """Lo que cuenta yt-dlp va al registro de Android, sin enlaces."""
+class Callado:
+    """yt-dlp no escribe nada en el registro de Android."""
 
-    def debug(self, m):
-        if "http" not in m:
-            print("yt-dlp", m[:300])
+    def debug(self, _):
+        pass
 
     info = warning = error = debug
 
@@ -36,8 +35,7 @@ def abre(video, formato):
     opciones = {
         "format": formato,
         "noplaylist": True,
-        "verbose": True,
-        "logger": Registro(),
+        "logger": Callado(),
         "socket_timeout": 10,
         "retries": 1,
         "extractor_retries": 1,
