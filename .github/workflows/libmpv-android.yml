@@ -1,0 +1,82 @@
+# Compila libmpv y FFmpeg para Android sin sus partes GPL: así pueden ir en la app junto a piezas con otras licencias.
+# Son los guiones y las versiones de mpv-android 2026-09-17, cambiando solo la licencia.
+# El resultado se baja a herramientas/android/jniLibs (ver movil/LEEME.md).
+name: libmpv para Android (LGPL)
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/libmpv-android.yml]
+
+permissions:
+  contents: read
+
+env:
+  GUIONES: fdf74f6830c47dbaa8a22ac79726e8303f1db5af
+  MPV: 0b7ed670f
+  FFMPEG: 094a2f8a2a
+  FECHA: 2026-09-17T15:00:00Z
+
+jobs:
+  compila:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: mpv-android/mpv-android
+          ref: ${{ env.GUIONES }}
+      - uses: actions/setup-java@v6
+        with: { java-version: '17', distribution: temurin }
+      - name: Programas
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf pkgconf libtool ninja-build python3-pip gperf nasm
+          sudo pip3 install --break-system-packages meson
+      - name: Sin GPL
+        working-directory: buildscripts
+        run: |
+          sed -i 's/--enable-{gpl,version3}/--disable-gpl --disable-nonfree --enable-version3/' scripts/ffmpeg.sh
+          sed -i 's/-Dlibmpv=true/-Dgpl=false -Dlibmpv=true/' scripts/mpv.sh
+          grep -- --disable-gpl scripts/ffmpeg.sh
+          grep -- -Dgpl=false scripts/mpv.sh
+      - name: Código fuente, el de esa fecha
+        working-directory: buildscripts
+        run: |
+          mkdir -p sdk deps
+          ln -sv "$ANDROID_HOME" sdk/android-sdk-linux
+          IN_CI=1 ./include/download-sdk.sh
+          git clone --filter=blob:none https://github.com/FFmpeg/FFmpeg deps/ffmpeg
+          git -C deps/ffmpeg checkout "$FFMPEG"
+          git clone --filter=blob:none https://github.com/mpv-player/mpv deps/mpv
+          git -C deps/mpv checkout "$MPV"
+          ./include/download-deps.sh
+          for d in dav1d libass libplacebo; do
+            git -C deps/$d checkout "$(git -C deps/$d rev-list -1 --before="$FECHA" HEAD)"
+            git -C deps/$d submodule update --init --recursive
+          done
+      - name: Compilar
+        working-directory: buildscripts
+        run: |
+          ./buildall.sh --arch arm64 mpv
+          ./buildall.sh --arch x86_64 mpv
+      - name: Recoger y comprobar la licencia
+        working-directory: buildscripts
+        run: |
+          NDK=$(echo "$PWD"/sdk/android-ndk-*/toolchains/llvm/prebuilt/linux-x86_64)
+          for p in arm64:arm64-v8a:aarch64 x86_64:x86_64:x86_64; do
+            IFS=: read -r a abi t <<< "$p"
+            mkdir -p "$GITHUB_WORKSPACE/sale/$abi"
+            for l in mpv avcodec avdevice avfilter avformat avutil swresample swscale; do
+              "$NDK/bin/llvm-strip" --strip-all -o "$GITHUB_WORKSPACE/sale/$abi/lib$l.so" "$(readlink -f prefix/$a/lib/lib$l.so)"
+            done
+            cp "$NDK/sysroot/usr/lib/$t-linux-android/libc++_shared.so" "$GITHUB_WORKSPACE/sale/$abi/"
+            strings "$GITHUB_WORKSPACE/sale/$abi/libavcodec.so" | grep "libavcodec license: LGPL version 3 or later"
+            ! strings "$GITHUB_WORKSPACE"/sale/$abi/*.so | grep -- --enable-gpl
+          done
+          { for d in ffmpeg mpv dav1d libass libplacebo; do echo "$d $(git -C deps/$d rev-parse HEAD)"; done; cat include/depinfo.sh; } > "$GITHUB_WORKSPACE/sale/VERSIONES.txt"
+          cd "$GITHUB_WORKSPACE/sale" && sha256sum */*.so | tee SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: libmpv-android-lgpl
+          path: sale/

@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.4.0",
+    "title": "Fastify, también en el móvil",
+    "items": [
+      { "kind": "new", "title": "Fastify para Android", "text": "La misma app, hecha para el móvil: modo cine, letras, listas, amigos y jams. Suena con la pantalla apagada." },
+      { "kind": "new", "title": "Discord en el móvil", "text": "Enciéndelo en Ajustes, Sonido. Solo hace falta tener la app de Discord con tu cuenta." },
+      { "kind": "new", "title": "Se actualiza en los dos sitios", "text": "En Android baja la versión nueva con wifi y te pregunta antes de ponerla." },
+      { "kind": "better", "title": "Discord te dice cómo está", "text": "En Ajustes ves si está conectado. En el ordenador, también con qué cuenta." }
+    ]
+  },
+  {
     "version": "0.3.1",
     "title": "Todo en su sitio",
     "items": [

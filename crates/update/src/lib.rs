@@ -2,6 +2,8 @@
 //!
 //! Solo se acepta lo que lleva la firma del autor y es más nuevo que lo que hay. No se envía ningún dato:
 //! son descargas normales de archivos públicos.
+//!
+//! En Windows abre el instalador. En Android deja el archivo comprobado y lo instala la app (`Version.kt`).
 
 use mp_core::{ErrorKind, SourceError};
 use mp_sources::http::{Http, Request, check_status, fetch};
@@ -9,25 +11,28 @@ use ring::signature::{ECDSA_P256_SHA256_FIXED, UnparsedPublicKey};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
-    fs::{self, File, OpenOptions},
+    fs::{self, File},
     io::{Read, Seek, SeekFrom, Write},
-    os::windows::{fs::OpenOptionsExt, process::CommandExt},
     path::{Path, PathBuf},
-    process::Command,
     sync::{Arc, Condvar, Mutex, MutexGuard},
     time::{Duration, Instant},
 };
 
-const MANIFEST: &str = "fastify.json";
-const SIGNATURE: &str = "fastify.json.sig";
-/// Nombre fijo: lo que diga la ficha nunca decide un nombre de archivo.
-const SETUP: &str = "Fastify-Setup.exe";
+/// Los archivos de cada sistema. Fijos: lo que diga la ficha nunca decide un nombre de archivo.
+#[derive(Clone, Copy, Debug)]
+pub struct Names {
+    pub card: &'static str,
+    pub signature: &'static str,
+    pub setup: &'static str,
+}
+pub const WINDOWS: Names = Names { card: "fastify.json", signature: "fastify.json.sig", setup: "Fastify-Setup.exe" };
+pub const ANDROID: Names =
+    Names { card: "fastify-android.json", signature: "fastify-android.json.sig", setup: "Fastify-Android.apk" };
 const TRIES: &str = "intentos.txt";
 /// Con dos fallos seguidos deja de ponerla sola.
 const MAX_TRIES: u32 = 2;
 const MAX_SIZE: u64 = 400 << 20;
 const CUTS: u32 = 4;
-const SHARE_READ: u32 = 1;
 
 pub type Key = [u8; 64];
 
@@ -84,6 +89,8 @@ pub enum Phase {
     Idle,
     Checking,
     Current,
+    /// Hay una nueva, pero se está gastando la tarifa: espera al wifi o a que se pida.
+    Waiting,
     Downloading,
     /// Descargada y comprobada.
     Ready,
@@ -117,12 +124,26 @@ pub struct Order {
     pub every: Duration,
     pub first: Duration,
     pub after_error: Duration,
+    pub names: Names,
+    /// ¿Se puede bajar ahora sin preguntar? En el móvil, solo con wifi.
+    pub free: Box<dyn Fn() -> bool + Send + Sync>,
 }
 
 impl Order {
     pub fn new(source: &str, key: Option<Key>, work: PathBuf, now: &str, installed: bool) -> Self {
         let (first, every, after_error) = (Duration::from_secs(15), Duration::from_secs(6 * 3600), Duration::from_secs(1800));
-        Self { source: source.into(), key, work, now: now.into(), installed, every, first, after_error }
+        Self {
+            source: source.into(),
+            key,
+            work,
+            now: now.into(),
+            installed,
+            every,
+            first,
+            after_error,
+            names: WINDOWS,
+            free: Box::new(|| true),
+        }
     }
 }
 
@@ -188,13 +209,32 @@ impl Updater {
         s.phase == Phase::Ready && (self.0.auto)() && tries(&self.0.order.work, &s.version) < MAX_TRIES
     }
 
+    /// Comprueba otra vez la descarga y dice dónde está, para que la instale el sistema.
+    pub fn checked(&self) -> Result<PathBuf, String> {
+        let r = self.0.checked_setup(&self.status());
+        match &r {
+            Ok(_) => self.0.set(|s| (s.phase, s.message) = (Phase::Installing, String::new())),
+            Err(message) => self.0.set(|s| (s.phase, s.message) = (Phase::Error, message.clone())),
+        }
+        r.map(|_| self.0.order.work.join(self.0.order.names.setup))
+    }
+
+    /// Al final no se ha instalado: sigue lista para otro momento. Sin mensaje si lo ha decidido la persona.
+    pub fn not_installed(&self, message: &str) {
+        if self.status().phase == Phase::Installing {
+            self.0.set(|s| (s.phase, s.message) = (Phase::Ready, message.into()));
+        }
+    }
+
     /// Abre el instalador, que espera a que la app se cierre. `reopen`: la vuelve a abrir al acabar.
+    #[cfg(windows)]
     pub fn install(&self, reopen: bool) -> Result<(), String> {
+        use std::os::windows::process::CommandExt;
         let (o, s) = (&self.0.order, self.status());
         let r = self.0.checked_setup(&s).and_then(|held| {
             let n = tries(&o.work, &s.version) + 1;
             let _ = fs::write(o.work.join(TRIES), format!("{} {n}", s.version));
-            let mut c = Command::new(o.work.join(SETUP));
+            let mut c = std::process::Command::new(o.work.join(o.names.setup));
             c.args(["/S", "/UPDATE"]).current_dir(&o.work);
             if reopen {
                 c.arg("/R");
@@ -225,8 +265,16 @@ fn tries(work: &Path, version: &str) -> u32 {
 }
 
 /// Abierto sin dejar que nadie lo cambie: lo que se comprueba es lo que se ejecuta.
+#[cfg(windows)]
 fn hold(p: &Path) -> std::io::Result<File> {
-    OpenOptions::new().read(true).share_mode(SHARE_READ).open(p)
+    use std::os::windows::fs::OpenOptionsExt;
+    const SHARE_READ: u32 = 1;
+    fs::OpenOptions::new().read(true).share_mode(SHARE_READ).open(p)
+}
+/// En Android la carpeta es solo de la app, y el sistema comprueba además que el APK lleve la firma de siempre.
+#[cfg(not(windows))]
+fn hold(p: &Path) -> std::io::Result<File> {
+    File::open(p)
 }
 
 fn is(mut f: &File, r: &Release) -> bool {
@@ -276,26 +324,31 @@ impl Inner {
             }
             let asked = std::mem::take(&mut s.asked);
             let ready = matches!(s.status.phase, Phase::Ready | Phase::Installing);
+            // Ya se sabe que la hay y se vuelve a pedir: es un sí a bajarla con datos.
+            let anyway = asked && s.status.phase == Phase::Waiting;
             drop(s);
             next = Instant::now() + self.order.every;
             if ready || !(asked || (self.auto)()) {
                 continue;
             }
-            if let Err(message) = self.look() {
+            let r = self.look(anyway);
+            if r.is_err() || self.lock().status.phase == Phase::Waiting {
                 next = Instant::now() + self.order.after_error;
+            }
+            if let Err(message) = r {
                 self.set(|s| *s = Status { phase: Phase::Error, message, current: s.current.clone(), ..Status::default() });
             }
         }
     }
 
     /// Mira si hay algo nuevo y lo deja descargado y comprobado.
-    fn look(&self) -> Result<(), String> {
+    fn look(&self, anyway: bool) -> Result<(), String> {
         let o = &self.order;
         let key = o.key.as_ref().ok_or("Falta la clave de las actualizaciones.")?;
         self.set(|s| *s = Status { phase: Phase::Checking, current: s.current.clone(), ..Status::default() });
         let get = |name: &str| fetch(&*self.http, &Request::get(format!("{}/latest/download/{name}", o.source)));
-        let text = get(MANIFEST).map_err(|e| told(&e))?;
-        let signature = get(SIGNATURE).map_err(|e| told(&e))?;
+        let text = get(o.names.card).map_err(|e| told(&e))?;
+        let signature = get(o.names.signature).map_err(|e| told(&e))?;
         let r = Release::read(&text, &signature, key)?;
         if !r.newer_than(&o.now) {
             // Lo que quede es de una actualización ya hecha.
@@ -308,8 +361,12 @@ impl Inner {
             return Ok(());
         }
         fs::create_dir_all(&o.work).map_err(disk)?;
-        let file = o.work.join(SETUP);
+        let file = o.work.join(o.names.setup);
         if !hold(&file).is_ok_and(|f| is(&f, &r)) {
+            if !anyway && !(o.free)() {
+                self.set(|s| (s.phase, s.version, s.total) = (Phase::Waiting, r.version.clone(), r.size));
+                return Ok(());
+            }
             self.set(|s| (s.phase, s.version, s.total) = (Phase::Downloading, r.version.clone(), r.size));
             self.download(&r, &file)?;
             if !hold(&file).is_ok_and(|f| is(&f, &r)) {
@@ -317,15 +374,15 @@ impl Inner {
                 return Err("La descarga no coincide con lo publicado. Se vuelve a probar en un rato.".into());
             }
         }
-        fs::write(o.work.join(MANIFEST), &text).map_err(disk)?;
-        fs::write(o.work.join(SIGNATURE), &signature).map_err(disk)?;
+        fs::write(o.work.join(o.names.card), &text).map_err(disk)?;
+        fs::write(o.work.join(o.names.signature), &signature).map_err(disk)?;
         self.set(|s| (s.phase, s.version, s.done, s.total) = (Phase::Ready, r.version.clone(), r.size, r.size));
         Ok(())
     }
 
     /// Si se corta, sigue por donde iba.
     fn download(&self, r: &Release, file: &Path) -> Result<(), String> {
-        let url = format!("{}/download/v{}/{SETUP}", self.order.source, r.version);
+        let url = format!("{}/download/v{}/{}", self.order.source, r.version, self.order.names.setup);
         let mut out = File::create(file).map_err(disk)?;
         let (mut at, mut cuts, mut told_at) = (0u64, 0, Instant::now());
         let mut buf = vec![0; 128 << 10];
@@ -380,8 +437,8 @@ impl Inner {
         let (o, gone) = (&self.order, "No hay ninguna versión lista.");
         let key = o.key.as_ref().filter(|_| s.phase == Phase::Ready).ok_or(gone)?;
         let read = |n: &str| fs::read(o.work.join(n)).map_err(|_| gone);
-        let r = Release::read(&read(MANIFEST)?, &read(SIGNATURE)?, key)?;
-        let f = hold(&o.work.join(SETUP)).map_err(|_| gone)?;
+        let r = Release::read(&read(o.names.card)?, &read(o.names.signature)?, key)?;
+        let f = hold(&o.work.join(o.names.setup)).map_err(|_| gone)?;
         if !r.newer_than(&o.now) || !is(&f, &r) {
             return Err("La descarga ha cambiado: no se instala.".into());
         }

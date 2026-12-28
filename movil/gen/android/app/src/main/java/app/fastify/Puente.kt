@@ -3,6 +3,7 @@ package app.fastify
 import android.app.Activity
 import android.app.Application
 import android.content.Intent
+import android.net.ConnectivityManager
 import android.util.Log
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
@@ -28,6 +29,7 @@ object Puente {
 
   @JvmStatic external fun arranca(datos: String)
   @JvmStatic external fun manda(orden: String, ms: Long)
+  @JvmStatic external fun noInstalada(motivo: String)
 
   /** Python tarda en arrancar: una vez, y solo si hace falta abrir algo de internet. */
   private val fuente by lazy {
@@ -80,6 +82,10 @@ object Puente {
     Class.forName("com.discord.socialsdk.DiscordSocialSdkInit").getMethod("setEngineActivity", Activity::class.java).invoke(null, a)
     return true
   }
+
+  /** Para bajar una versión nueva sin gastar los datos de nadie. */
+  @JvmStatic fun sin_tarifa(): String = if (app.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered) "" else "si"
+  @JvmStatic fun instala(ruta: String): String = Version.instala(app, File(ruta))
 
   @JvmStatic fun estado(json: String): String {
     val s = JSONObject(json)

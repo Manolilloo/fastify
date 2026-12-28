@@ -26,6 +26,7 @@ mp-engine.workspace = true
 mp-sources.workspace = true
 mp-friends.workspace = true
 mp-jam.workspace = true
+mp-update.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tauri = { version = "2", features = [] }

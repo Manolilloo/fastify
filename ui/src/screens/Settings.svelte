@@ -23,7 +23,7 @@
   import Switch from "../parts/Switch.svelte";
   import Tabs from "../parts/Tabs.svelte";
   import AddFolder from "./AddFolder.svelte";
-  import type { Snippet } from "svelte";
+  import { untrack, type Snippet } from "svelte";
   let { place }: { place: Place } = $props();
   /** En el móvil, cada apartado es una pantalla; en el ordenador van todos seguidos. */
   const see = (k: string) => !phone || place.arg === k;
@@ -61,13 +61,30 @@
   const EQ_AT = phone ? "También en el modo cine." : "También en la barra o con Ctrl+E.";
   let hasDiscord = $state(false);
   invoke<boolean>("has_discord").then((v) => (hasDiscord = v), () => {});
+  /** Con qué cuenta sale. Se pregunta a Discord al verlo, al encenderlo y al volver a la app. */
+  type Who = { state: "on" | "missing" | "silent"; name?: string; user?: string };
+  let who = $state.raw<Who | null>(null), looking = $state(false);
+  const shares = $derived(hasDiscord && !!s?.discord && see("sound"));
+  async function meet() {
+    if (!shares || looking) return;
+    looking = true;
+    who = await invoke<Who | null>("discord_who").catch(() => null) ?? { state: "silent" };
+    looking = false;
+  }
+  $effect(() => { if (shares) untrack(meet); else who = null; });
+  const link = $derived.by((): [string, string] => {
+    if (!who) return ["Buscando Discord…", ""];
+    if (who.state === "on") return [`Conectado${who.name || who.user ? ` como ${who.name || who.user}` : " con Discord"}`, `${who.name && who.user ? `@${who.user}. ` : ""}${phone ? "Sale en la cuenta con la que has entrado en la app de Discord" : "Es la cuenta de tu Discord"}: no hay que vincular nada. Si la cambias allí, cambia aquí.`];
+    if (who.state === "missing") return phone ? ["Falta la app de Discord", "Instálala en este móvil y entra con tu cuenta."] : ["Discord no está abierto", "Ábrelo en este ordenador con tu cuenta."];
+    return ["Discord no contesta", "Ábrelo, comprueba que has entrado con tu cuenta y vuelve."];
+  });
 </script>
 
 {#snippet row(t: string, p: string, c: Snippet)}<div class="aj"><div><b>{t}</b>{#if p}<p>{p}</p>{/if}</div>{@render c()}</div>{/snippet}
 {#snippet sample(text: Snippet)}<div class="muestra">{#if prefs.back !== "solido"}<canvas {@attach softly(() => src, () => prefs.blur, () => prefs.hue)}></canvas>{/if}{@render text()}</div>{/snippet}
 
 <!-- El sonido espacial se cambia en Windows, que no avisa: se mira otra vez al volver. -->
-<svelte:window onfocus={loadSound} />
+<svelte:window onfocus={() => { loadSound(); meet(); }} />
 {#if phone && !place.arg}
   <div class="apartados">{#each ABOUT as [k, t, i, d] (k)}<button onclick={() => go("settings", k, { title: t })}><Ic n={i} /><span><b>{t}</b><small>{d}</small></span><Ic n="abajo" /></button>{/each}</div>
 {:else}
@@ -126,7 +143,8 @@
       {#if !phone}{#if s?.max_volume !== undefined}{#snippet top()}<span class="val">{pct(s!.max_volume!)}</span><Slider label="Volumen máximo" value={s!.max_volume!} min={0.1} max={1} text={pct(s!.max_volume!)} onset={(v) => (s!.max_volume = Math.round(v * 50) / 50)} ondone={save} />{/snippet}{@render row("Volumen máximo", "Hasta dónde llega la barra de abajo. Bájalo si te suena demasiado fuerte, y súbelo si con tus altavoces se queda corto.", top)}{/if}{/if}
       {#if s?.surround !== undefined}{#snippet round()}<Tabs tabs={[["off", "Apagado"], ["soft", "Suave"], ["wide", "Amplio"]]} value={s!.surround!} label="Sonido envolvente" onpick={(v) => { s!.surround = v; save().then(() => setTimeout(loadSound, 700)); }} />{/snippet}{@render row("Sonido envolvente", "Reparte la canción a tu alrededor, sobre todo con cascos. Se oye al momento.", round)}{/if}
       {#if s && s.autoplay !== undefined}{#snippet auto()}<Switch on={s!.autoplay!} label="Seguir con música parecida" onset={(v) => { s!.autoplay = v; save(); }} />{/snippet}{@render row("Seguir con música parecida", "Cuando se acaba lo que has puesto.", auto)}{/if}
-      {#if s?.discord !== undefined && hasDiscord}{#snippet dis()}<Switch on={s!.discord!} label="Enseñarlo en Discord" onset={(v) => { s!.discord = v; save(); }} />{/snippet}{@render row("Enseñarlo en Discord", (phone ? "Con la app de Discord en este móvil y tu cuenta dentro. " : "Si está abierto, ") + (phone ? "Tu" : "tu") + " perfil dice «Escuchando Fastify» con la canción, el artista y por dónde va. En pausa se quita.", dis)}{/if}
+      {#if s?.discord !== undefined && hasDiscord}{#snippet dis()}<Switch on={s!.discord!} label="Enseñarlo en Discord" onset={(v) => { s!.discord = v; save(); }} />{/snippet}{@render row("Enseñarlo en Discord", (phone ? "Con la app de Discord en este móvil y tu cuenta dentro. " : "Si está abierto, ") + (phone ? "Tu" : "tu") + " perfil dice «Escuchando Fastify» con la canción, el artista y por dónde va. En pausa se quita.", dis)}
+        {#if s!.discord}{#snippet again()}{#if who && who.state !== "on"}<Btn disabled={looking} onclick={meet}>{looking ? "Buscando…" : "Probar otra vez"}</Btn>{/if}{/snippet}<div role="status">{@render row(link[0], link[1], again)}</div>{/if}{/if}
       {#if !phone}{#snippet dev()}<Btn onclick={out}><span class="corta" style="max-width:16rem">{speaker}</span></Btn>{/snippet}{@render row("Sale por", "", dev)}{/if}
       {#snippet late()}<span class="val">{Math.round(words.delay)} ms</span><Slider label="Retraso de la salida" value={words.delay} max={600} step={0.02} text="{Math.round(words.delay)} milisegundos" onset={(v) => (words.delay = Math.round(v / 10) * 10)} ondone={() => setDelay(words.delay)} />{/snippet}
       {@render row("Retraso de esta salida", "Los auriculares Bluetooth suenan un poco tarde. Muévelo hasta que la letra vaya con la voz; se recuerda para cada salida.", late)}
@@ -148,8 +166,8 @@
       {#if !phone}{#if s}{#snippet tray()}<Switch on={s!.close_to_tray} label="Seguir en la bandeja" onset={(v) => { s!.close_to_tray = v; save(); }} />{/snippet}{@render row("Al cerrar, seguir en la bandeja", "La música no se corta al cerrar la ventana.", tray)}{/if}{/if}
       {#snippet bring()}<Btn i="baja" onclick={() => go("import")}>Traer listas</Btn>{/snippet}{@render row("Traer listas de otra app", "", bring)}
       {#snippet hist()}<Btn onclick={() => later("Historial borrado", "borra", async () => { await api("clear_history"); await api("forget_search", { id: null }); }, () => {})}>Borrarlo</Btn>{/snippet}{@render row("Lo que has buscado y escuchado", "Solo está en este " + (phone ? "móvil" : "ordenador") + ". De ahí sale Inicio.", hist)}
-      {#if !phone}{#if s?.updates !== undefined}{#snippet fresh()}<Switch on={s!.updates!} label="Actualizarse sola" onset={(v) => { s!.updates = v; save(); }} />{/snippet}{@render row("Actualizarse sola", "Baja las versiones nuevas y las pone al cerrar, o cuando no suena nada y no estás haciendo nada.", fresh)}{/if}{/if}
-      {#if info}{#snippet ver()}<Btn onclick={readNews}>Novedades</Btn>{#if up.now?.phase === "ready"}<Btn kind="pri" onclick={restart}>Reiniciar y ponerla</Btn>{:else if up.now && up.now.phase !== "off"}<Btn disabled={["checking", "downloading", "installing"].includes(up.now.phase)} onclick={check}>Buscar</Btn>{/if}{/snippet}{@render row(`Versión ${info.version}`, [status(), piece].filter(Boolean).join(" "), ver)}{/if}
+      {#if s?.updates !== undefined}{#snippet fresh()}<Switch on={s!.updates!} label="Actualizarse sola" onset={(v) => { s!.updates = v; save(); }} />{/snippet}{@render row("Actualizarse sola", phone ? "Baja las versiones nuevas con wifi y te pregunta antes de ponerlas." : "Baja las versiones nuevas y las pone al cerrar, o cuando no suena nada y no estás haciendo nada.", fresh)}{/if}
+      {#if info}{#snippet ver()}<Btn onclick={readNews}>Novedades</Btn>{#if up.now?.phase === "ready"}<Btn kind="pri" onclick={restart}>{phone ? "Ponerla" : "Reiniciar y ponerla"}</Btn>{:else if up.now && up.now.phase !== "off"}<Btn disabled={["checking", "downloading", "installing"].includes(up.now.phase)} onclick={check}>{up.now.phase === "waiting" ? "Bajarla" : "Buscar"}</Btn>{/if}{/snippet}{@render row(`Versión ${info.version}`, [status(), piece].filter(Boolean).join(" "), ver)}{/if}
     </section>
     {/if}
   </div>

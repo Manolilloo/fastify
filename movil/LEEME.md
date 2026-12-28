@@ -36,6 +36,14 @@ Para medir: `FASTIFY_MIRA=1 bash movil/compila.sh arm64 final` deja conectarse p
 
 La tarjeta es la misma que en el PC (`crates/discord`); aquí la lleva el Social SDK (`movil/src/discord.rs`), que habla con la app de Discord del móvil. Nadie vincula su cuenta ni da permisos. El ajuste nace apagado y, hasta que se enciende, la pieza ni se carga. El SDK necesita una pantalla de la app antes de conectar (`Puente.presenta`); sin ella se cierra todo. Sigue con la pantalla apagada. En pausa se suelta la conexión para no tener Discord despierto. El micrófono y el Bluetooth que pide el SDK para las llamadas se quitan en `AndroidManifest.xml`.
 
+En Android, Discord puede dar un nombre de relleno («Discord User») en lugar de la cuenta. No se enseña: Ajustes dice solo que está conectado.
+
+## Actualizaciones
+
+Es `crates/update`, como en el PC: la misma clave, su propia ficha (`fastify-android.json`) y `Fastify-Android.apk`. Con wifi se baja sola; con datos, avisa y espera a que se pida. Rust comprueba firma y huella, y `Version.kt` se la da a Android, que exige además que el APK lleve la firma de siempre. La primera vez, Android pide permiso para instalar desde Fastify.
+
+Para probarlas: `FASTIFY_PRUEBA_ORIGEN` y `FASTIFY_PRUEBA_CLAVE` al compilar apuntan a otro sitio y otra clave. `scripts/version.ps1` las quita.
+
 ## Compilar
 
 `bash movil/compila.sh x86_64` para el emulador o `arm64` para un móvil. Con `final` detrás sale la versión firmada, que es la que se instala.
@@ -54,4 +62,4 @@ No se usa `tauri android build` porque crea enlaces simbólicos y Windows los pi
 ## Lo que falta
 
 - YouTube no deja abrir canciones en el emulador («confirma que no eres un robot»). En un móvil de verdad, sí.
-- No se actualiza sola: hay que instalar el archivo nuevo encima.
+- Android cierra la app al actualizarla y no deja abrirla sola: sale un aviso para volver a ella.

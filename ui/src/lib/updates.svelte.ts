@@ -2,11 +2,12 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { bytes } from "./api.svelte";
+import { phone } from "./device";
 import { ui } from "./nav.svelte";
 import { toast } from "./toast.svelte";
 import news from "../novedades.json";
 
-export type Phase = "off" | "idle" | "checking" | "current" | "downloading" | "ready" | "installing" | "manual" | "error";
+export type Phase = "off" | "idle" | "checking" | "current" | "waiting" | "downloading" | "ready" | "installing" | "manual" | "error";
 export type Update = { phase: Phase; current: string; version: string; done: number; total: number; message: string };
 export type Edition = { version: string; title: string; items: { kind: string; title: string; text: string }[] };
 export const KINDS: [string, string][] = [["new", "Nuevo"], ["better", "Mejorado"], ["fixed", "Arreglado"], ["gone", "Retirado"]];
@@ -27,7 +28,7 @@ const megas = () => (up.now?.total ? `${bytes(up.now.done)} de ${bytes(up.now.to
 export const status = () => {
   const u = up.now;
   if (!u) return "";
-  return { off: "Se activarán cuando haya un sitio público del que bajarlas.", idle: "", checking: "Buscando…", current: "Tienes la última.", downloading: `Bajando la ${u.version}: ${megas()}`, ready: `La ${u.version} está lista. Se pone al cerrar Fastify.`, installing: "Instalando…", manual: `Ha salido la ${u.version}, pero esta copia no se actualiza sola.`, error: u.message }[u.phase];
+  return { off: "Se activarán cuando haya un sitio público del que bajarlas.", idle: "", checking: "Buscando…", current: "Tienes la última.", waiting: `Ha salido la ${u.version}. Pesa ${bytes(u.total)}: con wifi se baja sola.`, downloading: `Bajando la ${u.version}: ${megas()}`, ready: `La ${u.version} está lista.${phone ? "" : " Se pone al cerrar Fastify."}`, installing: "Instalando…", manual: `Ha salido la ${u.version}, pero esta copia no se actualiza sola.`, error: u.message }[u.phase];
 };
 
 const num = (v: string) => v.split(".").reduce((a, n) => a * 1000 + +n, 0);
@@ -49,6 +50,12 @@ export const check = () => invoke("update_check").catch(() => {});
 export async function restart() {
   if (up.sheet?.mode === "leave") return;
   up.open = false;
+  if (phone) {
+    // Android pregunta si hace falta, la pone y cierra la app. Si se le dice que no, sigue lista y no se insiste.
+    up.later = true;
+    try { await invoke("update_restart"); } catch (e) { toast(String(e), { icon: "alerta", bad: true }); }
+    return;
+  }
   up.sheet = { mode: "leave", from: VERSION, editions: [] };
   await new Promise((r) => setTimeout(r, 1500));
   try { await invoke("update_restart"); } catch (e) {
@@ -62,11 +69,12 @@ export async function restart() {
 export function followUpdates() {
   // Se descarga sola; al estar lista, pregunta en cuanto no moleste.
   let timer = 0;
-  const ask = () => { clearTimeout(timer); if (up.later || up.open || !["ready", "manual"].includes(up.now?.phase ?? "")) return; if (busy()) timer = window.setTimeout(ask, 1000); else up.open = true; };
+  const ask = () => { clearTimeout(timer); if (up.later || up.open || !["ready", "manual", "waiting"].includes(up.now?.phase ?? "")) return; if (busy()) timer = window.setTimeout(ask, 1000); else up.open = true; };
   const take = (u: Update | null) => {
     const was = up.now?.phase;
     up.now = u;
     if (u && was !== u.phase) ask();
+    if (u?.phase === "ready" && u.message && was === "installing") toast(u.message, { icon: "alerta", bad: true });
   };
   invoke<Update | null>("update_state").then((u) => { if (!up.now) take(u); }, () => {});
   listen<Update>("update", (e) => take(e.payload));

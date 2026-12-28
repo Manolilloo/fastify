@@ -22,6 +22,7 @@ use mp_sources::{
     youtube::YouTube,
     ytdlp,
 };
+use mp_update::{Order, Updater};
 use std::{
     path::PathBuf,
     sync::{Arc, Mutex, OnceLock},
@@ -116,8 +117,8 @@ fn open(own: PathBuf) -> Result<App, SourceError> {
     // Sin ruta: las librerías se quedan dentro del APK y Android las busca por su nombre.
     let lib = PathBuf::from("libmpv.so");
     let told = Mutex::new(String::new());
-    let card =
-        has_discord().then(|| Presence::over(discord::open, Timing { retry: Duration::from_secs(60), ..Default::default() }));
+    let timing = Timing { retry: Duration::from_secs(60), ..Default::default() };
+    let card = has_discord().then(|| PRESENCE.get_or_init(|| Presence::over(discord::open, timing)));
     let app = App::with(
         parts,
         move |e| {
@@ -128,7 +129,7 @@ fn open(own: PathBuf) -> Result<App, SourceError> {
                     let _ = java("estado", &[&now]);
                     *last = now;
                 }
-                if let (Some(d), Some(a)) = (&card, ENGINE.get().and_then(|e| e.get())) {
+                if let (Some(d), Some(a)) = (card, ENGINE.get().and_then(|e| e.get())) {
                     d.show(listening(state).filter(|_| a.settings().discord));
                 }
             }
@@ -217,6 +218,7 @@ pub extern "system" fn Java_app_fastify_Puente_arranca(mut env: JNIEnv, class: J
     }
     let (shared, circle) = (ENGINE.get_or_init(Default::default).clone(), CIRCLE.get_or_init(Default::default).clone());
     let _ = circle.set(Friends::open(FRIENDS, Arc::new(RealHttp::default()), own.join("datos/amigos.json")));
+    follow_updates(&own.join("datos"));
     std::thread::spawn(move || match open(own) {
         Ok(a) => drop(shared.set(a)),
         Err(e) => drop(java("registra", &[&format!("el motor no abre: {e}")])),
@@ -267,6 +269,69 @@ fn has_discord() -> bool {
     *HAS.get_or_init(|| java("discord", &["hay"]).is_ok_and(|r| r == "si"))
 }
 
+/// De dónde salen las versiones nuevas, y la parte pública de la clave que las firma: las mismas que en el PC.
+const RELEASES: &str = "https://github.com/Manolilloo/fastify/releases";
+const SIGNER: &str = include_str!("../../src-tauri/firma.pub");
+static UPDATES: OnceLock<Updater> = OnceLock::new();
+
+fn follow_updates(data: &std::path::Path) {
+    // Para probarlas con otro sitio y otra clave, puestos al compilar.
+    let (from, signer) =
+        (option_env!("FASTIFY_PRUEBA_ORIGEN").unwrap_or(RELEASES), option_env!("FASTIFY_PRUEBA_CLAVE").unwrap_or(SIGNER));
+    let mut o = Order::new(from, mp_update::key(signer), data.join("actualizacion"), env!("CARGO_PKG_VERSION"), true);
+    (o.names, o.free) = (mp_update::ANDROID, Box::new(|| java("sin_tarifa", &[]).is_ok_and(|r| r == "si")));
+    let wanted = || ENGINE.get().and_then(|e| e.get()).is_some_and(|a| a.settings().updates);
+    UPDATES.get_or_init(|| {
+        Updater::start(o, Arc::new(RealHttp::default()), wanted, |st| {
+            if let Some(h) = &*PAGE.lock().unwrap_or_else(|e| e.into_inner()) {
+                let _ = h.emit("update", st);
+            }
+        })
+    });
+}
+
+#[tauri::command]
+fn update_state() -> Option<mp_update::Status> {
+    UPDATES.get().map(Updater::status)
+}
+#[tauri::command]
+fn update_check() {
+    if let Some(u) = UPDATES.get() {
+        u.check_now();
+    }
+}
+/// Se la da a Android, que pregunta si hace falta y la pone. Al ponerla, cierra la app.
+#[tauri::command]
+async fn update_restart() -> Result<(), String> {
+    let run = || {
+        let u = UPDATES.get().ok_or("La app aún está abriendo.")?;
+        let file = u.checked()?;
+        match java("instala", &[&file.to_string_lossy()]) {
+            Ok(m) if m.is_empty() => Ok(()),
+            Ok(m) => Err(m),
+            Err(e) => Err(e.message),
+        }
+        .inspect_err(|_| u.not_installed(""))
+    };
+    tauri::async_runtime::spawn_blocking(run).await.map_err(|e| e.to_string())?
+}
+/// Android dice que no la ha puesto. Sin mensaje, porque alguien ha dicho que no.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_app_fastify_Puente_noInstalada(mut env: JNIEnv, _: JClass, why: JString) {
+    let why = env.get_string(&why).map(String::from).unwrap_or_default();
+    if let Some(u) = UPDATES.get() {
+        u.not_installed(&why);
+    }
+}
+
+static PRESENCE: OnceLock<Presence> = OnceLock::new();
+/// Si Discord contesta, y con qué cuenta.
+#[tauri::command]
+async fn discord_who() -> serde_json::Value {
+    let run = || PRESENCE.get().map_or(serde_json::Value::Null, Presence::who);
+    tauri::async_runtime::spawn_blocking(run).await.unwrap_or_default()
+}
+
 #[tauri::mobile_entry_point]
 fn main() {
     let (shared, circle) = (ENGINE.get_or_init(Default::default).clone(), CIRCLE.get_or_init(Default::default).clone());
@@ -274,7 +339,16 @@ fn main() {
     tauri::Builder::default()
         .manage(shared)
         .manage(circle.clone())
-        .invoke_handler(tauri::generate_handler![api, friends, jam, has_discord])
+        .invoke_handler(tauri::generate_handler![
+            api,
+            friends,
+            jam,
+            has_discord,
+            discord_who,
+            update_state,
+            update_check,
+            update_restart
+        ])
         .register_asynchronous_uri_scheme_protocol("cover", move |_, r, done| {
             let (c, id) = (c.clone(), r.uri().path().trim_matches('/').parse::<i64>());
             tauri::async_runtime::spawn_blocking(move || {

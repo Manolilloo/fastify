@@ -64,7 +64,7 @@ fn says_hello_shows_the_song_and_takes_it_away() {
     unsafe { ConnectNamedPipe(std::os::windows::io::AsRawHandle::as_raw_handle(&f), std::ptr::null_mut()) };
     let (code, hello) = read(&mut f);
     assert_eq!((code, &hello), (0, &json!({"v": 1, "client_id": "123"})));
-    write(&mut f, 1, json!({"evt": "READY"}));
+    write(&mut f, 1, json!({"evt": "READY", "data": {"user": {"username": "ana", "global_name": "Ana"}}}));
 
     let (_, v) = read(&mut f);
     assert_eq!((v["cmd"].as_str(), v["args"]["activity"]["details"].as_str()), (Some("SET_ACTIVITY"), Some("Una")));
@@ -80,8 +80,23 @@ fn says_hello_shows_the_song_and_takes_it_away() {
     let (_, v) = read(&mut f);
     assert_eq!(v["args"]["activity"]["details"], "Tres");
     write(&mut f, 1, json!({"nonce": v["nonce"]}));
+
+    // Con quién estamos: se comprueba con Discord, sin tocar la tarjeta.
+    std::thread::scope(|s| {
+        let who = s.spawn(|| p.who());
+        let (_, v) = read(&mut f);
+        assert_eq!(v["args"]["activity"]["details"], "Tres");
+        write(&mut f, 1, json!({"nonce": v["nonce"]}));
+        assert_eq!(who.join().unwrap(), json!({"state": "on", "name": "Ana", "user": "ana"}));
+    });
     p.show(None);
     let (_, v) = read(&mut f);
     assert!(v["args"]["activity"].is_null());
     write(&mut f, 1, json!({"nonce": v["nonce"]}));
+}
+
+#[test]
+fn without_discord_it_says_so() {
+    let p = Presence::with("123", &format!(r"\\.\pipe\mp-nadie-{}-", std::process::id()), Timing::default());
+    assert_eq!(p.who(), json!({"state": "missing"}));
 }

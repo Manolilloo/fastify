@@ -238,6 +238,14 @@ fn has_discord() -> bool {
     discord_app().is_some()
 }
 
+static PRESENCE: OnceLock<Presence> = OnceLock::new();
+/// Si Discord contesta, y con qué cuenta.
+#[tauri::command]
+async fn discord_who() -> serde_json::Value {
+    let run = || PRESENCE.get().map_or(serde_json::Value::Null, Presence::who);
+    tauri::async_runtime::spawn_blocking(run).await.unwrap_or_default()
+}
+
 /// De dónde salen las versiones nuevas. Tiene que ser público: la app no lleva ninguna contraseña.
 const RELEASES: &str = "https://github.com/Manolilloo/fastify/releases";
 /// La parte pública de la clave que las firma. La crea `scripts/firma.ps1`; vacía, no hay actualizaciones.
@@ -340,14 +348,14 @@ fn setup(h: &AppHandle, shared: &Shared, updates: &Updates, circle: &Circle) -> 
     });
     let shown = keys.and_then(Result::ok).map(|keys| Mutex::new(Shown { keys, card: None }));
     let (out, s) = (h.clone(), shared.clone());
-    let discord = discord_app().map(|id| Presence::new(&id));
+    let discord = discord_app().map(|id| PRESENCE.get_or_init(|| Presence::new(&id)));
     let places = paths(h)?;
     let app = App::open(&places, move |e| {
         if let (Event::Player { state }, Some(shown)) = (&e, &shown) {
             let mut w = shown.lock().unwrap_or_else(|e| e.into_inner());
             w.update(state, |id| s.get()?.file_cover(id).map(|c| c.0));
         }
-        if let (Event::Player { state }, Some(d), Some(a)) = (&e, &discord, s.get()) {
+        if let (Event::Player { state }, Some(d), Some(a)) = (&e, discord, s.get()) {
             d.show(listening(state).filter(|_| a.settings().discord));
         }
         let _ = out.emit("mp", &e);
@@ -422,6 +430,7 @@ fn main() {
             mini,
             pick_folder,
             has_discord,
+            discord_who,
             update_state,
             update_check,
             update_restart,

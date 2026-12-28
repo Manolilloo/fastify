@@ -1,13 +1,15 @@
 <!-- La pregunta de la versión nueva: ya está descargada, ¿se reinicia ahora? A su lado, la funda de la versión con su disco. Si se deja para luego, se pone sola al cerrar. -->
 <script lang="ts">
+  import { bytes } from "../lib/api.svelte";
   import { calm, EASING } from "../lib/motion";
   import { flat, wave } from "../lib/shape.svelte";
-  import { downloaded, restart, status, up } from "../lib/updates.svelte";
-  const u = $derived(up.now), ready = $derived(u?.phase === "ready"), band = wave(2);
+  import { phone } from "../lib/device";
+  import { check, downloaded, restart, status, up } from "../lib/updates.svelte";
+  const u = $derived(up.now), ready = $derived(u?.phase === "ready"), waiting = $derived(u?.phase === "waiting"), band = wave(2);
   let box = $state<HTMLElement>();
-  const title = $derived(ready ? "¿Reiniciar ahora?" : u?.phase === "manual" ? "Ha salido otra versión" : "Bajando la versión nueva");
-  const text = $derived(ready ? `La ${u!.version} ya está descargada. Tarda unos segundos y tu música sigue donde estaba.` : status());
-  const later = () => { up.open = false; if (ready) up.later = true; };
+  const title = $derived(ready ? (phone ? "¿Ponerla ahora?" : "¿Reiniciar ahora?") : waiting ? `Ha salido la ${u!.version}` : u?.phase === "manual" ? "Ha salido otra versión" : "Bajando la versión nueva");
+  const text = $derived(ready && phone ? `La ${u!.version} ya está descargada. Android te puede pedir permiso, y Fastify se cierra al ponerla: ábrela otra vez.` : ready ? `La ${u!.version} ya está descargada. Tarda unos segundos y tu música sigue donde estaba.` : waiting ? `Pesa ${bytes(u!.total)} y ahora estás con datos. Con wifi se baja sola.` : status());
+  const later = () => { up.open = false; if (ready || waiting) up.later = true; };
   const veil = (_: Element) => ({ duration: calm() ? 90 : 220, css: (t: number) => `opacity:${t}` });
   const rise = (_: Element) => ({ duration: calm() ? 90 : 420, easing: EASING, css: (t: number, u: number) => (calm() ? "" : `transform:translateY(${u * 1.75}rem) scale(${1 - u * 0.05})`) });
   // Sin foco en «Reiniciar»: quien iba a pausar con el espacio no reinicia sin querer.
@@ -37,10 +39,10 @@
         <p id="nueva-p">{text}</p>
         {#if u.phase === "downloading"}<div class="cinta" style:--aqui={downloaded()}>{#each ["falta", "luz"] as c (c)}<svg class={c} viewBox="0 0 100 2" preserveAspectRatio="none" aria-hidden="true"><path style:d="path('{calm() ? flat : band}')" /></svg>{/each}</div>{/if}
         <footer>
-          {#if ready}<button class="b pri" onclick={restart}>Reiniciar</button>{/if}
-          <button class="b" onclick={later}>{ready ? "Luego" : "Cerrar"}</button>
+          {#if ready}<button class="b pri" onclick={restart}>{phone ? "Ponerla" : "Reiniciar"}</button>{:else if waiting}<button class="b pri" onclick={check}>Bajarla ya</button>{/if}
+          <button class="b" onclick={later}>{ready || waiting ? "Luego" : "Cerrar"}</button>
         </footer>
-        {#if ready}<small>Si lo dejas para luego, se pone sola al cerrar Fastify.</small>{/if}
+        {#if ready && !phone}<small>Si lo dejas para luego, se pone sola al cerrar Fastify.</small>{/if}
       </div>
     </div>
   </div>

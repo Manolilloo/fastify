@@ -1,4 +1,5 @@
-# Prepara los archivos de una version en target\publicar: el instalador, su ficha firmada y las huellas.
+# Prepara los archivos de una version en target\publicar: el instalador de Windows, el APK de Android, sus fichas firmadas y las huellas.
+# Van siempre los dos: las apps miran la ultima publicada, y si falta el suyo no se actualizan.
 # No publica nada. Al publicarla en GitHub van todos juntos con la etiqueta v<version>.
 # Antes: subir la version en Cargo.toml y contar los cambios en ui\src\novedades.json.
 $ErrorActionPreference = 'Stop'
@@ -14,8 +15,19 @@ $salida = "$raiz\target\publicar"
 New-Item -ItemType Directory -Force $salida | Out-Null
 Copy-Item $hecho "$salida\Fastify-Setup.exe" -Force
 $archivo = Get-Item "$salida\Fastify-Setup.exe"
-$ficha = [ordered]@{ version = $version; size = $archivo.Length; sha256 = (Get-FileHash $archivo.FullName).Hash.ToLower() } | ConvertTo-Json
-[IO.File]::WriteAllText("$salida\fastify.json", $ficha)
-& (Join-Path $PSScriptRoot 'firma.ps1') -Archivo "$salida\fastify.json"
-'Fastify-Setup.exe', 'fastify.json', 'fastify.json.sig' | ForEach-Object { "$((Get-FileHash "$salida\$_").Hash.ToLower())  $_" } | Set-Content "$salida\SHA256SUMS.txt" -Encoding ascii
+
+# Android. Las variables de las copias de prueba, fuera: esta es la que se reparte.
+Remove-Item Env:FASTIFY_MIRA, Env:FASTIFY_PRUEBA_ORIGEN, Env:FASTIFY_PRUEBA_CLAVE -ErrorAction SilentlyContinue
+$apk = "$raiz\movil\gen\android\app\build\outputs\apk\arm64\release\app-arm64-release.apk"
+if (Test-Path $apk) { Remove-Item $apk }
+& "$env:ProgramFiles\Git\bin\bash.exe" "$raiz\movil\compila.sh" arm64 final
+if (-not (Test-Path $apk)) { throw "No esta $apk (sin la llave de firma sale con otro nombre)" }
+Copy-Item $apk "$salida\Fastify-Android.apk" -Force
+
+foreach ($p in @(@('fastify.json', $archivo), @('fastify-android.json', (Get-Item "$salida\Fastify-Android.apk")))) {
+  $ficha = [ordered]@{ version = $version; size = $p[1].Length; sha256 = (Get-FileHash $p[1].FullName).Hash.ToLower() } | ConvertTo-Json
+  [IO.File]::WriteAllText("$salida\$($p[0])", $ficha)
+  & (Join-Path $PSScriptRoot 'firma.ps1') -Archivo "$salida\$($p[0])"
+}
+'Fastify-Setup.exe', 'Fastify-Android.apk', 'fastify.json', 'fastify.json.sig', 'fastify-android.json', 'fastify-android.json.sig' | ForEach-Object { "$((Get-FileHash "$salida\$_").Hash.ToLower())  $_" } | Set-Content "$salida\SHA256SUMS.txt" -Encoding ascii
 "Fastify $version"; Get-Content "$salida\SHA256SUMS.txt"

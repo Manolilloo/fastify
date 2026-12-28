@@ -28,6 +28,8 @@ const LONGEST: usize = 128;
 const LONGEST_URL: usize = 256;
 /// Un salto en la canción, a partir de aquí; menos es que los relojes no van clavados.
 const JUMP: i64 = 2;
+/// Lo que se espera a saber con qué cuenta se está.
+const WHO: Duration = Duration::from_secs(30);
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Listening {
@@ -54,10 +56,24 @@ impl Default for Timing {
 /// Por dónde llega la tarjeta a Discord. `None` la quita.
 pub trait Wire {
     fn show(&mut self, activity: Option<&Value>) -> io::Result<()>;
+    /// La cuenta que tiene abierta Discord. Comprueba que sigue ahí: no vale contestar de memoria.
+    fn who(&mut self) -> io::Result<Account>;
+}
+
+/// El nombre que se ve y el de usuario. Se enseña en Ajustes y no se guarda ni sale de aquí.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Account {
+    pub name: String,
+    pub user: String,
+}
+
+enum Ask {
+    Show(Card),
+    Who(Sender<io::Result<Account>>),
 }
 
 /// Un hilo que enseña lo último que se le dice. Al cerrarse la app, Discord quita la tarjeta solo.
-pub struct Presence(Sender<Option<(Listening, i64)>>);
+pub struct Presence(Sender<Ask>);
 
 impl Presence {
     pub fn new(app: &str) -> Self {
@@ -75,10 +91,20 @@ impl Presence {
     }
     /// `None`: no suena nada, está en pausa o no se quiere enseñar.
     pub fn show(&self, what: Option<Listening>) {
-        let _ = self.0.send(what.map(|l| {
+        let _ = self.0.send(Ask::Show(what.map(|l| {
             let start = now() - i64::from(l.position_ms / 1000);
             (l, start)
-        }));
+        })));
+    }
+    /// Con quién se está conectado, para enseñarlo en Ajustes. Espera la respuesta: nunca desde el hilo de la ventana.
+    pub fn who(&self) -> Value {
+        let (tx, rx) = channel();
+        let _ = self.0.send(Ask::Who(tx));
+        match rx.recv_timeout(WHO) {
+            Ok(Ok(a)) => json!({"state": "on", "name": a.name, "user": a.user}),
+            Ok(Err(e)) if e.kind() == io::ErrorKind::NotFound => json!({"state": "missing"}),
+            _ => json!({"state": "silent"}),
+        }
     }
 }
 
@@ -99,7 +125,7 @@ fn same(a: &Card, b: &Card) -> bool {
     }
 }
 
-fn run(rx: &Receiver<Card>, mut open: impl FnMut() -> io::Result<Box<dyn Wire>>, timing: Timing) {
+fn run(rx: &Receiver<Ask>, mut open: impl FnMut() -> io::Result<Box<dyn Wire>>, timing: Timing) {
     let mut link: Option<Box<dyn Wire>> = None;
     let (mut want, mut shown): (Card, Card) = (None, None);
     let (mut next, mut pending) = (Instant::now(), false);
@@ -111,9 +137,28 @@ fn run(rx: &Receiver<Card>, mut open: impl FnMut() -> io::Result<Box<dyn Wire>>,
             rx.recv().map_err(|_| RecvTimeoutError::Disconnected)
         };
         match got {
-            Ok(w) => {
+            Ok(Ask::Show(w)) => {
                 want = w;
                 pending = !same(&want, &shown);
+                continue;
+            }
+            Ok(Ask::Who(tell)) => {
+                let mut r = link.as_mut().map(|l| l.who());
+                if !matches!(r, Some(Ok(_))) {
+                    // Sin conexión, o con una que ya no vale: se prueba con una nueva.
+                    (link, shown) = (None, None);
+                    r = Some(open().and_then(|mut l| {
+                        let a = l.who()?;
+                        link = Some(l);
+                        Ok(a)
+                    }));
+                    // Si Discord acaba de aparecer, la tarjeta no espera al siguiente intento.
+                    (pending, next) = (want.is_some(), if link.is_some() { Instant::now() } else { next });
+                }
+                if want.is_none() {
+                    link = None;
+                }
+                let _ = tell.send(r.unwrap_or_else(|| Err(io::ErrorKind::NotFound.into())));
                 continue;
             }
             Err(RecvTimeoutError::Disconnected) => return,
@@ -166,17 +211,21 @@ fn activity(l: &Listening, start: i64) -> Value {
 struct Link {
     pipe: File,
     n: u64,
+    account: Account,
+    last: Option<Value>,
 }
 
 impl Link {
     fn open(app: &str, pipes: &str) -> io::Result<Self> {
         for i in 0..10 {
             let Ok(pipe) = File::options().read(true).write(true).open(format!("{pipes}{i}")) else { continue };
-            let mut l = Self { pipe, n: 0 };
+            let mut l = Self { pipe, n: 0, account: Account::default(), last: None };
             let hello = l.send(HANDSHAKE, &json!({"v": 1, "client_id": app})).and_then(|()| l.receive());
             if let Ok((FRAME, v)) = hello
                 && v["evt"] == "READY"
             {
+                let (u, text) = (&v["data"]["user"], |v: &Value| v.as_str().unwrap_or_default().to_string());
+                l.account = Account { name: text(&u["global_name"]), user: text(&u["username"]) };
                 return Ok(l);
             }
         }
@@ -208,6 +257,7 @@ impl Link {
 
 impl Wire for Link {
     fn show(&mut self, activity: Option<&Value>) -> io::Result<()> {
+        self.last = activity.cloned();
         self.n += 1;
         let nonce = self.n.to_string();
         let args = json!({"pid": std::process::id(), "activity": activity});
@@ -222,6 +272,13 @@ impl Wire for Link {
             }
         }
         Err(io::ErrorKind::TimedOut.into())
+    }
+
+    fn who(&mut self) -> io::Result<Account> {
+        // Repetir lo que ya se enseña no cambia nada, y si Discord se ha cerrado se nota.
+        let last = self.last.take();
+        self.show(last.as_ref())?;
+        Ok(self.account.clone())
     }
 }
 

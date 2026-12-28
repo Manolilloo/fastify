@@ -27,6 +27,7 @@ class MainActivity : TauriActivity() {
     enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
     super.onCreate(savedInstanceState)
     Puente.abierta(this)
+    Version.vista(this)
     // Android puede dejar una app a 60 aunque la pantalla dé 90 o 120: se pide la más fluida, sin cambiar de resolución.
     @Suppress("DEPRECATION") val pantalla = (if (Build.VERSION.SDK_INT >= 30) display else windowManager.defaultDisplay) ?: return
     val ahora = pantalla.mode

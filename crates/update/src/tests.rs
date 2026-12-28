@@ -165,3 +165,32 @@ fn it_respects_who_does_not_want_them_and_who_has_the_project() {
     assert_eq!(u.status().phase, Phase::Off);
     fs::remove_dir_all(d).unwrap();
 }
+
+#[test]
+fn on_the_phone_it_waits_for_wifi_and_the_system_installs() {
+    let (a, d) = (Author::new(), folder("movil"));
+    let text = card("0.3.0", b"nuevo");
+    let net = FakeHttp::default()
+        .on("/latest/download/fastify-android.json.sig", Fake::Reply(200, a.sign(&text)))
+        .on("/latest/download/fastify-android.json", Fake::Reply(200, text))
+        .on("/download/v0.3.0/Fastify-Android.apk", Fake::Reply(200, b"nuevo".to_vec()));
+    let mut o = Order::new("https://x/releases", Some(a.key()), d.join("obra"), "0.2.0", true);
+    (o.first, o.after_error) = (Duration::from_millis(5), Duration::from_secs(60));
+    (o.names, o.free) = (ANDROID, Box::new(|| false));
+    let (tx, rx) = channel();
+    let u = Updater::start(o, Arc::new(net), || true, move |s| drop(tx.send(s.clone())));
+    let s = until(&rx, Phase::Waiting);
+    assert_eq!((s.version.as_str(), s.total), ("0.3.0", 5));
+    assert!(!d.join("obra/Fastify-Android.apk").exists(), "con datos no se baja sola");
+    u.check_now();
+    until(&rx, Phase::Ready);
+    // Se dice que no, y sigue ahí.
+    let file = u.checked().unwrap();
+    assert_eq!((fs::read(&file).unwrap().as_slice(), u.status().phase), (&b"nuevo"[..], Phase::Installing));
+    u.not_installed("");
+    assert_eq!(u.status().phase, Phase::Ready);
+    fs::write(&file, b"malo!").unwrap();
+    assert!(u.checked().unwrap_err().contains("ha cambiado"));
+    drop(u);
+    fs::remove_dir_all(d).unwrap();
+}
