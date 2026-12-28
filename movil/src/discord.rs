@@ -14,6 +14,7 @@ use std::{
 
 /// El número público de «Fastify» en discord.com/developers. No es una clave.
 const APP: u64 = 1586925928217575470;
+const NAME: &str = "Fastify";
 /// Lo que se espera a que Discord conteste. Si estaba cerrado, Android lo despierta y tarda.
 const PATIENCE: Duration = Duration::from_secs(12);
 
@@ -78,6 +79,7 @@ sdk! {
     drop_result: Life = "Discord_ClientResult_Drop";
     card: Life = "Discord_Activity_Init";
     drop_card: Life = "Discord_Activity_Drop";
+    name: PutOwn = "Discord_Activity_SetName";
     kind: PutKind = "Discord_Activity_SetType";
     beside: PutKindAt = "Discord_Activity_SetStatusDisplayType";
     details: PutText = "Discord_Activity_SetDetails";
@@ -160,6 +162,8 @@ impl Phone {
         let number = |v: &Value| v.as_u64().unwrap_or(0);
         // SAFETY: cada objeto se crea, se copia dentro de la tarjeta y se suelta; los textos viven más que la llamada, que los copia.
         unsafe {
+            // Sin esto pone «Escuchando Game»: aquí el SDK no usa el nombre registrado en Discord.
+            (k.name)(card, NAME.into());
             (k.kind)(card, number(&a["type"]) as i32);
             (k.beside)(card, &(number(&a["status_display_type"]) as i32));
             if let Some(t) = a["details"].as_str() {
