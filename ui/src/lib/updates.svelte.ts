@@ -1,7 +1,7 @@
 // Versiones nuevas: por dónde va la descarga, cuándo se puede reiniciar sin molestar y qué ha cambiado.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { app, bytes, playing } from "./api.svelte";
+import { bytes } from "./api.svelte";
 import { ui } from "./nav.svelte";
 import { toast } from "./toast.svelte";
 import news from "../novedades.json";
@@ -13,13 +13,11 @@ export const KINDS: [string, string][] = [["new", "Nuevo"], ["better", "Mejorado
 const EDITIONS: Edition[] = news;
 export const VERSION = EDITIONS[0].version;
 
-/** Segundos de aviso antes de reiniciar. */
-export const COUNT = 25;
 export const up = $state({
-  now: null as Update | null, left: COUNT,
+  now: null as Update | null,
   /** El aviso está a la vista. */
   open: false,
-  /** «Al cerrar»: en esta sesión no se vuelve a avisar. */
+  /** «Luego»: en esta sesión no se vuelve a preguntar. */
   later: false,
   /** La portada de la versión: al irse, al llegar, o solo para leerla. */
   sheet: null as null | { mode: "leave" | "arrive" | "read"; from: string; editions: Edition[] },
@@ -44,8 +42,8 @@ try {
 export const readNews = () => (up.sheet = { mode: "read", from: VERSION, editions: EDITIONS.slice(0, 1) });
 
 let typed = 0;
-/** Reiniciar ahora interrumpiría algo: música, una ventana abierta o alguien escribiendo. */
-const busy = () => playing() || !document.hasFocus() || !!ui.mini || ui.music || ui.queue || ui.eq || !!up.sheet || !!document.querySelector("dialog[open],#menu") || Date.now() - typed < 6000;
+/** La pregunta espera: hay otra ventana abierta o alguien está escribiendo. */
+const busy = () => !!ui.mini || !!up.sheet || !!document.querySelector("dialog[open],#menu") || Date.now() - typed < 2500;
 
 export const check = () => invoke("update_check").catch(() => {});
 export async function restart() {
@@ -62,25 +60,15 @@ export async function restart() {
 
 /** Se llama una vez, desde App. */
 export function followUpdates() {
+  // Se descarga sola; al estar lista, pregunta en cuanto no moleste.
+  let timer = 0;
+  const ask = () => { clearTimeout(timer); if (up.later || up.open || !["ready", "manual"].includes(up.now?.phase ?? "")) return; if (busy()) timer = window.setTimeout(ask, 1000); else up.open = true; };
   const take = (u: Update | null) => {
     const was = up.now?.phase;
     up.now = u;
-    if (u && was !== u.phase && ["ready", "manual"].includes(u.phase) && !up.later) { up.left = COUNT; up.open = true; }
+    if (u && was !== u.phase) ask();
   };
   invoke<Update | null>("update_state").then((u) => { if (!up.now) take(u); }, () => {});
   listen<Update>("update", (e) => take(e.payload));
   addEventListener("keydown", () => (typed = Date.now()), true);
-  // Solo hay reloj mientras hay algo que contar.
-  $effect(() => {
-    if (up.now?.phase !== "ready" || !up.open || up.later) return;
-    app.player?.status;
-    const t = setInterval(() => {
-      if (busy()) up.left = COUNT;
-      else if (!document.querySelector("#nueva:is(:hover,:focus-within)")) up.left -= 0.25;
-      if (up.left <= 0) { clearInterval(t); restart(); }
-    }, 250);
-    return () => clearInterval(t);
-  });
 }
-/** Está contando: nada que interrumpir. */
-export const counting = () => up.now?.phase === "ready" && up.left < COUNT;

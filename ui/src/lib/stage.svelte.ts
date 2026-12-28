@@ -1,12 +1,14 @@
 // La pantalla de música: un número de 0 a 1 mueve la portada, el fondo y las pantallas. Se abre pulsando o arrastrando la barra.
 import { lyric, words } from "./lyrics.svelte";
-import { pace, Spring } from "./motion";
+import { enter, ghost, pace, Spring } from "./motion";
 import { ui } from "./nav.svelte";
 import { prefs } from "./prefs.svelte";
+import { side } from "./side.svelte";
+import { untrack } from "svelte";
 
 type Box = { x: number; y: number; w: number; h: number; r: number };
 const root = document.documentElement;
-let el: HTMLElement | undefined, small: Element, big: Element;
+let el: HTMLElement | undefined, small: Element, big: Element, card: HTMLElement, joined = true;
 const from: Box = { x: 0, y: 0, w: 0, h: 0, r: 0 };
 let shown = false;
 const draw = () => {
@@ -15,6 +17,9 @@ const draw = () => {
   el.style.transform = `translate3d(${x}px,${y}px,0) scale(${k})`;
   el.style.height = `${(h / k).toFixed(1)}px`;
   el.style.borderRadius = `${r / k}px`;
+  // La tarjeta (borde, texto y mandos) va pegada a la portada todo el camino. Ya en su sitio manda el estilo, y el texto sale nítido. Va con «translate», que se aplica antes que «scale»: así el encogido de la pausa no acorta el viaje.
+  const kk = w / (gw.goal || 1), hh = h / kk, dx = x + w / 2 - gx.goal - gw.goal / 2, dy = y + h / 2 - gy.goal - hh / 2, there = Math.abs(kk - 1) < 0.001 && Math.abs(hh - gh.goal) + Math.abs(dx) + Math.abs(dy) + Math.abs(r - gr.goal) < 0.4;
+  Object.assign(card.style, !joined || there ? { translate: "", transform: "", height: "", borderRadius: "" } : { translate: `${dx}px ${dy}px`, transform: `scale(${kk})`, height: `${hh.toFixed(1)}px`, borderRadius: `${r / kk}px` });
 };
 const [gx, gy, gw, gh, gr] = [0.05, 0.05, 0.05, 0.05, 0.05].map((eps) => new Spring(0, draw, { resp: 0.5, eps }));
 /** `mode`: qué se ve de la letra. Es lo que eligió el usuario, salvo que la canción no tenga letra o no tenga tiempos. */
@@ -35,11 +40,13 @@ export function measure(now = false) {
   if (!el) return;
   Object.assign(from, read(small));
   const g = read(big);
+  // En una ventana estrecha la tarjeta es solo el texto, al lado de la portada: ahí va por su cuenta.
+  joined = Math.abs(card.offsetWidth - g.w) < 3;
   gx.to(g.x, { now }); gy.to(g.y, { now }); gw.to(g.w, { now }); gh.to(g.h, { now }); gr.to(g.r, { now });
   draw();
 }
-export function setStage(traveller: HTMLElement, slot: Element, place: Element) {
-  [el, small, big] = [traveller, slot, place];
+export function setStage(traveller: HTMLElement, slot: Element, place: Element, face: HTMLElement) {
+  [el, small, big, card] = [traveller, slot, place, face];
   el.style.width = "640px";
   const o = new ResizeObserver(() => measure(true));
   o.observe(document.body);
@@ -56,7 +63,21 @@ export function followMusic() {
     const t = setTimeout(() => (stage.mode = want), words.busy ? 1500 : 0);
     return () => clearTimeout(t);
   });
-  $effect.pre(() => { root.dataset.letra = stage.mode; root.dataset.arte = stage.mode === "nada" ? prefs.art : "carta"; });
+  // Al cambiar de vista, o al abrir el panel, el sitio de todo cambia de una vez: lo que se va se funde donde estaba y lo que llega entra.
+  const parts = () => ["#musica .letra:not(.copia)", "#musica .dicho:not(.copia)", "#musica .titular:not(.copia)"].map((s) => document.querySelector<HTMLElement>(s));
+  $effect.pre(() => {
+    const mode = stage.mode, art = mode === "nada" ? prefs.art : "carta";
+    untrack(() => { if (stage.seen && root.dataset.letra && (root.dataset.letra !== mode || root.dataset.arte !== art)) parts().forEach((e) => ghost(e)); });
+    root.dataset.letra = mode;
+    root.dataset.arte = art;
+  });
+  let beside = side.cine;
+  $effect.pre(() => {
+    const on = side.cine;
+    if (on === beside) return;
+    beside = on;
+    untrack(() => { if (!stage.seen || !ui.music) return; for (const e of parts()) if (e?.offsetWidth) { ghost(e, 160); enter(e, { opacity: 0 }, 420, 60); } });
+  });
   $effect(() => { open.to(ui.music ? 1 : 0, { vel: speed }); speed = undefined; });
   // Palabra a palabra hacen falta 60 por segundo; verso a verso, 20; para la barra sola, 5.
   $effect(() => {

@@ -98,3 +98,12 @@ Lo que más le importa: que el **Inicio** quede muy bonito, que las **animacione
 - [x] Icono nuevo: la F morada, en la app, la bandeja y el instalador.
 - [x] Discord: el artista junto al nombre, como con Spotify.
 - [x] Vídeos del repositorio, con la app nueva.
+
+## Pulido de movimiento y modo cine (28-12-2026)
+
+- [x] Aviso de versión nueva en el centro: «¿Reiniciar ahora?», sin cuenta atrás.
+- [x] Discord: el botón dice «Escuchar también 🎧» y lleva a la descarga.
+- [x] La ventana se mueve desde el modo cine arrastrando por arriba.
+- [x] Mandos del modo cine: línea de tiempo encima, pausa con más peso y una marca que se desliza entre vistas.
+- [x] La tarjeta va pegada a la portada en todo el viaje; la letra se funde al cambiar de vista; el panel derecho ya no se vacía antes de irse.
+- [x] Comprobado cortando cada animación a medias, en cuatro tamaños de ventana y con el movimiento reducido.

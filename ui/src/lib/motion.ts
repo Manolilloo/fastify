@@ -74,6 +74,16 @@ export function enter(el: Element, from: Keyframe = { opacity: 0, transform: "tr
 }
 /** Para `{@attach}`: lo que llega con la pantalla ya abierta entra, no aparece de golpe. */
 export const rise = (el: HTMLElement) => untrack(() => { enter(el, { opacity: 0, transform: "translateY(.75rem)" }, 380); });
+/** Lo que se va deja una copia quieta, clavada donde estaba, que se funde: nada desaparece de golpe al cambiar el sitio de todo. */
+export function ghost(el: HTMLElement | null | undefined, ms = 200) {
+  if (!el?.offsetWidth || calm()) return;
+  const q = el.getBoundingClientRect(), g = el.cloneNode(true) as HTMLElement;
+  g.inert = true;
+  g.classList.add("copia");
+  Object.assign(g.style, { display: getComputedStyle(el).display, position: "fixed", left: `${q.left}px`, top: `${q.top}px`, width: `${q.width}px`, height: `${q.height}px`, right: "auto", bottom: "auto", translate: "none" });
+  el.after(g);
+  g.animate([{ opacity: getComputedStyle(el).opacity }, { opacity: 0 }], { duration: ms, easing: "ease-out", fill: "forwards" }).finished.finally(() => g.remove());
+}
 export const smooth = (): ScrollBehavior => (calm() ? "auto" : "smooth");
 
 /* ---- gestos de los botones de la barra: cada uno se mueve como lo que hace ---- */

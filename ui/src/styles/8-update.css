@@ -1,7 +1,10 @@
 /* VERSIONES: el aviso y la portada de cada una. */
-#nueva{position:fixed;z-index:64;right:var(--borde);bottom:var(--pie);width:min(23rem,calc(100vw - var(--borde)*2));padding:1.125rem 1.25rem 1rem;border-radius:var(--r4);background:var(--solida);box-shadow:inset 0 0 0 1px #ffffff14,0 1.25rem 3rem -.5rem #000b}
-#nueva .num{float:right;padding:.1875rem .625rem;border-radius:.75rem;background:var(--luz);color:var(--base);font-size:.875rem;font-weight:640;font-variant-numeric:tabular-nums}#nueva h3{font-size:1.125rem;font-weight:580;letter-spacing:-.015em}#nueva p{margin-top:.25rem;color:var(--suave);font-variant-numeric:tabular-nums}
-#nueva .cinta{position:relative;inset:auto;margin:.875rem 0 0;--grosor:1rem;--hueco:.125rem}#nueva .cinta svg{transition:clip-path .25s linear}#nueva footer{display:flex;justify-content:flex-end;gap:.375rem;margin-top:.875rem}
+#nueva{position:fixed;inset:0;z-index:74;display:grid;place-items:center;padding:1.5rem}#nueva .fuera{position:absolute;inset:0;background:#0009}
+.hoja-n{position:relative;--lado:11rem;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4.75rem;align-items:center;width:min(40rem,100%);padding:1.75rem;border-radius:var(--r4);background:var(--solida);box-shadow:inset 0 0 0 1px #ffffff1f,0 2.5rem 5rem -1rem #000c}.hoja-n:focus{outline:0}
+.hoja-n .lomo{border-radius:calc(1rem*var(--redondo));box-shadow:0 .75rem 1.5rem -.5rem #000a}.hoja-n .lomo .num{font-size:29cqw}
+.pide h2{font-size:1.625rem;font-weight:620;letter-spacing:-.03em;line-height:1.15}.pide p{margin-top:.5rem;color:var(--suave);line-height:1.45;font-variant-numeric:tabular-nums;text-wrap:pretty}.pide footer{display:flex;gap:.5rem;margin-top:1.25rem}.pide .b{height:2.75rem;padding:0 1.375rem;border-radius:1.375rem}.pide small{display:block;margin-top:.875rem;color:var(--suave);font-size:var(--t1)}
+#nueva .cinta{position:relative;inset:auto;margin:1rem 0 0;--grosor:1rem;--hueco:.125rem}#nueva .cinta svg{transition:clip-path .25s linear}
+@media (max-width:620px){.hoja-n{--lado:7rem;gap:3.25rem;padding:1.25rem}}@media (max-width:480px){.hoja-n{grid-template-columns:1fr;gap:1.25rem}}
 
 /* en el panel: un aro que se llena mientras baja */
 .aro{width:1.4375rem;height:1.4375rem}.aro circle{fill:none;stroke:currentColor;stroke-width:2.4}.aro circle:first-child{opacity:.25}.aro .va{stroke:var(--luz);stroke-linecap:round;stroke-dasharray:calc(var(--done)*100) 100;rotate:-90deg;transform-origin:50% 50%;transition:stroke-dasharray .25s linear}.aro path{fill:none;stroke:var(--luz);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}

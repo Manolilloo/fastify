@@ -3,7 +3,7 @@
   import { tick } from "svelte";
   import { back, getView, go, here, nav, ui } from "../lib/nav.svelte";
   import { finder } from "../lib/finder.svelte";
-  import { win } from "../lib/window";
+  import { grab, widen, win } from "../lib/window";
   import Bi from "../parts/Bi.svelte";
   import Ic from "../parts/Ic.svelte";
   let box = $state<HTMLInputElement>()!;
@@ -30,10 +30,9 @@
     if (e.key === "Enter") finder.enter++;
     if (e.key === "ArrowDown") { const f = getView().querySelector<HTMLElement>(".fila[tabindex='0'],.fila,.hoja .ent,.rec .p"); if (f) { e.preventDefault(); f.focus(); } }
   }
-  const grab = (e: PointerEvent) => { if (!e.button && e.detail < 2) win("drag"); };
 </script>
 
-<div id="tirar" role="presentation" onpointerdown={grab} ondblclick={() => win("maximize")}></div>
+<div id="tirar" role="presentation" onpointerdown={grab} ondblclick={widen}></div>
 <header id="cabeza">
   <Bi i="atras" t="Atrás (Alt+←)" id="atras" disabled={!nav.canBack} onclick={back} />
   <div id="busca">

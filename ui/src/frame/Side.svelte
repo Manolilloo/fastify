@@ -1,10 +1,10 @@
 <!-- El panel de la derecha: lo que suena, su letra en pequeño, los vídeos del artista y quién es. -->
 <script lang="ts">
-  import { fade } from "svelte/transition";
+  import { fade, slide } from "svelte/transition";
   import { api, app, coverOf, isLiked, keyOf, lang, now, sized, cut } from "../lib/api.svelte";
   import { artistPage, like, play, playedFrom, playOne, songMenu, toArtist } from "../lib/actions.svelte";
   import { langOf, lyric, seekVerse, words } from "../lib/lyrics.svelte";
-  import { calm } from "../lib/motion";
+  import { calm, EASING } from "../lib/motion";
   import { ui } from "../lib/nav.svelte";
   import { side, toggleSide } from "../lib/side.svelte";
   import type { ArtistPage, Item } from "../lib/types";
@@ -42,10 +42,13 @@
     y = v ? v.offsetTop + v.offsetHeight / 2 : 0;
   });
   const dur = $derived(calm() ? 0 : 240);
+  /* Al esconderse sale lleno, tal y como estaba, y se vacía cuando ya no se ve. */
+  let late = $state(false), small = $state(!ui.music);
+  $effect.pre(() => { if (side.on) { late = true; small = !ui.music; return; } const w = setTimeout(() => (late = false), 420); return () => clearTimeout(w); });
 </script>
 
 <aside id="lado" class={{ ve: side.on }} aria-label="Lo que suena" inert={!side.on}>
-  {#if t && side.on}
+  {#if t && (side.on || late)}
     <header><span class="corta">{playedFrom.name || (playedFrom.seed && playedFrom.seed !== t.title ? `Parecido a «${cut(playedFrom.seed, 30)}»` : "Sonando ahora")}</span><Bi i="puntos" t="Más opciones" onclick={(e) => songMenu(t, e, { play: () => api("resume") })} /><Bi i="x" t="Ocultar el panel (Ctrl+D)" onclick={toggleSide} /></header>
     <div class="cu">
       <div class="gran">
@@ -59,8 +62,8 @@
         </div>
       </div>
 
-      {#if !ui.music && lyric.verses.length}
-        <section class="caja chica">
+      {#if small && lyric.verses.length}
+        <section class="caja chica" transition:slide={{ duration: dur, easing: EASING }}>
           <h3><Ic n="micro" />Letra<Bi i="llena" t="Verla en el modo cine" onclick={() => (ui.music = true)} /></h3>
           <div class={["ven", { libre: !lyric.timed }]}><div style:transform={lyric.timed ? `translateY(${-y}px)` : undefined} bind:this={roll}>
             {#each lyric.verses as v, i}<button class={{ act: lyric.timed && i === words.line }} tabindex="-1" lang={langOf(v)} onclick={() => seekVerse(v)}>{v.line.text || "· · ·"}</button>{/each}

@@ -67,7 +67,7 @@
   });
   $effect.pre(() => { const d = document.documentElement.dataset; d.lado = side.out ? "1" : "0"; d.ladocine = side.cine ? "1" : "0"; });
   // La pantalla que se deja se funde mientras entra la nueva: nada desaparece de golpe.
-  const leave = (n: HTMLElement) => { n.style.pointerEvents = "none"; const d = nav.turned; return { duration: ui.mini ? 0 : 150, css: (k: number, u: number) => (calm() ? `opacity:${k}` : `opacity:${k * k};transform:translateY(${-d * u * 0.7}rem)`) }; };
+  const leave = (n: HTMLElement) => { n.style.pointerEvents = "none"; const d = nav.turned; return { duration: ui.mini ? 0 : 130, css: (k: number, u: number) => (calm() ? `opacity:${k}` : `opacity:${k ** 3};transform:translateY(${-d * u * 0.7}rem)`) }; };
   let first = true;
   $effect(() => {
     place.n;
@@ -75,7 +75,7 @@
     // Al entrar, el contenido sube; al volver, baja: se nota hacia dónde vas.
     spread();
     const view = getView(), kids = view.children.length === 1 ? view.children[0].children : view.children;
-    if (!first) [...kids].slice(0, 7).forEach((c, k) => enter(c, { opacity: 0, transform: `translateY(${nav.turned * 14}px)` }, 380, k * 32));
+    if (!first) [...kids].slice(0, 7).forEach((c, k) => enter(c, { opacity: 0, transform: `translateY(${nav.turned * 14}px)` }, 420, 45 + k * 32));
     first = false;
   });
 </script>
@@ -99,7 +99,7 @@
   <Bar bind:slot />
   <LyricsSheet />
 </div>
-{#if !ui.mini && !ui.music}<Update />{/if}
+{#if !ui.mini}<Update />{/if}
 {#if up.sheet}<News {...up.sheet} />{/if}
 <Toasts />
 <Menu />

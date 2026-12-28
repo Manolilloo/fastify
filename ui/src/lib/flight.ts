@@ -36,14 +36,24 @@ function land(dest: HTMLElement) {
   n.append(f.node);
   document.body.append(n);
   dest.style.visibility = "hidden";
+  /** Lo que le queda por recorrer, en píxeles: con menos de medio ya ha llegado, y no se espera a que el muelle se duerma. */
+  const left = (q: DOMRect, p: number) => Math.abs(1 - p) * Math.max(Math.abs(q.left - f.x), Math.abs(q.top - f.y), Math.abs(q.width - f.w));
   const put = (p: number) => {
     const q = dest.getBoundingClientRect(), w = f.w + (q.width - f.w) * p, k = w / size;
     n.style.transform = `translate3d(${f.x + (q.left - f.x) * p}px,${f.y + (q.top - f.y) * p}px,0) scale(${k})`;
     n.style.borderRadius = `${(f.r + ((circle ? q.width / 2 : round) - f.r) * p) / k}px`;
-    if (p === 1) end();
+    if (p === 1 || (p > 0 && left(q, p) < 0.5)) end(true);
   };
-  const s = new Spring(0, put, { resp: 0.42, eps: 0.0008 });
-  const end = () => { if (flying?.n !== n) return; flying = null; s.stop(); n.remove(); dest.style.visibility = ""; };
+  const s = new Spring(0, put, { resp: 0.38, eps: 0.0008 });
+  // Al posarse se funde sobre la de verdad: el texto y las sombras que esa lleva encima no saltan.
+  const end = (soft = false) => {
+    if (flying?.n !== n) return;
+    flying = null;
+    s.stop();
+    dest.style.visibility = "";
+    if (soft) n.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: "ease-out", fill: "forwards" }).finished.finally(() => n.remove());
+    else n.remove();
+  };
   flying = { n, dest, end };
   // Ya en su sitio de salida antes del primer fotograma.
   put(0);

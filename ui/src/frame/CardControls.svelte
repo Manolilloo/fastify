@@ -2,13 +2,12 @@
 <script lang="ts">
   import { api, app, isLiked, playing } from "../lib/api.svelte";
   import { like } from "../lib/actions.svelte";
-  import { calm } from "../lib/motion";
+  import { calm, pass, spin, trace } from "../lib/motion";
   import { cycleRepeat, next, previous, toggleShuffle } from "../lib/player";
   import type { Song } from "../lib/types";
   import PlayIcon from "../parts/PlayIcon.svelte";
   import Bi from "../parts/Bi.svelte";
   import Ic from "../parts/Ic.svelte";
-  import Muda from "../parts/Muda.svelte";
   import Seek from "../parts/Seek.svelte";
   import Volume from "../parts/Volume.svelte";
   let { t }: { t: Song } = $props();
@@ -24,11 +23,11 @@
   <div class="bajo">
     <Seek />
     <div class="fila-cine">
-      <Bi i="azar" t="Aleatorio" aria-pressed={!!p?.shuffle} onclick={toggleShuffle} />
-      <Bi i="ant" t="Anterior" onclick={previous} />
+      <Bi i="azar" t="Aleatorio" aria-pressed={!!p?.shuffle} onclick={(e) => { trace(e); toggleShuffle(); }} />
+      <Bi i="ant" t="Anterior" onclick={(e) => { pass(e, -1); previous(); }} />
       <button class="bi" aria-label={playing() ? "Pausa" : "Reproducir"} onclick={() => api("toggle")}><PlayIcon on={playing()} /></button>
-      <Bi i="sig" t="Siguiente" disabled={!p?.has_next} onclick={next} />
-      <Bi i="rep" t={{ off: "Repetir", all: "Repitiendo todo", one: "Repitiendo esta" }[p?.repeat ?? "off"]} data-hace="rep" data-modo={p?.repeat} aria-pressed={p?.repeat !== "off"} onclick={cycleRepeat} />
+      <Bi i="sig" t="Siguiente" disabled={!p?.has_next} onclick={(e) => { pass(e, 1); next(); }} />
+      <Bi i="rep" t={{ off: "Repetir", all: "Repitiendo todo", one: "Repitiendo esta" }[p?.repeat ?? "off"]} data-hace="rep" data-modo={p?.repeat} aria-pressed={p?.repeat !== "off"} onclick={(e) => { spin(e); cycleRepeat(); }} />
     </div>
   </div>
 </div>

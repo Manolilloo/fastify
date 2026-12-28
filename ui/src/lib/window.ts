@@ -4,6 +4,9 @@ import { calm } from "./motion";
 import { ui } from "./nav.svelte";
 
 export const win = (action: "minimize" | "maximize" | "close" | "drag" | "fill" | "unfill") => { invoke("window", { action }).catch(() => {}); };
+/** Las franjas de arriba mueven la ventana, como su barra de título; dos pulsaciones la maximizan. A pantalla completa no hay nada que mover. */
+export const grab = (e: PointerEvent) => { if (!e.button && e.detail < 2 && !ui.full) win("drag"); };
+export const widen = () => { if (!ui.full) win("maximize"); };
 /** Pantalla completa, solo en el modo cine. */
 export function setFull(on: boolean) {
   if (ui.full === on) return;

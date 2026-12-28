@@ -5,6 +5,7 @@
   import { lyric, words } from "../lib/lyrics.svelte";
   import { menu, openMenu } from "../lib/menu.svelte";
   import { ui } from "../lib/nav.svelte";
+  import { pass, spin, trace } from "../lib/motion";
   import { cycleRepeat, next, previous, toggleShuffle } from "../lib/player";
   import type { Icon } from "../lib/icons";
   import { prefs } from "../lib/prefs.svelte";
@@ -40,6 +41,8 @@
       f: () => { prefs.art = k; if (lyric.verses.length) prefs.lyrics = "nada"; },
     })),
   ]);
+  const full = $derived(ui.full ? "Salir de pantalla completa" : "Pantalla completa");
+  const at = $derived(views.findIndex((v) => v.on));
 </script>
 
 <svelte:window onpointermove={look} />
@@ -48,21 +51,25 @@
   onfocusin={(e) => (held = (e.target as Element).matches(":focus-visible"))} onfocusout={() => (held = false)}>
   <Seek />
   <div class="fila-cine">
-    {@render b("azar", p?.shuffle ? "Quitar el aleatorio" : "Aleatorio", toggleShuffle, { "aria-pressed": !!p?.shuffle, "data-hace": "azar" })}
-    {@render b("ant", "Anterior", previous)}
-    <button class="bi" aria-label={playing() ? "Pausa" : "Reproducir"} data-t={playing() ? "Pausa" : "Reproducir"} onclick={() => api("toggle")}><PlayIcon on={playing()} /></button>
-    {@render b("sig", "Siguiente", next, { disabled: !p?.has_next })}
-    {@render b("rep", { off: "Repetir", all: "Repitiendo todo", one: "Repitiendo esta" }[p?.repeat ?? "off"], cycleRepeat, { "aria-pressed": p?.repeat !== "off", "data-hace": "rep", "data-modo": p?.repeat })}
+    {@render b("azar", p?.shuffle ? "Quitar el aleatorio" : "Aleatorio", (e) => { trace(e); toggleShuffle(); }, { "aria-pressed": !!p?.shuffle, "data-hace": "azar" })}
+    {@render b("ant", "Anterior", (e) => { pass(e, -1); previous(); })}
+    <button class="bi toca" aria-label={playing() ? "Pausa" : "Reproducir"} data-t={playing() ? "Pausa" : "Reproducir"} data-marcha={playing() || undefined} onclick={() => api("toggle")}><PlayIcon on={playing()} /></button>
+    {@render b("sig", "Siguiente", (e) => { pass(e, 1); next(); }, { disabled: !p?.has_next })}
+    {@render b("rep", { off: "Repetir", all: "Repitiendo todo", one: "Repitiendo esta" }[p?.repeat ?? "off"], (e) => { spin(e); cycleRepeat(); }, { "aria-pressed": p?.repeat !== "off", "data-hace": "rep", "data-modo": p?.repeat })}
     <s></s>
-    {#each views as v (v.i)}{@render b(v.i, v.no || v.t, () => { if (!v.no) v.f(); }, { "aria-pressed": v.on, "aria-disabled": !!v.no })}{/each}
+    <!-- La marca es una sola y se desliza hasta la vista elegida. -->
+    <div class="vistas" role="group" aria-label="Qué se ve" style:--k={at}>
+      <i aria-hidden="true"></i>
+      {#each views as v (v.i)}{@render b(v.i, v.no || v.t, () => { if (!v.no) v.f(); }, { "aria-pressed": v.on, "aria-disabled": !!v.no })}{/each}
+    </div>
     <s></s>
     {@render b("edita", "Personalizar", (e) => openMenu([{ part: CineAdjust }], e, { up: true }))}
     {#if eq.ready}{@render b("eq", "Ecualizador", () => { ui.queue = false; ui.eq = !ui.eq; }, { "aria-pressed": ui.eq, "data-hace": "eq" })}{/if}
     {@render b("cola", "Lo que viene después", () => { ui.eq = false; ui.queue = !ui.queue; }, { "aria-pressed": ui.queue })}
     {#if side.fits}{@render b("lado", side.on ? "Ocultar el panel" : "Panel del artista", toggleSide, { "aria-pressed": side.on })}{/if}
     <s></s>
-    {@render b("cine", "Salir del modo cine", () => (ui.music = false), { id: "cerrarcine", "aria-pressed": true })}
-    {@render b(ui.full ? "recoge" : "llena", ui.full ? "Salir de pantalla completa" : "Pantalla completa", () => setFull(!ui.full), { "aria-pressed": ui.full })}
+    <button class="bi" aria-label={full} data-t={full} aria-pressed={ui.full} onclick={() => setFull(!ui.full)}><Muda a="llena" b="recoge" on={ui.full} /></button>
+    {@render b("abajo", "Salir del modo cine", () => (ui.music = false), { id: "cerrarcine" })}
   </div>
 </div>
 

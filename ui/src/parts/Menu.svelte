@@ -40,7 +40,7 @@
     if (e.key === "Escape" || e.key === "Tab") { e.preventDefault(); close(); }
     e.stopPropagation();
   }
-  const leave = (_: Element) => ({ duration: calm() ? 70 : 120, css: (t: number) => `pointer-events:none;opacity:${t};transform:scale(${calm() ? 1 : 0.97 + 0.03 * t})` });
+  const leave = (n: Element) => { const o = +getComputedStyle(n).opacity; return { duration: calm() ? 70 : 120, css: (t: number) => `pointer-events:none;opacity:${t * o};transform:scale(${calm() ? 1 : 0.97 + 0.03 * t})` }; };
   const first = (el: HTMLInputElement) => { el.focus(); el.select(); };
 </script>
 

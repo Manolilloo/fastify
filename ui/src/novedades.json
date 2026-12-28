@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.2.2",
+    "title": "El modo cine se mueve mejor",
+    "items": [
+      { "kind": "new", "title": "Tú decides cuándo reiniciar", "text": "La versión nueva se descarga sola y te pregunta. Si dices que luego, se pone al cerrar." },
+      { "kind": "new", "title": "Mueve la ventana desde el modo cine", "text": "Arrastra por la parte de arriba. Con dos clics, se maximiza." },
+      { "kind": "better", "title": "Los mandos del modo cine", "text": "Con la línea de tiempo encima y el botón de pausa más a mano." },
+      { "kind": "better", "title": "Animaciones", "text": "La tarjeta viaja entera con su portada, y la letra ya no aparece ni se va de golpe." },
+      { "kind": "better", "title": "El botón de Discord", "text": "Ahora invita a escuchar también con Fastify." }
+    ]
+  },
+  {
     "version": "0.2.1",
     "title": "Fastify ya se actualiza sola",
     "items": [

@@ -21,7 +21,7 @@ const LISTENING: u8 = 2;
 const SHOW_ARTIST: u8 = 1;
 const SHOW_TITLE: u8 = 2;
 /// El botón de debajo de la tarjeta. Discord no deja probar los propios: los ve la otra gente. Hasta 32 letras.
-const BUTTON: (&str, &str) = ("⭐ Dale una estrella", "https://github.com/Manolilloo/fastify");
+const BUTTON: (&str, &str) = ("Escuchar también 🎧", "https://github.com/Manolilloo/fastify#instalar");
 /// Letras que admite Discord en cada texto, y en la dirección de una imagen.
 const LONGEST: usize = 128;
 const LONGEST_URL: usize = 256;
