@@ -1124,6 +1124,7 @@ dependencies = [
  "libloading",
  "mp-audio",
  "mp-core",
+ "mp-discord",
  "mp-engine",
  "mp-friends",
  "mp-jam",

@@ -18,6 +18,7 @@ tauri-build = { version = "2", features = [] }
 # Todo cuelga de Android: en Windows este paquete queda vacío y no estorba a la app de escritorio.
 [target.'cfg(target_os = "android")'.dependencies]
 mp-core.workspace = true
+mp-discord.workspace = true
 mp-audio.workspace = true
 mp-library.workspace = true
 mp-lyrics.workspace = true

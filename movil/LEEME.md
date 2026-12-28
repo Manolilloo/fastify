@@ -32,6 +32,10 @@ En un móvil de 120 Hz (Xiaomi 24090RA29G, WebView 159) el JavaScript de la pág
 
 Para medir: `FASTIFY_MIRA=1 bash movil/compila.sh arm64 final` deja conectarse por cable a la página con la misma firma. Esa no se reparte. Los cuadros de verdad salen de `dumpsys SurfaceFlinger --latency`; `requestAnimationFrame` engaña, porque se queda en 60. Con música, contar solo los cuadros del gesto: antes y después el fondo va a 20 a propósito.
 
+## Discord
+
+La tarjeta es la misma que en el PC (`crates/discord`); aquí la lleva el Social SDK (`movil/src/discord.rs`), que habla con la app de Discord del móvil. Nadie vincula su cuenta ni da permisos. El ajuste nace apagado y, hasta que se enciende, la pieza ni se carga. El SDK necesita una pantalla de la app antes de conectar (`Puente.presenta`); sin ella se cierra todo. Sigue con la pantalla apagada. En pausa se suelta la conexión para no tener Discord despierto. El micrófono y el Bluetooth que pide el SDK para las llamadas se quitan en `AndroidManifest.xml`.
+
 ## Compilar
 
 `bash movil/compila.sh x86_64` para el emulador o `arm64` para un móvil. Con `final` detrás sale la versión firmada, que es la que se instala.
@@ -42,6 +46,7 @@ Todo lo que hace falta está en `herramientas/` (no se sube):
 
 - `rust-android`: Rust con los destinos de Android, aparte del del sistema (`RUSTUP_HOME`).
 - `android/jniLibs`: las librerías de la versión 2026-09-17 de [mpv-android](https://github.com/mpv-android/mpv-android/releases), con su huella comprobada.
+- `discord/discord_partner_sdk.aar`: el [Discord Social SDK](https://docs.discord.com/developers/discord-social-sdk) para C++, 1.10 o posterior (probado con el 1.11.25943). Se baja con una cuenta de desarrollador y sus condiciones no dejan repartirlo suelto, solo dentro de la app. Sin él todo compila igual y no sale la opción de Discord.
 - `android/bajado/yt-dlp` y `android/ruedas`: el yt-dlp oficial (2026.12.12, huella comprobada) y las piezas que recomienda, de PyPI.
 
 No se usa `tauri android build` porque crea enlaces simbólicos y Windows los pide con el modo desarrollador.
@@ -49,5 +54,4 @@ No se usa `tauri android build` porque crea enlaces simbólicos y Windows los pi
 ## Lo que falta
 
 - YouTube no deja abrir canciones en el emulador («confirma que no eres un robot»). En un móvil de verdad, sí.
-- Discord: hace falta el Discord Social SDK, que se baja con una cuenta de desarrollador.
 - No se actualiza sola: hay que instalar el archivo nuevo encima.

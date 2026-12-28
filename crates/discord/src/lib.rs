@@ -1,5 +1,6 @@
 //! «Escuchando…» en el perfil de Discord. Habla con el Discord abierto en este ordenador por la conexión local
 //! que ofrece a los juegos: ni cuenta, ni contraseña, ni permisos. Si no está abierto, no pasa nada.
+//! En Android no hay esa conexión: el camino lo pone la app (`movil/src/discord.rs`) y la tarjeta es la misma.
 
 use serde_json::{Value, json};
 use std::{
@@ -50,6 +51,11 @@ impl Default for Timing {
     }
 }
 
+/// Por dónde llega la tarjeta a Discord. `None` la quita.
+pub trait Wire {
+    fn show(&mut self, activity: Option<&Value>) -> io::Result<()>;
+}
+
 /// Un hilo que enseña lo último que se le dice. Al cerrarse la app, Discord quita la tarjeta solo.
 pub struct Presence(Sender<Option<(Listening, i64)>>);
 
@@ -58,9 +64,13 @@ impl Presence {
         Self::with(app, r"\\.\pipe\discord-ipc-", Timing::default())
     }
     pub fn with(app: &str, pipes: &str, timing: Timing) -> Self {
-        let (tx, rx) = channel();
         let (app, pipes) = (app.to_string(), pipes.to_string());
-        let _ = std::thread::Builder::new().name("discord".into()).spawn(move || run(&rx, &app, &pipes, timing));
+        Self::over(move || Ok(Box::new(Link::open(&app, &pipes)?)), timing)
+    }
+    /// Por otro camino. Se abre en el propio hilo, y solo cuando hay algo que enseñar.
+    pub fn over(open: impl FnMut() -> io::Result<Box<dyn Wire>> + Send + 'static, timing: Timing) -> Self {
+        let (tx, rx) = channel();
+        let _ = std::thread::Builder::new().name("discord".into()).spawn(move || run(&rx, open, timing));
         Self(tx)
     }
     /// `None`: no suena nada, está en pausa o no se quiere enseñar.
@@ -89,8 +99,8 @@ fn same(a: &Card, b: &Card) -> bool {
     }
 }
 
-fn run(rx: &Receiver<Card>, app: &str, pipes: &str, timing: Timing) {
-    let mut link: Option<Link> = None;
+fn run(rx: &Receiver<Card>, mut open: impl FnMut() -> io::Result<Box<dyn Wire>>, timing: Timing) {
+    let mut link: Option<Box<dyn Wire>> = None;
     let (mut want, mut shown): (Card, Card) = (None, None);
     let (mut next, mut pending) = (Instant::now(), false);
     loop {
@@ -110,10 +120,10 @@ fn run(rx: &Receiver<Card>, app: &str, pipes: &str, timing: Timing) {
             Err(RecvTimeoutError::Timeout) => {}
         }
         if link.is_none() && want.is_some() {
-            link = Link::open(app, pipes).ok();
+            link = open().ok();
         }
         let sent = match &mut link {
-            Some(l) => l.show(want.as_ref().map(|(l, start)| activity(l, *start))),
+            Some(l) => l.show(want.as_ref().map(|(l, start)| activity(l, *start)).as_ref()),
             // Sin conexión no hay tarjeta que quitar.
             None if want.is_none() => Ok(()),
             None => Err(io::ErrorKind::NotFound.into()),
@@ -173,23 +183,6 @@ impl Link {
         Err(io::ErrorKind::NotFound.into())
     }
 
-    fn show(&mut self, activity: Option<Value>) -> io::Result<()> {
-        self.n += 1;
-        let nonce = self.n.to_string();
-        let args = json!({"pid": std::process::id(), "activity": activity});
-        self.send(FRAME, &json!({"cmd": "SET_ACTIVITY", "args": args, "nonce": nonce}))?;
-        for _ in 0..20 {
-            match self.receive()? {
-                (PING, v) => self.send(PONG, &v)?,
-                (CLOSE, _) => return Err(io::ErrorKind::ConnectionAborted.into()),
-                // Una tarjeta que no le gusta no se arregla insistiendo: se da por enseñada.
-                (_, v) if v["nonce"] == nonce.as_str() => return Ok(()),
-                _ => {}
-            }
-        }
-        Err(io::ErrorKind::TimedOut.into())
-    }
-
     fn send(&mut self, code: u32, v: &Value) -> io::Result<()> {
         let body = v.to_string().into_bytes();
         let mut b = Vec::with_capacity(body.len() + 8);
@@ -210,6 +203,25 @@ impl Link {
         let mut b = vec![0; size as usize];
         self.pipe.read_exact(&mut b)?;
         Ok((code, serde_json::from_slice(&b).unwrap_or_default()))
+    }
+}
+
+impl Wire for Link {
+    fn show(&mut self, activity: Option<&Value>) -> io::Result<()> {
+        self.n += 1;
+        let nonce = self.n.to_string();
+        let args = json!({"pid": std::process::id(), "activity": activity});
+        self.send(FRAME, &json!({"cmd": "SET_ACTIVITY", "args": args, "nonce": nonce}))?;
+        for _ in 0..20 {
+            match self.receive()? {
+                (PING, v) => self.send(PONG, &v)?,
+                (CLOSE, _) => return Err(io::ErrorKind::ConnectionAborted.into()),
+                // Una tarjeta que no le gusta no se arregla insistiendo: se da por enseñada.
+                (_, v) if v["nonce"] == nonce.as_str() => return Ok(()),
+                _ => {}
+            }
+        }
+        Err(io::ErrorKind::TimedOut.into())
     }
 }
 

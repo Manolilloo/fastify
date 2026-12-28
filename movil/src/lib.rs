@@ -2,6 +2,8 @@
 //! (yt-dlp dentro de la app, con Python) y por dónde sale el sonido. Todo lo de Java está en `Puente.kt`.
 #![cfg(target_os = "android")]
 
+mod discord;
+
 use jni::{
     JNIEnv, JavaVM,
     objects::{GlobalRef, JClass, JObject, JString, JValue},
@@ -9,6 +11,7 @@ use jni::{
 };
 use mp_audio::{Mpv, mpv::Output, player::NoPlayer};
 use mp_core::{ErrorKind, SourceError};
+use mp_discord::{Listening, Presence, Timing};
 use mp_engine::{App, Command, Event, PlayerState, Status, app::Settings};
 use mp_friends::Friends;
 use mp_jam::Jams;
@@ -113,6 +116,8 @@ fn open(own: PathBuf) -> Result<App, SourceError> {
     // Sin ruta: las librerías se quedan dentro del APK y Android las busca por su nombre.
     let lib = PathBuf::from("libmpv.so");
     let told = Mutex::new(String::new());
+    let card =
+        has_discord().then(|| Presence::over(discord::open, Timing { retry: Duration::from_secs(60), ..Default::default() }));
     let app = App::with(
         parts,
         move |e| {
@@ -122,6 +127,9 @@ fn open(own: PathBuf) -> Result<App, SourceError> {
                 if *last != now {
                     let _ = java("estado", &[&now]);
                     *last = now;
+                }
+                if let (Some(d), Some(a)) = (&card, ENGINE.get().and_then(|e| e.get())) {
+                    d.show(listening(state).filter(|_| a.settings().discord));
                 }
             }
             if let Some(h) = &*PAGE.lock().unwrap_or_else(|e| e.into_inner()) {
@@ -143,7 +151,26 @@ fn open(own: PathBuf) -> Result<App, SourceError> {
         app.set_settings(&Settings { max_volume: 1.0, ..own }).map_err(fatal)?;
     }
     app.send(Command::Volume(1.0));
+    // Aquí lo que suena no se enseña hasta que se pide: el ajuste nace apagado.
+    let asked = data.join("discord-visto");
+    if !asked.exists() {
+        app.set_settings(&Settings { discord: false, ..app.settings() }).map_err(fatal)?;
+        std::fs::write(&asked, "").map_err(fatal)?;
+    }
     Ok(app.measuring(lib.clone()))
+}
+
+/// Como Spotify: en pausa no se está escuchando nada.
+fn listening(s: &PlayerState) -> Option<Listening> {
+    let x = s.song.as_ref().filter(|_| matches!(s.status, Status::Playing | Status::Loading))?;
+    Some(Listening {
+        title: x.title.clone(),
+        artist: x.artist_line(),
+        album: x.album.as_ref().map(|a| a.name.clone()).unwrap_or_default(),
+        cover: x.cover.clone(),
+        position_ms: s.clock.position() as u32,
+        duration_ms: s.duration_ms.or(x.duration_ms),
+    })
 }
 
 /// Lo que sale en la pantalla de bloqueo.
@@ -233,9 +260,11 @@ async fn jam(j: State<'_, Jams>, request: mp_jam::Ask) -> Result<mp_jam::View, S
     let j = j.inner().clone();
     away(move || j.answer(request)).await
 }
+/// Si la app se ha compilado con la pieza de Discord. Sin ella, el ajuste no sale.
 #[tauri::command]
 fn has_discord() -> bool {
-    false
+    static HAS: OnceLock<bool> = OnceLock::new();
+    *HAS.get_or_init(|| java("discord", &["hay"]).is_ok_and(|r| r == "si"))
 }
 
 #[tauri::mobile_entry_point]

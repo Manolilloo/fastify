@@ -1,11 +1,13 @@
 package app.fastify
 
+import android.app.Activity
 import android.app.Application
 import android.content.Intent
 import android.util.Log
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
 import java.io.File
+import java.lang.ref.WeakReference
 import java.util.zip.ZipInputStream
 import org.json.JSONObject
 
@@ -54,6 +56,30 @@ object Puente {
   }
   @JvmStatic fun version(): String = fuente.callAttr("version").toString()
   @JvmStatic fun registra(m: String): String { Log.e("Fastify", m); return "" }
+
+  /** «hay»: si la app lleva la pieza de Discord. «abre»: la carga, si Discord está instalado. */
+  @JvmStatic fun discord(orden: String): String {
+    if (!BuildConfig.DISCORD) return ""
+    if (orden == "hay") return "si"
+    if (runCatching { app.packageManager.getPackageInfo("com.discord", 0) }.isFailure) return ""
+    conDiscord = true
+    return if (presenta()) "si" else ""
+  }
+
+  @Volatile private var conDiscord = false
+  @Volatile private var pantalla = WeakReference<Activity>(null)
+
+  /** La pieza de Discord saca de la pantalla el permiso para buscar su app: sin una, se cierra todo. */
+  fun abierta(a: Activity) {
+    pantalla = WeakReference(a)
+    if (conDiscord) presenta()
+  }
+  /** Por su nombre, para que el proyecto compile también sin ella. La primera vez carga su librería. */
+  private fun presenta(): Boolean {
+    val a = pantalla.get() ?: return false
+    Class.forName("com.discord.socialsdk.DiscordSocialSdkInit").getMethod("setEngineActivity", Activity::class.java).invoke(null, a)
+    return true
+  }
 
   @JvmStatic fun estado(json: String): String {
     val s = JSONObject(json)

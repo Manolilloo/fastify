@@ -15,6 +15,9 @@ val tauriProperties = Properties().apply {
     }
 }
 
+// El Discord Social SDK, que cada uno se baja con su cuenta (ver movil/LEEME.md). Sin él, la app sale sin esa opción.
+val discord = file("../../../../herramientas/discord/discord_partner_sdk.aar")
+
 android {
     compileSdk = 37
     namespace = "app.fastify"
@@ -24,8 +27,9 @@ android {
         minSdk = 29
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
-        // La versión de yt-dlp que va dentro, para saber cuándo hay que sacarla otra vez.
         buildConfigField("boolean", "MIRA", (System.getenv("FASTIFY_MIRA") == "1").toString())
+        buildConfigField("boolean", "DISCORD", discord.exists().toString())
+        // La versión de yt-dlp que va dentro, para saber cuándo hay que sacarla otra vez.
         buildConfigField("String", "YTDLP", "\"2026.12.12-1\"")
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
     }
@@ -93,6 +97,7 @@ rust {
 }
 
 dependencies {
+    if (discord.exists()) implementation(files(discord))
     implementation("androidx.webkit:webkit:1.14.0")
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("androidx.activity:activity-ktx:1.10.1")
