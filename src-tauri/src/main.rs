@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod folder;
+mod memory;
 
 use mp_core::{ErrorKind, SourceError};
 use mp_discord::{Listening, Presence};
@@ -182,6 +183,7 @@ fn open_window(h: &AppHandle) {
         // Sin esto la página no recibe los archivos que se sueltan en ella.
         .disable_drag_drop_handler()
         .data_directory(paths.data.join("webview"))
+        .additional_browser_args(memory::BROWSER)
         .build();
     if let Err(e) = made {
         eprintln!("no se puede abrir la ventana: {e}");
@@ -410,7 +412,7 @@ fn main() {
     let mut context = tauri::generate_context!();
     // Con otros datos es otra app: puede estar abierta a la vez que la normal.
     if std::env::var_os("MP_DATA").is_some() {
-        context.config_mut().identifier += ".prueba";
+        context.config_mut().identifier += &format!(".prueba{}", std::env::var("MP_COPY").unwrap_or_default());
     }
     // El mismo nombre que lleva su acceso directo: así Windows sabe cómo se llama lo que suena.
     #[cfg(feature = "instalada")]
@@ -470,6 +472,9 @@ fn main() {
         .on_window_event({
             let s = shared.clone();
             move |w, e| {
+                if let WindowEvent::Resized(_) = e {
+                    memory::follow(w);
+                }
                 // Cerrar destruye la página entera: en la bandeja no se paga por ella.
                 if let WindowEvent::Destroyed = e {
                     *w.state::<Big>().0.lock().unwrap_or_else(|e| e.into_inner()) = None;
