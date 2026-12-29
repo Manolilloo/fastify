@@ -17,6 +17,7 @@
   import Muda from "../parts/Muda.svelte";
   import Seek from "../parts/Seek.svelte";
   import CineAdjust from "./CineAdjust.svelte";
+  import LyricsStyle from "./LyricsStyle.svelte";
   const p = $derived(app.player);
   let near = $state(false), timer = 0, el = $state<HTMLElement>()!, held = $state(false);
   const wait = (ms: number) => { clearTimeout(timer); timer = window.setTimeout(() => (near = false), ms); };
@@ -63,6 +64,7 @@
       {#each views as v (v.i)}{@render b(v.i, v.no || v.t, () => { if (!v.no) v.f(); }, { "aria-pressed": v.on, "aria-disabled": !!v.no })}{/each}
     </div>
     <s></s>
+    {#if stage.mode !== "nada"}{@render b("baila", "Estilo de la letra", (e) => openMenu([{ part: LyricsStyle }], e, { up: true, aside: true }))}{/if}
     {@render b("edita", "Personalizar", (e) => openMenu([{ part: CineAdjust }], e, { up: true }))}
     {#if eq.ready}{@render b("eq", "Ecualizador", () => { ui.queue = false; ui.eq = !ui.eq; }, { "aria-pressed": ui.eq, "data-hace": "eq" })}{/if}
     {@render b("cola", "Lo que viene después", () => { ui.eq = false; ui.queue = !ui.queue; }, { "aria-pressed": ui.queue })}

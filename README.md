@@ -4,7 +4,7 @@
 
 <p align="center"><a href="https://github.com/Manolilloo/fastify/releases/latest/download/Fastify-Android.apk"><b>Descargar para Android</b></a> · <a href="#en-el-móvil">cómo se instala</a></p>
 
-**Fastify es un reproductor de música para Windows y Android.** Buscas una canción y suena, gratis, sin anuncios y sin crear una cuenta. La música sale de YouTube Music; las letras, de LRCLIB. Está hecho para uso propio y de unos amigos.
+**Fastify es un reproductor de música para Windows y Android.** Buscas una canción y suena, gratis, sin anuncios y sin crear una cuenta. La música sale de YouTube Music; las letras, de LRCLIB y, si allí no están, de YouTube Music. Está hecho para uso propio y de unos amigos.
 
 <p><img src="docs/media/buscar.webp" alt="Se busca «yoasobi» y salen sus canciones; después se busca «karol g», se pone PROVENZA y la app cambia de color" width="100%"></p>
 
@@ -14,7 +14,8 @@
 
 El modo cine llena la ventana con la portada y la letra, que se ilumina al ritmo de la voz. Se abre con `Ctrl+↑`; los mandos salen al mover el ratón y se esconden solos, y `F11` la pone a pantalla completa.
 
-- **Va palabra a palabra cuando la letra trae esos tiempos.** Si solo los trae por verso, se ilumina el verso entero.
+- **Va palabra a palabra.** Si la letra solo trae el tiempo de cada verso, en el ordenador se calcula el de cada palabra; en el móvil se ilumina el verso entero.
+- **Quince estilos para verla cantar** en el ordenador: rebote, pelota, ola, neón, máquina de escribir… También eliges cómo pasa de un verso a otro y cuánto rebota.
 - **Pulsa un verso** y la canción salta hasta él.
 - **Si algo está mal, se arregla:** puedes elegir otra letra, corregirla o ajustar el retraso de unos auriculares Bluetooth.
 
@@ -110,7 +111,7 @@ Fastify se conecta con:
 
 | Servicio | Para qué | Qué recibe |
 |---|---|---|
-| YouTube Music | Buscar, escuchar, portadas y sugerencias | Lo que buscas y pones, sin iniciar sesión |
+| YouTube Music | Buscar, escuchar, portadas, sugerencias y las letras que no están en LRCLIB | Lo que buscas y pones, sin iniciar sesión |
 | LRCLIB | Letras | El título y el artista |
 | Spotify | Traer una lista, solo si pegas su enlace | El enlace, sin iniciar sesión |
 | Discord | Enseñar lo que suena, si lo tienes en el mismo aparato. En el móvil, solo si lo enciendes | La canción, el artista, el álbum y la portada |

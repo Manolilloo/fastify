@@ -13,9 +13,11 @@
   }
 </script>
 
-{#if alone}{#each alone as s, i}<span class="pal" style="--i:{i}" data-a={s.a} data-b={s.b}><span class="tx">{s.latin}</span></span>{" "}{/each}
+{#if alone}{#each alone as s, i}<span class="pal" style="--i:{i}" data-a={s.a} data-b={s.b}><span class="tx" style="--n:{s.latin.length}">{@render text(s.latin)}</span></span>{" "}{/each}
 {:else}
-  {#each v.segs as s, i}<!-- svelte-ignore a11y_no_static_element_interactions --><span class="pal" style="--i:{i}" lang={v.lang} data-a={s.a} data-b={s.b} oncontextmenu={(e) => fix(e, s)}><span class="tx">{#each s.ruby as r}{#if r.reading}<ruby>{r.base}<rt>{r.reading}</rt></ruby>{:else}{r.base}{/if}{:else}{s.text}{/each}</span>{#if s.fix}<span class="lat" lang="ja-Latn">{s.latin || "\u00a0"}</span>{/if}</span>{s.gap ? " " : ""}{/each}
+  {#each v.segs as s, i}<!-- svelte-ignore a11y_no_static_element_interactions --><span class="pal" style="--i:{i}" lang={v.lang} data-a={s.a} data-b={s.b} oncontextmenu={(e) => fix(e, s)}><span class="tx" style="--n:{s.text.length}">{#each s.ruby as r}{#if r.reading}<ruby>{r.base}<rt>{r.reading}</rt></ruby>{:else}{r.base}{/if}{:else}{@render text(s.text)}{/each}</span>{#if s.fix}<span class="lat" lang="ja-Latn">{s.latin || "\u00a0"}</span>{/if}</span>{s.gap ? " " : ""}{/each}
   {#if v.latin}<span class="lat" lang="ko-Latn">{v.latin}</span>{/if}
 {/if}
+<!-- La ola mueve cada letra por su cuenta. Las que llevan su lectura encima van enteras. -->
+{#snippet text(t: string)}{#if prefs.look === "ola"}{#each t as l, i}<span class="le" style="--l:{i}">{l}</span>{/each}{:else}{t}{/if}{/snippet}
 {#if v.line.extra}<span class="trad">{v.line.extra}</span>{/if}

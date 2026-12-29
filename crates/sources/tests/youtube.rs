@@ -180,3 +180,28 @@ fn most_popular_now() {
         .file("VLOLAK5uy_mzYnlaHgFOvLaxqIPnnouEr", dir().join("lista.json"));
     assert!(!yt(h).popular().unwrap().is_empty());
 }
+
+/// Con la forma de la respuesta real y texto inventado.
+#[test]
+fn lyrics_with_the_time_of_each_line() {
+    let tabs = |id: &str| {
+        serde_json::json!({"tabs": [{"tabRenderer": {"endpoint": {"browseEndpoint": {"browseId": id}}}}, {"tabRenderer": {"endpoint": {"browseEndpoint": {"browseId": "MPTRt_x"}}}}]}).to_string().into_bytes()
+    };
+    let line = |t: &str, a: u32, b: u32| serde_json::json!({"lyricLine": t, "cueRange": {"startTimeMilliseconds": a.to_string(), "endTimeMilliseconds": b.to_string(), "metadata": {"id": "0"}}});
+    let page = |l: Vec<serde_json::Value>| {
+        serde_json::json!({"contents": {"elementRenderer": {"newElement": {"type": {"componentType": {"model": {"timedLyricsModel": {"lyricsData": {"timedLyricsData": l, "sourceMessage": "Source: x"}}}}}}}}}).to_string().into_bytes()
+    };
+    let get = |id: &str, l| {
+        let h = FakeHttp::default().on("/next", Fake::Reply(200, tabs(id))).on("/browse", Fake::Reply(200, page(l)));
+        yt(h).lyrics("abc").unwrap()
+    };
+    let l =
+        get("MPLYt_x", vec![line("♪", 0, 9530), line("la luna sale", 9530, 12070), line("♪ y se va ♪", 12070, 15000)]).unwrap();
+    assert_eq!(
+        l.iter().map(|l| (l.start_ms, l.end_ms, l.text.as_str())).collect::<Vec<_>>(),
+        [(0, 9530, ""), (9530, 12070, "la luna sale"), (12070, 15000, "y se va")]
+    );
+    assert!(get("MPLYt_x", vec![line("♪", 0, 9530)]).is_none(), "solo música");
+    assert!(get("MPLYt_x", vec![]).is_none(), "sin tiempos");
+    assert!(get("UCx", vec![line("algo", 0, 1)]).is_none(), "sin letra");
+}

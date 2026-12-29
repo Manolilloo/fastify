@@ -236,7 +236,9 @@ La portada incrustada de una canción propia está en `http://cover.localhost/<i
 | `fix_reading` | `song`, `text`, `reading` (vacío quita la corrección) | La letra |
 | `device_delay` / `set_device_delay` | `device` / `device`, `ms` | Retraso propio de unos auriculares |
 
-La letra es `{ song, source, sync, language, instrumental, lines, offset_ms, chosen }`. `sync` mide lo que hay de verdad: `none` `line` `phrase` `word` `syllable`.
+La letra es `{ song, source, sync, guessed, language, instrumental, lines, offset_ms, chosen }`. `sync` mide lo que hay de verdad: `none` `line` `phrase` `word` `syllable`.
+`guessed` dice que los tiempos de `words` están calculados: la letra solo traía los de cada línea. No se guardan, y la interfaz los pinta con un borde suave.
+`source` es `lrclib`, `youtube` o la del archivo propio. Se busca en ese orden: archivo, LRCLIB con tiempos, YouTube Music, LRCLIB sin tiempos.
 Cada línea es `{ start_ms, end_ms, text, words: [{ text, start_ms, end_ms }], extra, reading }`, y `reading` es `{ latin, pieces: [{ text, latin, ruby: [{ base, reading }], corrected }] }`.
 
 Momento de una línea en la canción: `start_ms + offset_ms + retraso del dispositivo`.

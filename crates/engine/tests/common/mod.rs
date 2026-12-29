@@ -15,7 +15,7 @@ use mp_engine::{
 use mp_library::{Library, Opened};
 use mp_lyrics::lrclib::LrcLib;
 use mp_sources::{
-    AlbumHit, AlbumPage, ArtistPage, Catalog, Names, Playable, PlaylistPage, Resolver, SearchKind, SearchResults,
+    AlbumHit, AlbumPage, ArtistPage, Catalog, Names, Playable, PlaylistPage, Resolver, SearchKind, SearchResults, TimedLine,
     http::{Http, Request, Response},
 };
 use mp_sources::{gate::Gate, http::FakeHttp};
@@ -62,6 +62,8 @@ pub struct Net {
     pub artists: Mutex<HashMap<String, ArtistPage>>,
     pub artist_calls: Mutex<Vec<String>>,
     pub popular: Mutex<Vec<Track>>,
+    /// La letra que da YouTube.
+    pub lyrics: Mutex<Option<Vec<TimedLine>>>,
     /// Portada que sirve la red, y las que se han pedido.
     pub image: Mutex<Option<Vec<u8>>>,
     pub images: Mutex<Vec<String>>,
@@ -154,6 +156,10 @@ impl Catalog for Net {
         std::thread::sleep(*self.slow.lock().unwrap());
         self.check()?;
         Ok(self.native.lock().unwrap().clone().map(|a| Names { title: "Canción a".into(), artists: vec![a] }))
+    }
+    fn lyrics(&self, _: &str) -> Result<Option<Vec<TimedLine>>, SourceError> {
+        self.check()?;
+        Ok(self.lyrics.lock().unwrap().clone())
     }
     fn album(&self, id: &str) -> Result<AlbumPage, SourceError> {
         self.check()?;

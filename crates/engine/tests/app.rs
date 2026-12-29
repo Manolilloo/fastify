@@ -9,6 +9,7 @@ use mp_engine::{
     app::{App, Settings},
 };
 use mp_lyrics::Sync as Quality;
+use mp_sources::TimedLine;
 use mp_sources::{SearchKind, http::Fake};
 use serde_json::json;
 use std::{
@@ -228,6 +229,32 @@ fn lyrics_missing_or_offline() {
     let calls = t.web.calls.load(std::sync::atomic::Ordering::SeqCst);
     t.app.lyrics(id).unwrap();
     assert_eq!(t.web.calls.load(std::sync::atomic::Ordering::SeqCst), calls);
+}
+
+/// Sin letra en LRCLIB vale la de YouTube, y se ve que las palabras van a ojo.
+#[test]
+fn lyrics_from_youtube_when_there_are_no_others() {
+    let t = T::new("letra-youtube");
+    let line = |a: u32, b: u32, x: &str| TimedLine { start_ms: a, end_ms: b, text: x.into() };
+    t.web.set("/api/search", Fake::Reply(200, b"[]".to_vec()));
+    let ids = t.app.remember(&[track("a", "Canción a"), track("b", "Canción b")]).unwrap();
+    // La primera se da por perdida; la segunda, con YouTube sin contestar, no.
+    assert!(t.app.lyrics(ids[0]).unwrap().source.is_none());
+    *t.net.offline.lock().unwrap() = true;
+    assert_eq!(t.app.lyrics(ids[1]).unwrap_err().kind, ErrorKind::Offline);
+    *t.net.offline.lock().unwrap() = false;
+    *t.net.lyrics.lock().unwrap() =
+        Some(vec![line(0, 4000, ""), line(4000, 7000, "la luna sale despacio"), line(7000, 9000, "")]);
+    let v = t.app.lyrics(ids[1]).unwrap();
+    assert_eq!((v.source.as_deref(), v.sync, v.guessed), (Some("youtube"), Quality::Line, true));
+    let w = &v.lines[1].line.words;
+    assert_eq!((w.len(), w[0].start_ms), (4, 4000));
+    assert!(w[3].end_ms < 7000);
+    assert!(!t.app.lyrics_text(ids[1]).unwrap().contains("<00:04"), "lo calculado no se guarda como si fuera bueno");
+    // Y en las demás está para elegirla a mano.
+    let o = t.app.lyrics_options(ids[0], None, None).unwrap();
+    let v = t.app.choose_lyrics(ids[0], &o[0]).unwrap();
+    assert!(v.chosen && v.source.as_deref() == Some("youtube"));
 }
 
 #[test]

@@ -10,6 +10,7 @@ import "./styles/6-app.css";
 import "./styles/7-side.css";
 import "./styles/8-update.css";
 import "./styles/9-friends.css";
+import "./styles/11-letras.css";
 import "./styles/10-movil.css";
 import { phone } from "./lib/device";
 import { startPhone } from "./movil/movil";

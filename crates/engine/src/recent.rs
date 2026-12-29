@@ -3,7 +3,7 @@
 
 use mp_core::{SourceError, Track};
 use mp_library::Library;
-use mp_sources::{AlbumPage, ArtistPage, Catalog, Names, PlaylistPage, SearchKind, SearchResults};
+use mp_sources::{AlbumPage, ArtistPage, Catalog, Names, PlaylistPage, SearchKind, SearchResults, TimedLine};
 use serde::{Serialize, de::DeserializeOwned};
 use std::{
     collections::VecDeque,
@@ -105,6 +105,10 @@ impl Catalog for Recent {
     }
     fn names(&self, id: &str, lang: &str) -> Result<Option<Names>, SourceError> {
         self.catalog.names(id, lang)
+    }
+    fn lyrics(&self, id: &str) -> Result<Option<Vec<TimedLine>>, SourceError> {
+        // La guarda quien la pide, en la biblioteca.
+        self.catalog.lyrics(id)
     }
     fn popular(&self) -> Result<Vec<Track>, SourceError> {
         self.page("popular", DAY, || self.catalog.popular())

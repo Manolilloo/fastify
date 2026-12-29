@@ -10,7 +10,9 @@ export type Verse = { line: Line; lang?: string; segs: Seg[]; latin: string; sta
 
 export const words = $state({ view: null as Lyrics | null, busy: false, delay: 0, line: -1 });
 let verses = $state.raw<Verse[]>([]);
-export const lyric = { get verses() { return verses; }, get timed() { return !!words.view && words.view.sync !== "none" && verses.length > 0; } };
+export const lyric = { get verses() { return verses; }, get timed() { return !!words.view && words.view.sync !== "none" && verses.length > 0; },
+  /** Hasta dónde se puede seguir la voz dentro del verso: con tiempos de verdad, a ojo o nada. */
+  get fill(): "word" | "soft" | undefined { const v = words.view; return prefs.saver || !v || v.sync === "none" ? undefined : v.sync !== "line" ? "word" : v.guessed && prefs.guess ? "soft" : undefined; } };
 
 /** Si dos textos dicen lo mismo, sin mirar espacios ni diferencias sueltas («wo» y «o»). */
 function alike(a: string, b: string) {
@@ -123,6 +125,33 @@ export async function shift(by: number) {
   if (!v) return;
   v.offset_ms = Math.max(-20000, Math.min(20000, v.offset_ms + by));
   await api("lyrics_offset", { song: v.song, ms: v.offset_ms });
+}
+/** «Ahora empieza un verso». Un toque solo puede ser de varios versos: vale el desfase en el que encajan todos los toques y, si empatan, el más parecido al que había. */
+let taps: number[] = [], tapped = { song: 0, at: 0, from: 0 };
+/** Aparte y sin estado, para poder probarlo. `starts`: cuándo empieza cada verso. */
+export function fitTaps(starts: number[], taps: number[], from: number) {
+  const off = (p: number, o: number) => starts.reduce((m, s) => (Math.abs(p - s - o) < Math.abs(m) ? p - s - o : m), Infinity);
+  let best: number | null = null, cost = Infinity;
+  for (const p of taps) for (const s of starts) {
+    const o = p - s;
+    if (Math.abs(o - from) > 8000) continue;
+    const c = taps.reduce((n, q) => n + Math.min(900, Math.abs(off(q, o))), 0) / taps.length + Math.abs(o - from) * 0.03;
+    if (c < cost) [best, cost] = [o, c];
+  }
+  if (best == null) return null;
+  // Cada toque se adelanta o se atrasa un poco: vale el del medio.
+  const left = taps.map((p) => off(p, best!)).filter((d) => Math.abs(d) < 500).sort((a, b) => a - b);
+  return Math.round(best + (left[left.length >> 1] ?? 0));
+}
+export async function tapVerse() {
+  const v = words.view, p = position() - words.delay, now = Date.now();
+  if (!v) return;
+  if (tapped.song !== v.song || now - tapped.at > 30000) [taps, tapped] = [[], { song: v.song, at: now, from: v.offset_ms }];
+  tapped.at = now;
+  taps = [...taps, p].slice(-8);
+  const to = fitTaps(verses.filter((x) => x.line.text && x.start != null).map((x) => x.start!), taps, tapped.from);
+  if (to == null) { taps.pop(); return toast("No hay ningún verso cerca de este momento", { icon: "info" }); }
+  await shift(to - v.offset_ms);
 }
 export async function setDelay(ms: number) {
   words.delay = ms;

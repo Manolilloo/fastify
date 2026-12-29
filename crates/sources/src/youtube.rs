@@ -2,7 +2,7 @@
 //! No es una API pública: todo lo que se lee aquí puede cambiar sin aviso, así que nada se da por supuesto.
 
 use crate::{
-    AlbumHit, AlbumPage, ArtistHit, ArtistPage, Catalog, Names, PlaylistHit, PlaylistPage, SearchKind, SearchResults,
+    AlbumHit, AlbumPage, ArtistHit, ArtistPage, Catalog, Names, PlaylistHit, PlaylistPage, SearchKind, SearchResults, TimedLine,
     gate::{Gate, Pace},
     http::{Http, Request, check_status},
 };
@@ -41,9 +41,16 @@ impl YouTube {
         self.call_in("en", endpoint, body)
     }
 
-    fn call_in(&self, lang: &str, endpoint: &str, mut body: Value) -> Result<Value, SourceError> {
-        body["context"] =
-            json!({"client": {"clientName": "WEB_REMIX", "clientVersion": "1.20261215.01.00", "hl": lang, "gl": "ES"}});
+    fn call_in(&self, lang: &str, endpoint: &str, body: Value) -> Result<Value, SourceError> {
+        self.call_as(
+            json!({"clientName": "WEB_REMIX", "clientVersion": "1.20261215.01.00", "hl": lang, "gl": "ES"}),
+            endpoint,
+            body,
+        )
+    }
+
+    fn call_as(&self, client: Value, endpoint: &str, mut body: Value) -> Result<Value, SourceError> {
+        body["context"] = json!({ "client": client });
         let req = Request::post(format!("{BASE}{endpoint}?prettyPrint=false"), body.to_string().into_bytes())
             .header("Content-Type", "application/json")
             .header("Origin", "https://music.youtube.com")
@@ -205,6 +212,29 @@ impl Catalog for YouTube {
             .find_map(|c| c["navigationEndpoint"]["browseEndpoint"]["browseId"].as_str().filter(|b| b.starts_with("VL")))
             .ok_or_else(|| changed("las listas de éxitos no traen ninguna"))?;
         Ok(self.playlist(list)?.tracks)
+    }
+
+    fn lyrics(&self, id: &str) -> Result<Option<Vec<TimedLine>>, SourceError> {
+        let d = self.call("next", json!({"videoId": id}))?;
+        let mut tabs = Vec::new();
+        walk(&d, "browseId", &mut tabs);
+        let Some(page) = tabs.into_iter().filter_map(Value::as_str).find(|b| b.starts_with("MPLY")) else { return Ok(None) };
+        // La web solo da el texto; los tiempos se los da a la aplicación del móvil.
+        let client = json!({"clientName": "ANDROID_MUSIC", "clientVersion": "7.21.50", "hl": "en", "gl": "ES"});
+        let d = self.call_as(client, "browse", json!({"browseId": page}))?;
+        let ms = |v: &Value| v.as_str().and_then(|s| s.parse().ok()).or_else(|| v.as_u64().and_then(|n| u32::try_from(n).ok()));
+        let line = |l: &Value| {
+            let c = &l["cueRange"];
+            let text = l["lyricLine"].as_str()?.trim_matches(|c: char| c == '♪' || c.is_whitespace()).to_string();
+            Some(TimedLine {
+                start_ms: ms(&c["startTimeMilliseconds"])?,
+                end_ms: ms(&c["endTimeMilliseconds"]).unwrap_or(0),
+                text,
+            })
+        };
+        let lines: Vec<TimedLine> =
+            first(&d, "timedLyricsData").and_then(Value::as_array).into_iter().flatten().filter_map(line).collect();
+        Ok(Some(lines).filter(|l| l.iter().any(|l| !l.text.is_empty())))
     }
 
     fn names(&self, id: &str, lang: &str) -> Result<Option<Names>, SourceError> {

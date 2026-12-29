@@ -5,6 +5,7 @@ pub mod japanese;
 pub mod korean;
 pub mod lrclib;
 pub mod model;
+pub mod pace;
 pub mod reading;
 
 pub use model::{Line, Lyrics, Sync, Word};

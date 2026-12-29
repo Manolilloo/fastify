@@ -54,7 +54,7 @@ export type Info = { version: string; ytdlp: { Ok?: string; Err?: string }; audi
 export type Word = { text: string; start_ms: number; end_ms: number };
 export type Piece = { text: string; latin: string; ruby: { base: string; reading: string | null }[]; corrected: boolean };
 export type Line = { start_ms: number | null; end_ms: number | null; text: string; words: Word[]; extra: string | null; reading: { pieces: Piece[]; latin: string } | null };
-export type Lyrics = { song: number; source: string | null; sync: "none" | "line" | "phrase" | "word" | "syllable"; language: string | null; instrumental: boolean; lines: Line[]; offset_ms: number; chosen: boolean };
+export type Lyrics = { song: number; source: string | null; sync: "none" | "line" | "phrase" | "word" | "syllable"; guessed: boolean; language: string | null; instrumental: boolean; lines: Line[]; offset_ms: number; chosen: boolean };
 export type LyricsOption = { id: string; title: string; artist: string; album: string | null; duration_ms: number | null; trusted: boolean; lyrics: { sync: Lyrics["sync"]; lines: Line[] } };
 
 export type Progress = { playlist: number; name: string; total: number; pending: number; added: number; review: number; missing: number };

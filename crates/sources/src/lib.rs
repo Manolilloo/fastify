@@ -124,6 +124,10 @@ pub trait Catalog: Send + Sync {
     fn names(&self, _id: &str, _lang: &str) -> Result<Option<Names>, SourceError> {
         Ok(None)
     }
+    /// La letra de esa misma grabación, con el tiempo de cada línea. `None`: no la tiene o no trae tiempos.
+    fn lyrics(&self, _id: &str) -> Result<Option<Vec<TimedLine>>, SourceError> {
+        Ok(None)
+    }
     /// Canciones que pegan con otra, sin contarla a ella.
     fn related(&self, _id: &str) -> Result<Vec<Track>, SourceError> {
         Ok(Vec::new())
@@ -132,6 +136,14 @@ pub trait Catalog: Send + Sync {
     fn popular(&self) -> Result<Vec<Track>, SourceError> {
         Ok(Vec::new())
     }
+}
+
+/// Un verso. Vacío: de ahí al siguiente no canta nadie.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TimedLine {
+    pub start_ms: u32,
+    pub end_ms: u32,
+    pub text: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

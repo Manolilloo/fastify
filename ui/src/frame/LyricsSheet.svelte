@@ -38,7 +38,7 @@
     <div class="opciones" aria-busy={busy}>
       {#each found as o (o.id)}
         <button class="opcion" onclick={() => use(o)}>
-          <b class="corta">{o.title}</b><small>{o.artist}{o.duration_ms ? `, ${time(o.duration_ms)}` : ""}, {SYNC[o.lyrics.sync]}{o.trusted ? "" : ". Puede no ser la misma"}</small>
+          <b class="corta">{o.title}</b><small>{o.artist}{o.duration_ms ? `, ${time(o.duration_ms)}` : ""}, {SYNC[o.lyrics.sync]}{o.id.startsWith("youtube:") ? ", de YouTube Music" : ""}{o.trusted ? "" : ". Puede no ser la misma"}</small>
           <span lang={undefined}>{o.lyrics.lines.map((l) => l.text).filter(Boolean).slice(0, 3).join(" / ")}</span>
         </button>
       {:else}<p>{busy ? "Buscando letras…" : "No aparece ninguna. Prueba con otro título o borra el artista."}</p>{/each}

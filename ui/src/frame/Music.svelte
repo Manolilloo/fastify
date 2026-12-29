@@ -8,7 +8,9 @@
   import { follow, langOf, lyric, lyricTime, seekVerse, sung, until, words } from "../lib/lyrics.svelte";
   import { calm, enter, ghost, onframe, paint } from "../lib/motion";
   import { ui } from "../lib/nav.svelte";
+  import { Ball, light, palsOf, starts, type Pal } from "../lib/sing";
   import { turn } from "../lib/player";
+  import type { Entry } from "../lib/looks";
   import { prefs } from "../lib/prefs.svelte";
   import { side } from "../lib/side.svelte";
   import { measure, setStage, stage } from "../lib/stage.svelte";
@@ -46,27 +48,32 @@
   /** El verso que está puesto. Se busca por su número y no con «bind:this»: mientras uno sale y otro entra, esa referencia se perdía y el verso dejaba de encenderse. Si aún no ha llegado, nada: así el que se va no se apaga. */
   const spoken = (line: number) => [...said.children].findLast((e) => (e as HTMLElement).dataset.n === String(line)) as HTMLElement | undefined;
   /* qué línea toca y cuánto se ha cantado de ella */
-  $effect(() => { app.player?.clock; words.view; words.delay; mode; return onframe((p) => {
+  $effect(() => { app.player?.clock; words.view; words.delay; mode; prefs.roman; prefs.look; prefs.size; prefs.bounce; sized; live = null; return onframe((p) => {
     follow(p);
-    if (!ui.music || flat) return;
+    if (!ui.music || !fill) return;
     const v = lyric.verses[words.line], at = mode === "una" ? spoken(words.line) : mode === "toda" ? (roll?.children[words.line] as HTMLElement) : null;
     if (!v || !at) return;
-    const c = sung(v, lyricTime(p));
-    for (const e of at.querySelectorAll<HTMLElement>(".pal")) {
-      const a = +e.dataset.a!, f = Math.max(0, Math.min(1, (c - a) / (+e.dataset.b! - a))).toFixed(3);
-      if (e.dataset.f === f) continue;
-      e.dataset.f = f;
-      (e.firstElementChild as HTMLElement).style.setProperty("--f", f);
-      e.classList.toggle("canta", +f > 0 && +f < 1);
+    // Las palabras se buscan una vez por verso, no en cada fotograma.
+    if (live?.at !== at || !live.pals[0]?.el.isConnected) {
+      live = { at, pals: palsOf(at), ball: null };
     }
+    // La pelota la pone Svelte un instante después de cambiar de verso: se espera a que esté.
+    if (!live.ball && prefs.look === "pelota" && !calm()) {
+      const dot = at.querySelector<HTMLElement>(".bola");
+      if (dot) live.ball = new Ball(dot, live.pals, starts(live.pals, v.line.words), parseFloat(getComputedStyle(at).fontSize), prefs.bounce);
+    }
+    const now = lyricTime(p);
+    light(live.pals, sung(v, now), fill === "soft" ? 2 : 0);
+    live.ball?.at(now);
   }); });
+  let live: { at: HTMLElement; pals: Pal[]; ball: Ball | null } | null = null;
   // Una línea sin tiempos dentro se enciende entera.
-  const flat = $derived(prefs.saver || !words.view || words.view.sync === "line" || words.view.sync === "none");
+  const fill = $derived(lyric.fill);
 
   /* letra completa: rueda hasta el verso; con la rueda del ratón se mira libre un rato */
   let ys = $state.raw<number[]>([]), y = $state(0), free = $state(false), still = $state(true), sized = $state(0), timer = 0;
   $effect(() => {
-    lyric.verses; mode; prefs.size; prefs.face; prefs.furigana; prefs.roman; prefs.align; prefs.scale; sized;
+    lyric.verses; mode; prefs.size; prefs.face; prefs.furigana; prefs.roman; prefs.align; prefs.scale; prefs.look; prefs.follow; sized;
     if (mode !== "toda" || !roll) return;
     const h = all.clientHeight;
     ys = ([...roll.children] as HTMLElement[]).map((v) => v.offsetTop + v.offsetHeight / 2 - h * 0.46);
@@ -146,7 +153,11 @@
   }
 
   /* el verso que sale se desvanece hacia arriba mientras entran las palabras del siguiente */
-  const leave = (_: Element) => ({ duration: calm() ? 90 : 300, css: (k: number, u: number) => (calm() ? `opacity:${k}` : `opacity:${k * k};${phone ? "" : `filter:blur(${u * 10}px);`}transform:translateY(${-u * 1.6}rem) scale(${1 - u * 0.04})`) });
+  const OUT: Record<Entry, (u: number) => string> = {
+    palabra: (u) => `transform:translateY(${-u * 1.6}rem) scale(${1 - u * 0.04})`, sube: (u) => `transform:translateY(${-u * 3}rem) rotate(${-u * 1.5}deg)`, caida: (u) => `transform:translateY(${u * u * 5}rem) rotate(${u * 2}deg)`,
+    zoom: (u) => `transform:scale(${1 + u * 0.35})`, giro: (u) => `transform-origin:50% 0;transform:perspective(40rem) rotateX(${u * 80}deg)`, cruce: (u) => `transform:translateX(${-u * 5}rem)`, niebla: (u) => `transform:scale(${1 + u * 0.05})`,
+  };
+  const leave = (_: Element) => ({ duration: calm() ? 90 : ["zoom", "giro", "cruce", "niebla"].includes(prefs.entry) ? 190 : 300, css: (k: number, u: number) => (calm() ? `opacity:${k}` : `opacity:${k * k};${phone ? "" : `filter:blur(${u * (prefs.entry === "niebla" ? 18 : 8)}px);`}${OUT[prefs.entry](u)}`) });
   const verse = $derived(lyric.timed ? lyric.verses[words.line] : undefined);
   const which = $derived(`${t?.id}:${verse ? words.line : "inicio"}`);
 
@@ -158,7 +169,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<section id="musica" class={{ ve: stage.seen }} aria-label="Modo cine" inert={!ui.music}>
+<section id="musica" data-estilo={prefs.look} class={{ ve: stage.seen }} aria-label="Modo cine" inert={!ui.music}>
   <div class="hueco" bind:this={place}></div>
   {#if t && !phone}
     {#key t.id}
@@ -172,8 +183,8 @@
   <div class="dicho" bind:this={said}>
     {#if mode === "una" && t && stage.seen}
       {#key which}{const n = untrack(() => words.line)}
-        <div class={["verso entra", { aire: (verse?.line.text.length ?? 0) > 62 }]} data-sync={flat ? "line" : "word"} lang={verse && langOf(verse)} data-n={n} out:leave {@attach fit}>
-          {#if verse?.line.text}<Verse v={verse} />{:else}<Rest start={verse?.start ?? 0} end={verse ? until(words.line) : (lyric.verses[0]?.start ?? 0)} />{/if}
+        <div class={["verso entra vivo", { aire: (verse?.line.text.length ?? 0) > 62 }]} data-fill={fill} lang={verse && langOf(verse)} data-n={n} out:leave {@attach fit}>
+          {#if verse?.line.text}<Verse v={verse} />{@render ball()}{:else}<Rest start={verse?.start ?? 0} end={verse ? until(words.line) : (lyric.verses[0]?.start ?? 0)} />{/if}
         </div>
       {/key}
     {/if}
@@ -182,8 +193,8 @@
     <div class={["rollo", { suelto: free, quieta: still || !stage.seen }]} style:--y={y.toFixed(1)} bind:this={roll}>
       {#if mode === "toda" && t}
         {#each lyric.verses as v, i}{const d = $derived(i - words.line)}
-          <button class={["verso", { act: d === 0, ido: d < 0, lejos: Math.abs(d) > 14 }]} style="--k:{Math.max(0, Math.min(9, d + 1))};--b:{Math.min(4, Math.max(0, Math.abs(d) - 1))}" data-sync={flat ? "line" : "word"} lang={langOf(v)} onclick={() => { release(); seekVerse(v); }}>
-            {#if v.line.text}<Verse {v} />{:else}<Rest start={v.start ?? 0} end={until(i)} />{/if}
+          <button class={["verso", { act: d === 0, vivo: d === 0, ido: d < 0, lejos: Math.abs(d) > 14 }]} style="--k:{Math.max(0, Math.min(9, d + 1))};--b:{Math.min(4, Math.max(0, Math.abs(d) - 1))};--d:{Math.max(-5, Math.min(5, d))}" data-fill={fill} lang={langOf(v)} onclick={() => { release(); seekVerse(v); }}>
+            {#if v.line.text}<Verse {v} />{#if d === 0}{@render ball()}{/if}{:else}<Rest start={v.start ?? 0} end={until(i)} />{/if}
           </button>
         {/each}
       {/if}
@@ -195,6 +206,7 @@
     <CineOptions />
   {/if}
 </section>
+{#snippet ball()}{#if fill && prefs.look === "pelota"}<i class="bola"></i>{/if}{/snippet}
 <div id="viajera" aria-hidden="true" bind:this={traveller}>
   <div class="foto">{#if t}{#key t.id}<div class="naipe" in:flip={{}} out:flip={{ out: true }}><Cover src={coverOf(t, true)} name={t.title} lazy={false} fine={phone} /><Clip song={t.id} on={(phone ? stage.seen : ui.music) && !disc} /></div>{/key}{/if}</div>
 </div>

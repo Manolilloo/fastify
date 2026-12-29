@@ -94,7 +94,7 @@ export function followMusic() {
   // Palabra a palabra hacen falta 60 por segundo; verso a verso, 20; para la barra sola, 5.
   $effect(() => {
     const read = lyric.timed && (ui.mini || (ui.music && stage.mode !== "nada"));
-    pace(!read ? 200 : ui.mini || prefs.saver || words.view?.sync === "line" ? 50 : phone ? 32 : 10);
+    pace(!read ? 200 : ui.mini || prefs.saver || !lyric.fill ? 50 : phone ? 32 : 10);
   });
 }
 /** La barra es el asa: un toque la abre; al arrastrar va pegada al ratón y al soltar conserva la velocidad. */

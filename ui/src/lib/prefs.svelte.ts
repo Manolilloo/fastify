@@ -1,5 +1,6 @@
 // Lo que cada uno personaliza. Se guarda en este ordenador y se aplica en todas partes a la vez.
 import { phone } from "./device";
+import { spring, type Entry, type Follow, type Look } from "./looks";
 
 const DEFAULTS = {
   v: 5,
@@ -12,6 +13,10 @@ const DEFAULTS = {
   /** En el móvil, cómo se ve la letra cuando se enciende. */
   verse: "una" as "una" | "toda",
   lyrics: (phone ? "una" : "toda") as "nada" | "una" | "toda", face: "normal" as "normal" | "ancha" | "serifa", size: 1, align: "centro" as "izquierda" | "centro",
+  /** Cómo se enciende cada palabra, cómo se pasa de verso, cómo entran y cuánto rebota todo, de 0 a 2. */
+  look: (phone ? "barrido" : "rebote") as Look, follow: (phone ? "cascada" : "muelle") as Follow, entry: "palabra" as Entry, bounce: 1, ink: "blanca" as "blanca" | "portada",
+  /** Repartir el verso entre sus palabras cuando la letra solo dice cuándo empieza. */
+  guess: !phone,
   /** Cómo suena el japonés y el coreano: debajo, sola (sin su escritura) o nada. */
   roman: "debajo" as "debajo" | "sola" | "no", furigana: true, soft: !phone, breathe: true,
   /** Sin letra, o con ella quitada: un vinilo girando o la tarjeta. Y el videoclip mudo dentro de la tarjeta. */
@@ -65,7 +70,9 @@ export function applyPrefs() {
   });
   $effect.pre(fit);
   $effect(() => {
-    Object.assign(root.dataset, { mov: prefs.motion, tipo: prefs.face, densidad: prefs.density, caja: prefs.search, alinea: prefs.align, roman: prefs.roman, fondo: prefs.back });
+    Object.assign(root.dataset, { mov: prefs.motion, tipo: prefs.face, densidad: prefs.density, caja: prefs.search, alinea: prefs.align, roman: prefs.roman, fondo: prefs.back, sigue: prefs.follow, entra: prefs.entry, tinta: prefs.ink });
+    root.style.setProperty("--bote", String(prefs.bounce));
+    root.style.setProperty("--muelle", spring(prefs.motion === "expresivo" ? prefs.bounce * 1.25 : prefs.bounce));
     root.style.setProperty("--velo", String(prefs.veil));
     root.style.setProperty("--cantada", String(prefs.size));
     root.style.setProperty("--redondo", String(prefs.corners));

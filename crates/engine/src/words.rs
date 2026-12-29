@@ -1,4 +1,4 @@
-//! La letra de cada canción: la guardada, la del archivo o la de LRCLIB, con su lectura.
+//! La letra de cada canción: la guardada, la del archivo, la de LRCLIB o la de YouTube Music, con su lectura.
 
 use crate::engine::wanted;
 use mp_core::{ErrorKind, SourceError};
@@ -7,6 +7,7 @@ use mp_lyrics::{
     Line, Lyrics, Sync,
     format::{parse_lrc, parse_lyricsfile, to_lrc},
     lrclib::{Candidate, LrcLib},
+    pace::spread,
     reading::{LineReading, read_line},
 };
 use mp_sources::Catalog;
@@ -19,6 +20,11 @@ use std::{
 
 /// Si no había letra, se vuelve a mirar a las dos semanas.
 const TRY_AGAIN: i64 = 14 * 24 * 3600;
+/// Si LRCLIB no contestaba y se puso la de YouTube, al día siguiente se vuelve a mirar si la hay mejor.
+const PROVISIONAL: i64 = 24 * 3600;
+/// Marca de que ya se ha mirado en todas partes.
+const EVERYWHERE: &str = "todas";
+const OFFICIAL: &str = "youtube:";
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct ViewLine {
@@ -31,9 +37,11 @@ pub struct ViewLine {
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct LyricsView {
     pub song: i64,
-    /// `lrclib`, `archivo` o `mano`. Vacío: no hay letra.
+    /// `lrclib`, `youtube`, `archivo` o `mano`. Vacío: no hay letra.
     pub source: Option<String>,
     pub sync: Sync,
+    /// Los tiempos por palabra son un cálculo nuestro: la letra solo trae los de cada línea.
+    pub guessed: bool,
     pub language: Option<String>,
     pub instrumental: bool,
     pub lines: Vec<ViewLine>,
@@ -70,7 +78,16 @@ impl Words {
     fn known(&self, song: i64) -> Result<Option<StoredLyrics>, SourceError> {
         let now = mp_audio::player::Clock::now_ms() as i64 / 1000;
         let s = self.lib.lyrics(song)?;
-        Ok(s.filter(|s| s.chosen || s.lyrics.is_some() || now - s.fetched_at < TRY_AGAIN))
+        let age = |s: &StoredLyrics| now - s.fetched_at;
+        Ok(s.filter(|s| {
+            s.chosen
+                || match (&s.lyrics, &s.ext_id) {
+                    (Some(_), None) if s.source == "youtube" => age(s) < PROVISIONAL,
+                    (Some(_), _) => true,
+                    // Las que se dieron por perdidas antes de mirar también en YouTube se vuelven a buscar.
+                    (None, ext) => ext.as_deref() == Some(EVERYWHERE) && age(s) < TRY_AGAIN,
+                }
+        }))
     }
 
     fn song(&self, id: i64) -> Result<Song, SourceError> {
@@ -106,12 +123,39 @@ impl Words {
                 return self.lib.set_lyrics(id, "archivo", None, Some(&l), false).map_err(Into::into);
             }
         }
-        let found = self.find(&song, true)?;
-        match found.iter().find(|c| c.trusted) {
-            Some(c) => self.lib.set_lyrics(id, "lrclib", Some(&c.id), Some(&c.lyrics), false),
-            None => self.lib.set_lyrics(id, "ninguna", None, None, false),
+        let found = self.find(&song, true);
+        let best = found.as_ref().ok().and_then(|f| f.iter().find(|c| c.trusted));
+        let good = best.is_some_and(|c| c.lyrics.sync > Sync::None || c.lyrics.instrumental);
+        // Lo de YouTube no trae tiempos por palabra, pero está hecho para esta misma grabación.
+        let official = if good { Ok(None) } else { self.official(&song) };
+        if let Ok(Some((video, l))) = &official {
+            return self.lib.set_lyrics(id, "youtube", found.is_ok().then_some(video), Some(l), false).map_err(Into::into);
         }
-        .map_err(Into::into)
+        if let Some(c) = best {
+            return self.lib.set_lyrics(id, "lrclib", Some(&c.id), Some(&c.lyrics), false).map_err(Into::into);
+        }
+        found?;
+        // Sin poder preguntar no se da por «sin letra».
+        if let Err(e) = official
+            && e.kind.retryable()
+        {
+            return Err(e);
+        }
+        self.lib.set_lyrics(id, "ninguna", Some(EVERYWHERE), None, false).map_err(Into::into)
+    }
+
+    /// La letra que da YouTube Music para ese vídeo, si la tiene con tiempos.
+    fn official(&self, song: &Song) -> Result<Option<(String, Lyrics)>, SourceError> {
+        let Some(video) = song.sources.iter().find(|s| s.source == "youtube").map(|s| s.id.clone()) else { return Ok(None) };
+        let Some(lines) = self.catalog.lyrics(&video)? else { return Ok(None) };
+        let line = |l: mp_sources::TimedLine| Line {
+            start_ms: Some(l.start_ms),
+            end_ms: Some(l.end_ms),
+            text: l.text,
+            ..Default::default()
+        };
+        let l = Lyrics { lines: lines.into_iter().map(line).collect(), ..Default::default() }.finish();
+        Ok(Some((video, l)).filter(|(_, l)| l.sync > Sync::None))
     }
 
     /// `strict`: si no se puede preguntar el nombre original, falla en vez de dar la canción por «sin letra».
@@ -137,16 +181,18 @@ impl Words {
     fn view(&self, id: i64) -> Result<LyricsView, SourceError> {
         let offset_ms = self.lib.lyrics_offset(id)?;
         let stored = self.lib.lyrics(id)?;
-        let Some((s, l)) = stored.and_then(|mut s| s.lyrics.take().map(|l| (s, l))) else {
+        let Some((s, mut l)) = stored.and_then(|mut s| s.lyrics.take().map(|l| (s, l))) else {
             return Ok(LyricsView { song: id, offset_ms, ..Default::default() });
         };
         let fixes = self.lib.reading_fixes(id)?;
+        let guessed = spread(&mut l);
         let lines =
             l.lines.into_iter().map(|line| ViewLine { reading: read_line(&line.text, l.language.as_deref(), &fixes), line });
         Ok(LyricsView {
             song: id,
             source: Some(s.source),
             sync: l.sync,
+            guessed,
             language: l.language.clone(),
             instrumental: l.instrumental,
             lines: lines.collect(),
@@ -160,7 +206,26 @@ impl Words {
     pub fn options(&self, id: i64, title: Option<&str>, artist: Option<&str>) -> Result<Vec<Candidate>, SourceError> {
         let song = self.song(id)?;
         if title.is_none() && artist.is_none() {
-            return self.find(&song, false);
+            let found = self.find(&song, false);
+            // La de YouTube va detrás de las seguras. Si no se puede preguntar, no pasa nada: solo es una opción más.
+            let Ok(Some((video, lyrics))) = self.official(&song) else { return found };
+            let mut all = found.unwrap_or_default();
+            let at = all.iter().position(|c| !c.trusted).unwrap_or(all.len());
+            let artist = song.artists.iter().map(|a| a.name.as_str()).collect::<Vec<_>>().join(", ");
+            all.insert(
+                at,
+                Candidate {
+                    id: format!("{OFFICIAL}{video}"),
+                    title: song.title.clone(),
+                    artist,
+                    album: None,
+                    duration_ms: song.duration_ms,
+                    score: 1.0,
+                    trusted: true,
+                    lyrics,
+                },
+            );
+            return Ok(all);
         }
         let mut w = wanted(&song);
         if let Some(t) = title.filter(|t| !t.trim().is_empty()) {
@@ -173,7 +238,8 @@ impl Words {
     }
 
     pub fn choose(&self, id: i64, c: &Candidate) -> Result<LyricsView, SourceError> {
-        self.lib.set_lyrics(id, "lrclib", Some(&c.id), Some(&c.lyrics), true)?;
+        let (source, ext) = c.id.strip_prefix(OFFICIAL).map_or(("lrclib", c.id.as_str()), |v| ("youtube", v));
+        self.lib.set_lyrics(id, source, Some(ext), Some(&c.lyrics), true)?;
         self.view(id)
     }
 

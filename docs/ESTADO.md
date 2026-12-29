@@ -70,6 +70,12 @@ Lista de prueba: [100 canciones](../pruebas/lista-100.csv) sacadas de listas pú
 | Dos horas seguidas con sonido (121 minutos, 30 canciones) | 0 cortes y 1 ms entre canciones. El único hueco mayor, 0,86 s antes de la primera, es de la propia prueba: pregunta la versión de yt-dlp antes de poner música |
 | Letras en LRCLIB, con los nombres que da YouTube | 91 de 100 seguras (88 con tiempos y 3 sin ellos), 9 sin letra segura |
 | Buscar una canción | 0,35 s de media |
+| Letras con tiempos en YouTube Music (29-12-2026) | 33 de 34 canciones pedidas. Se usa cuando LRCLIB no tiene letra segura con tiempos |
+| Palabras calculadas, cuando la letra solo trae el tiempo de cada línea | Error de 0,18 s de mediana y 69 % a menos de 0,3 s, en 19 canciones con tiempos reales. A partes iguales eran 0,28 s y 52 % |
+| Ajustar la letra al oído (simulado, con un pulso de ±0,12 s) | Acierta el 48 % con un toque, el 91 % con dos y el 99 % con tres |
+| Los 15 estilos de letra a 1280×800 | Unos 157 fotogramas por segundo y 42-48 % de un núcleo con letra y fondo |
+
+Probado y descartado para las palabras: alinear por el sonido sin modelo de voz (0,22-0,26 s, peor que el cálculo) y la base de AMLL (2 de 60 canciones).
 
 | Consumo, sumando WebView2 | Medido | Objetivo |
 |---|---|---|
@@ -200,6 +206,23 @@ Solo con piezas de mentira, en las pruebas automáticas: vídeo borrado y su rep
 - Las canciones añadidas a una lista después de descargarla no se descargan solas: hay que volver a pulsar «Descargar todas».
 - Si yt-dlp caduca, las descargas esperan; lo actualiza la app al poner una canción o una vez al día.
 - En «sonando ahora» de Windows, la app compilada desde el proyecto no sale con su nombre. La instalada debería: falta comprobarlo instalándola.
+
+## Memoria (29-12-2026)
+
+La app y su motor web juntos, 1280×800, con el mismo recorrido, un videoclip local de 720 y sin tocar el aspecto. «Privada» es la columna del Administrador de tareas; «reservada», toda la que pide.
+
+| Momento | Antes: privada / reservada | Ahora: privada / reservada |
+|---|---|---|
+| Inicio | 266 / 553 MB | 212 / 505 MB |
+| Modo cine con vídeo | 431 / 718 MB | 347 / 625 MB |
+| Pico tras entrar y salir cinco veces | 667 / 1.268 MB | 511 / 1.106 MB |
+| Y 12 s después | 552 / 871 MB | 396 / 676 MB |
+
+- El motor web recoge su basura antes (`--js-flags` en [memory.rs](../src-tauri/src/memory.rs)). Con la letra y el vídeo en marcha, 165 fotogramas por segundo antes y ahora.
+- Minimizada seguía dibujando: 71 % de un núcleo. Ahora, entre el 2 y el 3 %, y al volver está lista en unos 10 ms.
+- Descartado, pedir memoria «baja» cada poco con la ventana a la vista: en Inicio el Administrador de tareas enseñaba 117 MB, pero la reservada no bajaba. Windows solo la apartaba.
+- Descartado, el videoclip a 480: unos 35 MB menos y se vería peor con la ventana grande.
+- Descartado, la gráfica dentro del proceso principal: unos 50 MB menos, pero un fallo gráfico tumbaría la app.
 
 ## Qué falta del usuario
 
