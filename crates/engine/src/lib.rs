@@ -12,6 +12,8 @@ pub mod event;
 pub mod groups;
 pub mod home;
 pub mod importer;
+mod machine;
+mod pack;
 pub mod painter;
 pub mod queue;
 pub mod radio;

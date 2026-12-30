@@ -6,7 +6,7 @@ use mp_core::ErrorKind;
 use mp_engine::{
     Event,
     ear::{Ear, EarState},
-    words::{EAR, Words},
+    words::{EAR, FINE, Words},
 };
 use mp_library::Library;
 use mp_lyrics::{Line, Lyrics, Sync as Quality, Word, format::parse_lrc, lrclib::LrcLib};
@@ -137,6 +137,31 @@ fn the_shift_is_shown_while_the_rest_is_heard() {
 }
 
 #[test]
+fn the_fine_ear_goes_after_the_light_one_and_over_it() {
+    let (lib, w, id) = words();
+    lib.set_setting(EAR, &true).unwrap();
+    assert!(w.to_refine(id).unwrap().is_none(), "primero, el ligero");
+    let (l, _) = w.to_hear(id).unwrap().unwrap();
+    w.heard(id, &l, Some(heard(&l)), 0).unwrap();
+    let (raw, offset, was) = w.to_refine(id).unwrap().unwrap();
+    assert_eq!((&raw, offset, was.unwrap().lines[0].start_ms), (&l, 0, Some(1200)));
+    let mut better = heard(&l);
+    better.lines[0].start_ms = Some(1100);
+    better.lines[0].words[0].start_ms = 1100;
+    assert!(w.refined(id, &l, Some(better), 0).unwrap() && w.to_refine(id).unwrap().is_none());
+    let start = || w.get(id).unwrap().lines[0].line.start_ms;
+    assert_eq!(start(), Some(1200), "apagado, no se usa");
+    lib.set_setting(FINE, &true).unwrap();
+    assert_eq!((start(), w.get(id).unwrap().heard), (Some(1100), true));
+    lib.set_setting(EAR, &false).unwrap();
+    assert_eq!(start(), Some(1000), "sin oído, la letra tal cual");
+    // Si no mejora, queda lo del ligero y no se repite.
+    lib.set_setting(EAR, &true).unwrap();
+    assert!(!w.refined(id, &l, None, 0).unwrap() && w.to_refine(id).unwrap().is_none());
+    assert_eq!(start(), Some(1200));
+}
+
+#[test]
 fn a_failed_download_says_so_and_can_be_repeated() {
     let (lib, w, _) = words();
     let d = dir("oido");
@@ -161,11 +186,34 @@ fn a_failed_download_says_so_and_can_be_repeated() {
     ear.set(true).unwrap();
     wait("sin red", EarState::Failed);
     assert!(ear.view().problem.is_some());
-    web.set("ggml", Fake::Reply(200, vec![1; 5000]));
+    web.set("ggml", Fake::Reply(200, vec![1; 32_152_673]));
     ear.set(true).unwrap();
     assert_eq!(ear.view().state, EarState::Downloading);
     wait("otra cosa", EarState::Failed);
     assert_eq!(std::fs::read_dir(d.join("oido")).unwrap().count(), 0, "lo que no es no se queda");
+    // Lo del fino pesa alrededor de 1 GB y no se baja si no se pide.
+    let f = ear.view().fine;
+    assert!((900..1300).contains(&f.size_mb) && (f.kept_mb, f.on, f.state) == (0, false, EarState::Off));
+    if f.available {
+        web.set("maxima-precision", Fake::Fail(ErrorKind::Offline));
+        ear.set_fine(true).unwrap();
+        assert_eq!((ear.view().fine.on, ear.view().fine.state), (true, EarState::Downloading));
+        // Empieza aunque no haya nada en la cola, y si no hay red lo dice.
+        let t = Instant::now();
+        while ear.view().fine.state != EarState::Failed {
+            assert!(t.elapsed() < Duration::from_secs(8), "{:?}", ear.view());
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        // Pararla y seguirla de golpe no es un fallo.
+        ear.set_fine(true).unwrap();
+        ear.set_fine(false).unwrap();
+        ear.set_fine(true).unwrap();
+        assert_eq!(ear.view().fine.state, EarState::Downloading);
+        ear.forget_fine().unwrap();
+        assert!(!ear.view().fine.on && !d.join("oido/fino").exists());
+    } else {
+        assert!(ear.set_fine(true).is_err());
+    }
     ear.set(false).unwrap();
     assert_eq!((ear.view().on, ear.view().state), (false, EarState::Off));
     assert!(events.lock().unwrap().iter().any(|e| matches!(e, Event::Ear)));

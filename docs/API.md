@@ -233,8 +233,10 @@ La portada incrustada de una canción propia está en `http://cover.localhost/<i
 | `write_lyrics` | `song`, `text`: LRC o sin tiempos; vacío, ninguna | La letra |
 | `reset_lyrics` | `song` | La automática otra vez |
 | `lyrics_offset` | `song`, `ms` | |
-| `ear` | | `{ available, on, state, percent, problem }`. `state`: `off` `downloading` `ready` `failed`. `available` es falso en el móvil y en procesadores sin AVX2 |
+| `ear` | | `{ available, on, state, percent, problem, fine }`. `state`: `off` `downloading` `ready` `failed`. `available` es falso en el móvil y en procesadores sin AVX2 |
 | `set_ear` | `on` | Lo mismo. Escucha en este ordenador lo que suena y lo siguiente, y la letra pasa a traer medido el tiempo de cada palabra. La primera vez baja el modelo, de 31 MB |
+| `set_ear_fine` | `on` | Lo mismo. «Máxima precisión»: aparta antes la voz de la música, en la gráfica. Necesita `ear` encendido. En `fine`: `{ available, gpu, gpu_gb, on, state, percent, problem, size_mb, kept_mb, song, waiting }`; `available` pide una gráfica de 6 GB, `song` es la que está afinando y `waiting` dice que hay canciones esperando a que se cierre un juego. Apagarla a media descarga la para, y al volver sigue por donde iba |
+| `forget_ear_fine` | | Lo mismo. La apaga y borra lo descargado |
 | `fix_reading` | `song`, `text`, `reading` (vacío quita la corrección) | La letra |
 | `device_delay` / `set_device_delay` | `device` / `device`, `ms` | Retraso propio de unos auriculares |
 

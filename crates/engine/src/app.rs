@@ -893,6 +893,16 @@ impl App {
         e.set(on)?;
         Ok(e.view())
     }
+    pub fn set_ear_fine(&self, on: bool) -> Result<EarView> {
+        let e = self.ear.get().ok_or_else(|| bad("este ordenador no puede escuchar las canciones"))?;
+        e.set_fine(on)?;
+        Ok(e.view())
+    }
+    pub fn forget_ear_fine(&self) -> Result<EarView> {
+        let e = self.ear.get().ok_or_else(|| bad("este ordenador no puede escuchar las canciones"))?;
+        e.forget_fine()?;
+        Ok(e.view())
+    }
     pub fn lyrics_options(&self, song: i64, title: Option<&str>, artist: Option<&str>) -> Result<Vec<Candidate>> {
         self.words.options(song, title, artist)
     }

@@ -23,6 +23,7 @@
   import Slider from "../parts/Slider.svelte";
   import Switch from "../parts/Switch.svelte";
   import Tabs from "../parts/Tabs.svelte";
+  import FineEar from "../frame/FineEar.svelte";
   import LyricsStyle from "../frame/LyricsStyle.svelte";
   import AddFolder from "./AddFolder.svelte";
   import { untrack, type Snippet } from "svelte";
@@ -132,7 +133,7 @@
       {#snippet clip()}<Switch on={prefs.clip} label="Videoclip en la tarjeta" onset={set("clip")} />{/snippet}{@render row("Videoclip en la tarjeta", "Mudo, si el artista tiene uno. Gasta unos 5 MB por minuto de vídeo, y con Bajo consumo no se pone.", clip)}
       {#snippet roman()}<Tabs tabs={[["no", "Original"], ["debajo", "Las dos"], ["sola", "Romanizada"]]} value={prefs.roman} label="Japonés y coreano" onpick={set("roman")} />{/snippet}{@render row("Japonés y coreano", "Romanizada quita su escritura y deja solo cómo suena.", roman)}
       {#if prefs.roman !== "sola"}{#snippet furi()}<Switch on={prefs.furigana} label="Furigana" onset={set("furigana")} />{/snippet}{@render row("Furigana", "La lectura en kana encima de los kanji.", furi)}{/if}
-      {#if ear.now?.available}{const e = $derived(ear.now)}{#snippet hears()}{#if e.on && e.state === "failed"}<Btn onclick={() => setEar(true)}>Probar otra vez</Btn>{/if}<Switch on={e.on} label="Clavar la letra escuchando la canción" onset={setEar} />{/snippet}<div role="status">{@render row("Clavar la letra escuchando la canción", earSays(e), hears)}</div>{/if}
+      {#if ear.now?.available}{const e = $derived(ear.now)}{#snippet hears()}{#if e.on && e.state === "failed"}<Btn onclick={() => setEar(true)}>Probar otra vez</Btn>{/if}<Switch on={e.on} label="Clavar la letra escuchando la canción" onset={setEar} />{/snippet}<div role="status">{@render row("Clavar la letra escuchando la canción", earSays(e), hears)}</div>{#if e.on}<FineEar {e} />{/if}{/if}
       {#if !phone}<LyricsStyle />{/if}
       {#snippet face()}<Tabs tabs={[["normal", "Normal"], ["ancha", "Redonda"], ["serifa", "Con remates"]]} value={prefs.face} label="Tipo de letra" onpick={set("face")} />{/snippet}{@render row("Tipo de letra", "", face)}
       {#snippet size()}<span class="val">{pct(prefs.size)}</span><Slider label="Tamaño" value={prefs.size} min={0.6} max={1.7} text={pct(prefs.size)} onset={set("size")} />{/snippet}{@render row("Tamaño", phone ? "" : "En el modo cine, también con Ctrl y la rueda del ratón.", size)}

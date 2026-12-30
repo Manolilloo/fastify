@@ -248,6 +248,17 @@ Medido con 40 letras de LRCLIB tal como llegan, de 14 canciones de las que hay t
 - **Con dos hilos** acababa 2 s antes, pero en un ordenador ocupado se estorbaban: más de 48 s de procesador por canción. Descartado.
 - Volver a pasarlo por una biblioteca: [oido.rs](../crates/engine/examples/oido.rs), con una copia de los datos.
 
+## Máxima precisión (30-12-2026, versión 0.7.0)
+
+Opción aparte dentro de «Clavar la letra escuchando la canción», apagada de serie y solo con una gráfica de 6 GB. Antes de escuchar aparta la voz de la música; el motor y las medidas están en [voz/LEEME.md](../voz/LEEME.md).
+
+- **Descarga:** 1,1 GB en cinco piezas, dentro de la app, con barra, pausa y borrado. Si se corta sigue por donde iba, y cada pieza se comprueba antes de usarla ([pack.rs](../crates/engine/src/pack.rs)).
+- **Orden:** primero el oído ligero, que se ve en segundos, y encima el fino. Lo afinado se guarda en su propia tabla: al apagarlo o borrarlo vuelve lo del ligero.
+- **Con un juego, una película o una presentación a pantalla completa** espera, y si se abre a mitad de una canción lo deja y la repite después ([machine.rs](../crates/engine/src/machine.rs)). Comprobado con un juego de verdad: con él delante, la gráfica iba al 98 % y la canción apenas avanzaba.
+- **Tiempo:** unos 24 s por canción en una RTX 5080 sin nada más. Al apagarla a mitad, el programa de la gráfica se cierra en 0,3 s. Solo prepara mientras suena algo.
+- **Si falla dos canciones seguidas** se para y lo dice en Ajustes; las letras siguen con el oído ligero.
+- Pasarlo por una biblioteca: [fino.rs](../crates/engine/examples/fino.rs), con una copia de los datos.
+
 ## Qué falta del usuario
 
 A tener en cuenta: al minuto de abrir la app, y luego una vez al día, busca en el GitHub oficial de yt-dlp si hay versión nueva; si la hay, la descarga a `herramientas/yt-dlp-app`, comprueba su huella y la usa.

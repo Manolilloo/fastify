@@ -19,4 +19,12 @@ es de Fastify y lleva dentro whisper.cpp 1.9.6, con licencia MIT (MIT-whisper.tx
 Si se enciende en Ajustes, baja el modelo «tiny» de Whisper, de OpenAI y también MIT:
   https://huggingface.co/ggerganov/whisper.cpp
 
+Si se enciende «Máxima precisión», baja además cinco piezas de
+  https://github.com/Manolilloo/fastify/releases/tag/maxima-precision-1
+  - voz.onnx: Mel-Band RoFormer, de Kimberley Jensen, de uso libre.
+  - oye.onnx: MMS_FA, de Meta, con licencia CC BY-NC 4.0 (sin uso comercial).
+  - onnxruntime.dll (MIT) y DirectML.dll (licencia propia), de Microsoft.
+  - fastify-voz.exe, de Fastify.
+  Las licencias completas están en esa página, en licencias.zip.
+
 Las fuentes Geist y Google Sans Flex tienen licencia SIL OFL 1.1 (OFL.txt).

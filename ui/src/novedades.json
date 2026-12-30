@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.7.0",
+    "title": "Máxima precisión",
+    "items": [
+      { "kind": "new", "title": "La letra, más clavada", "text": "En el ordenador, si tu gráfica tiene 6 GB de memoria: Ajustes, Letras, «Máxima precisión». Aparta la voz de la música antes de escucharla y pone más palabras justo donde se cantan." },
+      { "kind": "new", "title": "Se baja solo si la quieres", "text": "Son 1,1 GB. Lo ves avanzar en Ajustes, y puedes pausarlo o borrarlo cuando quieras." },
+      { "kind": "new", "title": "No molesta a tus juegos", "text": "Con algo a pantalla completa espera a que salgas para preparar las canciones." }
+    ]
+  },
+  {
     "version": "0.6.1",
     "title": "La letra sigue el paso",
     "items": [

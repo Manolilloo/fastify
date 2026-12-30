@@ -25,14 +25,14 @@ pub fn shape(dll: &Path, song: &Path) -> Option<Vec<u8>> {
     static SERIAL: AtomicU64 = AtomicU64::new(0);
     let n = SERIAL.fetch_add(1, Ordering::Relaxed);
     let out = std::env::temp_dir().join(format!("fastify-silueta-{}-{n}.wav", std::process::id()));
-    let done = decode(dll, song, &out, RATE);
+    let done = decode(dll, song, &out, RATE, 1);
     let wav = done.and_then(|()| fs::read(&out).ok());
     let _ = fs::remove_file(&out);
     measure(wav?.get(HEADER..)?.as_chunks::<2>().0.iter().map(|b| i16::from_le_bytes(*b)))
 }
 
-/// Deja la canción en un WAV mono de 16 bits con `rate` muestras por segundo.
-pub fn decode(dll: &Path, song: &Path, out: &Path, rate: usize) -> Option<()> {
+/// Deja la canción en un WAV de 16 bits con `rate` muestras por segundo, en una pista o en dos.
+pub fn decode(dll: &Path, song: &Path, out: &Path, rate: usize, channels: usize) -> Option<()> {
     let c = |s: &str| CString::new(s).ok();
     let (song, out) = (song.to_str()?, out.to_str()?);
     let options = [
@@ -46,7 +46,7 @@ pub fn decode(dll: &Path, song: &Path, out: &Path, rate: usize) -> Option<()> {
         ("vo", "null"),
         ("ao", "pcm"),
         ("ao-pcm-file", out),
-        ("audio-channels", "mono"),
+        ("audio-channels", if channels == 1 { "mono" } else { "stereo" }),
         ("audio-format", "s16"),
         ("audio-samplerate", &rate.to_string()),
         ("ad-lavc-threads", "1"),

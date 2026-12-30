@@ -28,6 +28,8 @@ const PROVISIONAL: i64 = 24 * 3600;
 const EVERYWHERE: &str = "todas";
 /// Ajuste: escuchar las canciones para clavar la letra.
 pub const EAR: &str = "ear";
+/// Además, con la voz apartada de la música: «Máxima precisión».
+pub const FINE: &str = "ear_fine";
 /// Tiempos por palabra que se separan más de lo oído: alguien los calculó, no los midió.
 const MADE_UP: f32 = 125.0;
 /// Desde aquí se nota que una letra va corrida.
@@ -201,9 +203,12 @@ impl Words {
             return Ok(LyricsView { song: id, offset_ms, ..Default::default() });
         };
         let fixes = self.lib.reading_fixes(id)?;
-        let heard = self.lib.setting::<bool>(EAR).unwrap_or(false).then(|| self.lib.lyrics_heard(id, &print(&l))).transpose()?;
-        let on = heard.is_some();
-        let heard = match heard.flatten() {
+        let on = self.lib.setting(EAR).unwrap_or(false);
+        let heard = if on { self.lib.lyrics_heard(id, &print(&l))? } else { None };
+        // Lo más fino, si está encendido y ha mejorado algo.
+        let fine = on && self.lib.setting(FINE).unwrap_or(false);
+        let fine = if fine { self.lib.lyrics_fine(id, &fine_print(&l))?.flatten() } else { None };
+        let heard = match fine.map(|f| Some(Some(f))).unwrap_or(heard) {
             Some(h) => h.map(|h| l = h).is_some(),
             None => {
                 let lean = lock(&self.leans).get(&id).filter(|(p, _)| on && *p == print(&l)).map(|x| x.1);
@@ -254,21 +259,29 @@ impl Words {
     /// Guarda lo que ha salido de escuchar la canción con la letra `l`. Verdadero si cambia lo que se ve.
     pub fn heard(&self, id: i64, l: &Lyrics, ears: Option<Lyrics>, offset: i32) -> Result<bool, SourceError> {
         let leaned = lock(&self.leans).remove(&id).is_some();
-        // Lo que el usuario haya corrido la letra se suma al enseñarla: se descuenta para no contarlo dos veces.
-        let better = ears.and_then(|e| {
-            // Las que ya traen los tiempos medidos por alguien se quedan con ellos, pero en su sitio: pueden ser de
-            // otra copia de la canción.
-            match disagreement(l, &e).filter(|_| l.sync > Sync::Phrase) {
-                Some((lag, apart)) if apart <= MADE_UP => {
-                    let by = lag as i32 - offset;
-                    (by.abs() >= OUT).then(|| moved(l.clone(), by))
-                }
-                None if l.sync > Sync::Phrase => None,
-                _ => Some(moved(e, -offset)),
-            }
-        });
+        let better = settle(l, ears, offset);
         self.lib.set_lyrics_heard(id, &print(l), better.as_ref())?;
         Ok(better.is_some() || leaned)
+    }
+
+    /// La letra que se puede afinar más, ya escuchada: la de siempre, lo que la ha corrido el usuario y lo que se oyó.
+    pub fn to_refine(&self, id: i64) -> Result<Option<(Lyrics, i32, Option<Lyrics>)>, SourceError> {
+        let Some(s) = self.lib.lyrics(id)? else { return Ok(None) };
+        let Some(l) = s.lyrics.filter(|l| l.sync > Sync::None && !l.instrumental && s.source != "mano") else { return Ok(None) };
+        let Some(heard) = self.lib.lyrics_heard(id, &print(&l))? else { return Ok(None) };
+        // Tiempos por palabra que ya estaban bien, o que no casan: aquí no se gana nada.
+        if self.lib.lyrics_fine(id, &fine_print(&l))?.is_some() || heard.is_none() && l.sync > Sync::Phrase {
+            return Ok(None);
+        }
+        let offset = self.lib.lyrics_offset(id)?;
+        Ok(Some((l, offset, heard.map(|h| moved(h, offset)))))
+    }
+
+    /// Guarda lo afinado de la letra `l`. Verdadero si cambia lo que se ve.
+    pub fn refined(&self, id: i64, l: &Lyrics, fine: Option<Lyrics>, offset: i32) -> Result<bool, SourceError> {
+        let better = settle(l, fine, offset);
+        self.lib.set_lyrics_fine(id, &fine_print(l), better.as_ref())?;
+        Ok(better.is_some())
     }
 
     /// Todas las que podrían ser, para elegir otra. Con `title` o `artist` se busca justo eso; un artista vacío
@@ -352,6 +365,26 @@ fn moved(mut l: Lyrics, by: i32) -> Lyrics {
 }
 
 /// De qué letra salió lo escuchado. El número cambia si se mejora la forma de escuchar, para volver a hacerlo.
+/// Lo que se guarda de lo oído con la letra `l`. `None`: no la mejora.
+fn settle(l: &Lyrics, ears: Option<Lyrics>, offset: i32) -> Option<Lyrics> {
+    let e = ears?;
+    // Las que ya traen los tiempos medidos por alguien se quedan con ellos, pero en su sitio: pueden ser de otra copia
+    // de la canción. Lo que el usuario haya corrido la letra se suma al enseñarla: se descuenta para no contarlo dos veces.
+    match disagreement(l, &e).filter(|_| l.sync > Sync::Phrase) {
+        Some((lag, apart)) if apart <= MADE_UP => {
+            let by = lag as i32 - offset;
+            (by.abs() >= OUT).then(|| moved(l.clone(), by))
+        }
+        None if l.sync > Sync::Phrase => None,
+        _ => Some(moved(e, -offset)),
+    }
+}
+
+/// La de lo afinado cambia por su cuenta: al mejorarlo no se pierde lo del oído ligero.
+fn fine_print(l: &Lyrics) -> String {
+    format!("1/{}", print(l))
+}
+
 fn print(l: &Lyrics) -> String {
     let text = serde_json::to_vec(l).unwrap_or_default();
     Sha256::digest(&text).iter().take(12).fold("2:".to_string(), |s, b| s + &format!("{b:02x}"))
