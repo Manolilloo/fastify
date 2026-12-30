@@ -244,6 +244,7 @@ Medido con 40 letras de LRCLIB tal como llegan, de 14 canciones de las que hay t
 - **Mientras suena:** lo que va corrida la letra se corrige a los 5 s y queda afinada a los 16-17, también atado a un solo núcleo. Las cuatro siguientes de la cola se preparan antes si su audio ya está en el disco.
 - **Gasto:** un solo hilo con prioridad baja, 7-15 s de procesador por canción y hasta 170 MB mientras escucha. Después el programa se cierra. En un PC modesto de verdad, sin medir.
 - **En pantalla:** cada palabra empieza a moverse unos 50 ms antes de la voz, porque el bote tarda en verse (`AHEAD` en `Music.svelte`).
+- **Al paso de la canción** (0.6.1): la animación de cada palabra dura según lo que tarda en llegar la siguiente (`--t`, entre 0,35 y 0,8). En «Floor Killer», con «Rebote», el punto más alto caía 117 ms después de la hora de la palabra; ahora, 15 ms (55 palabras, medido en la ventana).
 - **Con dos hilos** acababa 2 s antes, pero en un ordenador ocupado se estorbaban: más de 48 s de procesador por canción. Descartado.
 - Volver a pasarlo por una biblioteca: [oido.rs](../crates/engine/examples/oido.rs), con una copia de los datos.
 

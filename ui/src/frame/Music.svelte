@@ -56,6 +56,9 @@
     // Las palabras se buscan una vez por verso, no en cada fotograma.
     if (live?.at !== at || !live.pals[0]?.el.isConnected) {
       live = { at, pals: palsOf(at), ball: null };
+      // Cada palabra se mueve al paso de la canción: si la siguiente viene pegada, sube y baja más deprisa.
+      const when = starts(live.pals, v.line.words);
+      live.pals.forEach((p, i) => p.el.style.setProperty("--t", Math.max(0.35, Math.min(0.8, (when[i + 1] - when[i]) / 520)).toFixed(2)));
     }
     // La pelota la pone Svelte un instante después de cambiar de verso: se espera a que esté.
     if (!live.ball && prefs.look === "pelota" && !calm()) {

@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.6.1",
+    "title": "La letra sigue el paso",
+    "items": [
+      { "kind": "better", "title": "El rebote, al ritmo de la canción", "text": "Cada palabra sube y baja según lo rápido que se canta. En los raps y las canciones rápidas ya no se queda atrás." }
+    ]
+  },
+  {
     "version": "0.6.0",
     "title": "La letra escucha la canción",
     "items": [
