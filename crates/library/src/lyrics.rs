@@ -49,6 +49,19 @@ impl Library {
         Ok(())
     }
 
+    /// Lo que salió de escuchar la canción con esa misma letra. `Some(None)`: no la mejora.
+    pub fn lyrics_heard(&self, song: i64, key: &str) -> Result<Option<Option<Lyrics>>> {
+        let sql = "SELECT data FROM lyrics_heard WHERE recording_id=?1 AND key=?2";
+        let row: Option<Option<String>> = self.db().query_row(sql, params![song, key], |r| r.get(0)).optional()?;
+        Ok(row.map(|d| d.and_then(|d| serde_json::from_str(&d).ok())))
+    }
+
+    pub fn set_lyrics_heard(&self, song: i64, key: &str, lyrics: Option<&Lyrics>) -> Result<()> {
+        let data = lyrics.map(serde_json::to_string).transpose()?;
+        self.db().execute("INSERT OR REPLACE INTO lyrics_heard VALUES (?1, ?2, ?3)", params![song, key, data])?;
+        Ok(())
+    }
+
     /// Olvida la letra guardada, para volver a buscarla.
     pub fn forget_lyrics(&self, song: i64) -> Result<()> {
         self.db().execute("DELETE FROM lyrics WHERE recording_id=?1", [song])?;

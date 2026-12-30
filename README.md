@@ -17,6 +17,7 @@ El modo cine llena la ventana con la portada y la letra, que se ilumina al ritmo
 - **Va palabra a palabra.** Si la letra solo trae el tiempo de cada verso, en el ordenador se calcula el de cada palabra; en el móvil se ilumina el verso entero.
 - **Quince estilos para verla cantar** en el ordenador: rebote, pelota, ola, neón, máquina de escribir… También eliges cómo pasa de un verso a otro y cuánto rebota.
 - **Pulsa un verso** y la canción salta hasta él.
+- **Escucha para clavar la letra:** en Windows, si lo enciendes en Ajustes › Letras, tu ordenador escucha la canción y pone cada palabra donde se canta. Tarda unos segundos la primera vez y también coloca en su sitio las letras que van corridas.
 - **Si algo está mal, se arregla:** puedes elegir otra letra, corregirla o ajustar el retraso de unos auriculares Bluetooth.
 
 <p><img src="docs/media/japones.webp" alt="El modo cine con アイドル, de YOASOBI: texto en japonés con la lectura encima de cada kanji y la pronunciación en letras latinas debajo" width="100%"></p>
@@ -113,6 +114,7 @@ Fastify se conecta con:
 |---|---|---|
 | YouTube Music | Buscar, escuchar, portadas, sugerencias y las letras que no están en LRCLIB | Lo que buscas y pones, sin iniciar sesión |
 | LRCLIB | Letras | El título y el artista |
+| Hugging Face | Bajar una vez la pieza que escucha las canciones (31 MB), solo si lo enciendes. Lo que suena no sale de tu ordenador | Nada tuyo |
 | Spotify | Traer una lista, solo si pegas su enlace | El enlace, sin iniciar sesión |
 | Discord | Enseñar lo que suena, si lo tienes en el mismo aparato. En el móvil, solo si lo enciendes | La canción, el artista, el álbum y la portada |
 | Servicio de Fastify, en Cloudflare | Amigos y jams, solo si creas un perfil | Tu nombre, tu código y quiénes son tus amigos. Durante una jam, también la cola y lo que suena, que se borran al terminar |
@@ -123,6 +125,7 @@ Fastify se conecta con:
 - Si haces muchas búsquedas muy seguidas, YouTube puede frenar la conexión. La app espera unos minutos y sigue sola.
 - Con una conexión muy lenta, algunas canciones no abren.
 - Depende de YouTube: si cambia algo, puede dejar de sonar hasta que yt-dlp se ponga al día. Tus archivos, tus listas y las descargas siguen funcionando.
+- Escuchar para clavar la letra acierta en casi todas las palabras, no en todas, y alguna canción muy cargada se queda como estaba. En un ordenador modesto está sin probar.
 - Mandar archivos Dolby Atmos intactos a un receptor o una barra de sonido está hecho, pero sin probar con un equipo real.
 
 ## Para desarrolladores
@@ -134,6 +137,9 @@ Hacen falta [Rust](https://rustup.rs) con las herramientas de C++ de Visual Stud
 ```powershell
 # Descarga yt-dlp y libmpv y comprueba su huella
 powershell -ExecutionPolicy Bypass -File scripts\preparar.ps1
+
+# Opcional: compila el oído que clava la letra. Pide el CMake de Visual Studio
+powershell -ExecutionPolicy Bypass -File scripts\oido.ps1
 
 # Compila y abre la app, con los datos en la carpeta del proyecto
 .\abrir.cmd
@@ -155,6 +161,7 @@ powershell -ExecutionPolicy Bypass -File scripts\instalador.ps1
 | `crates/sources` | YouTube Music y yt-dlp, en una sola pieza sustituible |
 | `crates/audio` | Caché por tramos, libmpv y ecualizador |
 | `crates/lyrics` | Letras, japonés y coreano |
+| `oido` | El programa que escucha las canciones, sobre whisper.cpp |
 | `crates/library` | Biblioteca en SQLite |
 | `crates/engine` | Cola, descargas y todo lo que une lo anterior |
 | `crates/keys` | Teclas multimedia de Windows |
@@ -175,7 +182,7 @@ El [estado del proyecto](docs/ESTADO.md) recoge lo medido, lo probado y lo que f
 
 ## Créditos y licencia
 
-Con [yt-dlp](https://github.com/yt-dlp/yt-dlp), [mpv](https://mpv.io), [FFmpeg](https://ffmpeg.org), [LRCLIB](https://lrclib.net), [Lindera](https://github.com/lindera/lindera), [Tauri](https://tauri.app), [Svelte](https://svelte.dev) y, en Android, [Chaquopy](https://chaquo.com/chaquopy) y los guiones de [mpv-android](https://github.com/mpv-android/mpv-android). Las fuentes Geist y Google Sans Flex tienen [licencia OFL](ui/src/fonts/OFL.txt).
+Con [yt-dlp](https://github.com/yt-dlp/yt-dlp), [mpv](https://mpv.io), [FFmpeg](https://ffmpeg.org), [LRCLIB](https://lrclib.net), [whisper.cpp](https://github.com/ggml-org/whisper.cpp) con el modelo de [Whisper](https://github.com/openai/whisper), [Lindera](https://github.com/lindera/lindera), [Tauri](https://tauri.app), [Svelte](https://svelte.dev) y, en Android, [Chaquopy](https://chaquo.com/chaquopy) y los guiones de [mpv-android](https://github.com/mpv-android/mpv-android). Las fuentes Geist y Google Sans Flex tienen [licencia OFL](ui/src/fonts/OFL.txt).
 
 El código de Fastify tiene [licencia MIT](LICENSE). Lo ajeno que va con la app lleva la suya, y viaja con ella: [Windows](src-tauri/avisos/LEEME.txt) y [Android](movil/avisos/LEEME.txt).
 

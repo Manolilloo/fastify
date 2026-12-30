@@ -221,6 +221,12 @@ pub struct Engine {
     thread: Mutex<Option<JoinHandle<()>>>,
 }
 
+fn ask(tx: &Sender<Msg>) -> Option<(PlayerState, Queue, bool)> {
+    let (back, rx) = channel();
+    tx.send(Msg::Ask(back)).ok()?;
+    rx.recv_timeout(Duration::from_secs(5)).ok()
+}
+
 impl Engine {
     /// `player` recibe a quién avisar y devuelve el reproductor ya montado.
     pub fn new(d: Deps, player: impl FnOnce(Listener) -> Arc<dyn Player>) -> Self {
@@ -279,10 +285,27 @@ impl Engine {
         self.ask().map(|x| (x.1, x.2)).unwrap_or_default()
     }
 
+    /// Lo que suena y lo que va detrás. Vacío si está parado o en pausa.
+    pub fn upcoming(&self) -> impl Fn() -> Vec<i64> + Send + Sync + use<> {
+        let tx = self.tx.clone();
+        move || {
+            let Some((state, queue, _)) = ask(&tx) else { return Vec::new() };
+            if matches!(state.status, Status::Stopped | Status::Paused) {
+                return Vec::new();
+            }
+            let next = queue.peek(true).into_iter().chain(queue.after(AHEAD)).map(|i| i.song);
+            let mut all: Vec<i64> = Vec::new();
+            for id in state.song.map(|s| s.id).into_iter().chain(next) {
+                if !all.contains(&id) {
+                    all.push(id);
+                }
+            }
+            all
+        }
+    }
+
     fn ask(&self) -> Option<(PlayerState, Queue, bool)> {
-        let (tx, rx) = channel();
-        self.tx.send(Msg::Ask(tx)).ok()?;
-        rx.recv_timeout(Duration::from_secs(5)).ok()
+        ask(&self.tx)
     }
 
     pub fn devices(&self) -> Vec<Device> {
@@ -391,6 +414,8 @@ struct Actor {
 }
 
 const MAX_FAILURES: u32 = 4;
+/// Cuántas de la cola, detrás de la que suena, se escuchan por adelantado para clavar su letra.
+const AHEAD: usize = 4;
 /// Con menos canciones que estas por delante se buscan más.
 const FEW: usize = 4;
 const MAX_RETRIES: u32 = 30;

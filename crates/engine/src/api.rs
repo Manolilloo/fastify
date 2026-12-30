@@ -258,6 +258,11 @@ pub enum Request {
         text: String,
         reading: String,
     },
+    /// Escuchar las canciones para saber cuándo empieza cada palabra. Solo en ordenadores.
+    Ear,
+    SetEar {
+        on: bool,
+    },
     DeviceDelay {
         device: Option<String>,
     },
@@ -430,6 +435,8 @@ impl App {
             Q::LyricsText { song } => json(self.lyrics_text(song)?),
             Q::WriteLyrics { song, text } => json(self.write_lyrics(song, &text)?),
             Q::ResetLyrics { song } => json(self.reset_lyrics(song)?),
+            Q::Ear => json(self.ear()),
+            Q::SetEar { on } => json(self.set_ear(on)?),
             Q::LyricsOffset { song, ms } => json(self.lyrics_offset(song, ms)?),
             Q::FixReading { song, text, reading } => json(self.fix_reading(song, &text, &reading)?),
             Q::DeviceDelay { device } => json(self.device_delay(device.as_deref())),

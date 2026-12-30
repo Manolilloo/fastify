@@ -40,6 +40,7 @@ impl Person {
             tools: tools.join("yt-dlp-app"),
             ytdlp: vec![],
             libmpv: vec![tools.join("libmpv/libmpv-2.dll")],
+            ear: None,
             silent: true,
             no_update: true,
         };

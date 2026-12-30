@@ -96,6 +96,8 @@ pub enum Event {
     SongPage {
         song: i64,
     },
+    /// Ha cambiado cómo va el oído de las letras: se pide con `ear`.
+    Ear,
     /// Ya está, o ha cambiado, la letra de esta canción.
     Lyrics {
         song: i64,

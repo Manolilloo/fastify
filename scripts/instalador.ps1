@@ -16,6 +16,7 @@ function Invoke-Paso([scriptblock]$paso) { $ErrorActionPreference = 'Continue'; 
 Push-Location $raiz
 try {
   & (Join-Path $PSScriptRoot 'preparar.ps1')
+  & (Join-Path $PSScriptRoot 'oido.ps1')
   if (-not (Test-Path 'ui\node_modules\@tauri-apps\cli')) { Invoke-Paso { npm.cmd --prefix ui ci --no-fund --no-audit } }
   Invoke-Paso { npm.cmd --prefix ui run build --silent }
   Invoke-Paso { & 'ui\node_modules\.bin\tauri.cmd' build --config src-tauri\instalador.json --features instalada --bundles nsis }

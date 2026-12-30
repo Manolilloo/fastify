@@ -233,10 +233,13 @@ La portada incrustada de una canción propia está en `http://cover.localhost/<i
 | `write_lyrics` | `song`, `text`: LRC o sin tiempos; vacío, ninguna | La letra |
 | `reset_lyrics` | `song` | La automática otra vez |
 | `lyrics_offset` | `song`, `ms` | |
+| `ear` | | `{ available, on, state, percent, problem }`. `state`: `off` `downloading` `ready` `failed`. `available` es falso en el móvil y en procesadores sin AVX2 |
+| `set_ear` | `on` | Lo mismo. Escucha en este ordenador lo que suena y lo siguiente, y la letra pasa a traer medido el tiempo de cada palabra. La primera vez baja el modelo, de 31 MB |
 | `fix_reading` | `song`, `text`, `reading` (vacío quita la corrección) | La letra |
 | `device_delay` / `set_device_delay` | `device` / `device`, `ms` | Retraso propio de unos auriculares |
 
-La letra es `{ song, source, sync, guessed, language, instrumental, lines, offset_ms, chosen }`. `sync` mide lo que hay de verdad: `none` `line` `phrase` `word` `syllable`.
+La letra es `{ song, source, sync, guessed, heard, language, instrumental, lines, offset_ms, chosen }`. `sync` mide lo que hay de verdad: `none` `line` `phrase` `word` `syllable`.
+`heard` dice que los tiempos de `words` salen de escuchar la canción aquí: `sync` pasa a `word`. Si la letra no casa con lo que suena, se queda como estaba. La escrita a mano no se toca.
 `guessed` dice que los tiempos de `words` están calculados: la letra solo traía los de cada línea. No se guardan, y la interfaz los pinta con un borde suave.
 `source` es `lrclib`, `youtube` o la del archivo propio. Se busca en ese orden: archivo, LRCLIB con tiempos, YouTube Music, LRCLIB sin tiempos.
 Cada línea es `{ start_ms, end_ms, text, words: [{ text, start_ms, end_ms }], extra, reading }`, y `reading` es `{ latin, pieces: [{ text, latin, ruby: [{ base, reading }], corrected }] }`.
@@ -348,7 +351,8 @@ Todos llegan por el canal `mp`, con `type`. Perder uno no rompe nada: se puede v
 | `import` | `playlist` | Avanza una importación |
 | `downloads` | | Cambia la cola de descargas: pedirla con `downloads` |
 | `download` | `song`, `bytes`, `size` | Avanza una descarga |
-| `lyrics` | `song` | Ya está la letra de esa canción |
+| `lyrics` | `song` | Ya está la letra de esa canción, o se han afinado sus tiempos |
+| `ear` | | Ha cambiado cómo va el oído de las letras |
 | `song_page` | `song` | Ha llegado algo más de esa pantalla: pedirla con `song_page` |
 | `home` | | Hay sugerencias o búsquedas nuevas, o la renovación ha fallado: pedirlo con `home` |
 | `colors` | `colors`: `{ dirección: "#rrggbb" }`, o `song:<id>` si la portada va dentro del archivo | Colores recién calculados, en tandas |

@@ -238,6 +238,11 @@ impl Queue {
         }
     }
 
+    /// Las `n` que van detrás, sin dar la vuelta.
+    pub fn after(&self, n: usize) -> impl Iterator<Item = Item> {
+        self.items.iter().skip(self.current.map_or(usize::MAX, |c| c + 1)).take(n).copied()
+    }
+
     pub fn advance(&mut self, auto: bool) -> Option<Item> {
         let next = self.peek(auto)?;
         self.jump(next.uid);

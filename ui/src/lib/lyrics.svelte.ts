@@ -9,8 +9,10 @@ export type Seg = { text: string; ruby: { base: string; reading: string | null }
 export type Verse = { line: Line; lang?: string; segs: Seg[]; latin: string; start: number | null };
 
 export const words = $state({ view: null as Lyrics | null, busy: false, delay: 0, line: -1 });
-let verses = $state.raw<Verse[]>([]);
-export const lyric = { get verses() { return verses; }, get timed() { return !!words.view && words.view.sync !== "none" && verses.length > 0; },
+let verses = $state.raw<Verse[]>([]), edition = $state(0);
+export const lyric = { get verses() { return verses; },
+  /** Sube cuando cambia lo que se lee; no si solo se afinan los tiempos de la misma letra. */
+  get edition() { return edition; }, get timed() { return !!words.view && words.view.sync !== "none" && verses.length > 0; },
   /** Hasta dónde se puede seguir la voz dentro del verso: con tiempos de verdad, a ojo o nada. */
   get fill(): "word" | "soft" | undefined { const v = words.view; return prefs.saver || !v || v.sync === "none" ? undefined : v.sync !== "line" ? "word" : v.guessed && prefs.guess ? "soft" : undefined; } };
 
@@ -64,9 +66,13 @@ function rests(lines: Line[]) {
   return out;
 }
 function show(v: Lyrics | undefined) {
+  const was = words.view, tuned = !!was && !!v && was.song === v.song && was.lines.length === v.lines.length && was.lines.every((l, i) => l.text === v.lines[i].text);
   words.view = v ?? null;
   verses = v ? (v.sync === "none" ? v.lines.filter((l) => l.text) : rests(v.lines)).map((l) => cutLine(l, v.language)) : [];
-  words.line = -1;
+  if (!tuned) { words.line = -1; edition++; return; }
+  // La misma letra con los tiempos afinados: sigue por donde iba, sin volver a entrar.
+  const t = lyricTime() + 120;
+  words.line = verses.findLastIndex((x) => x.start != null && x.start <= t);
 }
 
 /** Se llama una vez, desde App. */

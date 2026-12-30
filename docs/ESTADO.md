@@ -1,6 +1,6 @@
 # Estado
 
-Última puesta al día: 28-12-2026. El plan está en [PLAN.md](../PLAN.md); los comandos y eventos, en [API.md](API.md).
+Última puesta al día: 29-12-2026. El plan está en [PLAN.md](../PLAN.md); los comandos y eventos, en [API.md](API.md).
 
 Para abrirla: `.\abrir.cmd` desde la carpeta del proyecto. Los datos se guardan en `datos/`, que no va a git.
 
@@ -223,6 +223,29 @@ La app y su motor web juntos, 1280×800, con el mismo recorrido, un videoclip lo
 - Descartado, pedir memoria «baja» cada poco con la ventana a la vista: en Inicio el Administrador de tareas enseñaba 117 MB, pero la reservada no bajaba. Windows solo la apartaba.
 - Descartado, el videoclip a 480: unos 35 MB menos y se vería peor con la ventana grande.
 - Descartado, la gráfica dentro del proceso principal: unos 50 MB menos, pero un fallo gráfico tumbaría la app.
+
+## El oído de las letras (30-12-2026, versión 0.6.0)
+
+Solo en Windows y apagado de serie: Ajustes › Letras › «Clavar la letra escuchando la canción». Un programa aparte ([oido.cpp](../oido/oido.cpp), sobre whisper.cpp con el modelo «tiny») escucha la canción cuando su audio ya está entero y dice a qué suena cada instante; [align.rs](../crates/lyrics/src/align.rs) busca ahí las palabras que ya se conocen. No transcribe: la letra no cambia, solo sus tiempos. Se hace una vez por canción y se guarda.
+
+Medido con 40 letras de LRCLIB tal como llegan, de 14 canciones de las que hay tiempos medidos por personas (10.813 palabras), sin descontar que la letra entera vaya corrida:
+
+| Medida | Sin el oído | Primera versión | Ahora |
+|---|---|---|---|
+| Error de cada palabra, el del medio | 280 ms | 70 ms | 61 ms |
+| Palabras a menos de 200 ms | 39 % | 80 % | 81 % |
+| Primera palabra del verso, el del medio | 114 ms | 140 ms | 110 ms |
+
+- **Por qué se notaba el desfase en la primera versión** (30-12-2026): los principios de verso se quedaban pegados a los tiempos de la letra, que van puestos a ojo, y alguna canción se quedaba sin afinar, como «唱», con la letra medio segundo antes que la voz. Ahora los principios buscan dónde arranca la voz y una letra corrida se busca hasta 5,4 s a cada lado.
+- **El primer examen engañaba** (decía 187 → 64 ms): partía del inicio exacto de cada verso y descontaba lo que la letra fuera corrida.
+- **Letras que no son:** 28 de 28 de otra canción, rechazadas. Si no casa, se queda como estaba. De esas 40, una no se reconoce: va corrida 8,6 s.
+- **Letras que ya traen tiempos por palabra medidos:** se respetan, pero se mueven enteras si van corridas 60 ms o más.
+- **No casan** algunas muy cargadas, como «AIZO»: se quedan con los tiempos calculados.
+- **Mientras suena:** lo que va corrida la letra se corrige a los 5 s y queda afinada a los 16-17, también atado a un solo núcleo. Las cuatro siguientes de la cola se preparan antes si su audio ya está en el disco.
+- **Gasto:** un solo hilo con prioridad baja, 7-15 s de procesador por canción y hasta 170 MB mientras escucha. Después el programa se cierra. En un PC modesto de verdad, sin medir.
+- **En pantalla:** cada palabra empieza a moverse unos 50 ms antes de la voz, porque el bote tarda en verse (`AHEAD` en `Music.svelte`).
+- **Con dos hilos** acababa 2 s antes, pero en un ordenador ocupado se estorbaban: más de 48 s de procesador por canción. Descartado.
+- Volver a pasarlo por una biblioteca: [oido.rs](../crates/engine/examples/oido.rs), con una copia de los datos.
 
 ## Qué falta del usuario
 

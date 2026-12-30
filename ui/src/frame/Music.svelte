@@ -37,7 +37,7 @@
 
   // La letra que se va se funde en una copia quieta y la que llega entra: al cambiar de canción nada parpadea.
   $effect.pre(() => {
-    lyric.verses;
+    lyric.edition;
     untrack(() => {
       if (!stage.seen || mode !== "toda") return;
       if (roll?.children.length) ghost(all, 220);
@@ -63,9 +63,11 @@
       if (dot) live.ball = new Ball(dot, live.pals, starts(live.pals, v.line.words), parseFloat(getComputedStyle(at).fontSize), prefs.bounce);
     }
     const now = lyricTime(p);
-    light(live.pals, sung(v, now), fill === "soft" ? 2 : 0);
+    light(live.pals, sung(v, now + (live.ball ? 0 : AHEAD)), fill === "soft" ? 2 : 0);
     live.ball?.at(now);
   }); });
+  // Lo que tarda en verse que una palabra se mueve: empieza antes para que el golpe caiga con la voz. La pelota ya cae a su hora.
+  const AHEAD = 70;
   let live: { at: HTMLElement; pals: Pal[]; ball: Ball | null } | null = null;
   // Una línea sin tiempos dentro se enciende entera.
   const fill = $derived(lyric.fill);

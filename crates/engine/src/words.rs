@@ -5,6 +5,7 @@ use mp_core::{ErrorKind, SourceError};
 use mp_library::{Library, Song, StoredLyrics, files};
 use mp_lyrics::{
     Line, Lyrics, Sync,
+    align::disagreement,
     format::{parse_lrc, parse_lyricsfile, to_lrc},
     lrclib::{Candidate, LrcLib},
     pace::spread,
@@ -12,10 +13,11 @@ use mp_lyrics::{
 };
 use mp_sources::Catalog;
 use serde::Serialize;
+use sha2::{Digest, Sha256};
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     path::Path,
-    sync::{Arc, Condvar, Mutex},
+    sync::{Arc, Condvar, Mutex, MutexGuard},
 };
 
 /// Si no había letra, se vuelve a mirar a las dos semanas.
@@ -24,6 +26,12 @@ const TRY_AGAIN: i64 = 14 * 24 * 3600;
 const PROVISIONAL: i64 = 24 * 3600;
 /// Marca de que ya se ha mirado en todas partes.
 const EVERYWHERE: &str = "todas";
+/// Ajuste: escuchar las canciones para clavar la letra.
+pub const EAR: &str = "ear";
+/// Tiempos por palabra que se separan más de lo oído: alguien los calculó, no los midió.
+const MADE_UP: f32 = 125.0;
+/// Desde aquí se nota que una letra va corrida.
+const OUT: i32 = 60;
 const OFFICIAL: &str = "youtube:";
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -42,6 +50,8 @@ pub struct LyricsView {
     pub sync: Sync,
     /// Los tiempos por palabra son un cálculo nuestro: la letra solo trae los de cada línea.
     pub guessed: bool,
+    /// Los tiempos por palabra salen de escuchar la canción en este ordenador.
+    pub heard: bool,
     pub language: Option<String>,
     pub instrumental: bool,
     pub lines: Vec<ViewLine>,
@@ -58,6 +68,12 @@ pub struct Words {
     /// Las que se están buscando: si la misma la piden a la vez la interfaz y la precarga, se busca una sola vez.
     busy: Mutex<HashSet<i64>>,
     free: Condvar,
+    /// Las que se están escuchando y ya se sabe cuánto van corridas, con la letra de la que se ha sacado.
+    leans: Mutex<HashMap<i64, (String, i32)>>,
+}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 /// Mientras vive, nadie más busca la letra de esa canción. Las demás no esperan.
@@ -72,7 +88,7 @@ impl Drop for Turn<'_> {
 
 impl Words {
     pub fn new(lib: Arc<Library>, lrclib: LrcLib, catalog: Arc<dyn Catalog>) -> Self {
-        Self { lib, lrclib, catalog, busy: Mutex::default(), free: Condvar::new() }
+        Self { lib, lrclib, catalog, busy: Mutex::default(), free: Condvar::new(), leans: Mutex::default() }
     }
 
     fn known(&self, song: i64) -> Result<Option<StoredLyrics>, SourceError> {
@@ -185,6 +201,18 @@ impl Words {
             return Ok(LyricsView { song: id, offset_ms, ..Default::default() });
         };
         let fixes = self.lib.reading_fixes(id)?;
+        let heard = self.lib.setting::<bool>(EAR).unwrap_or(false).then(|| self.lib.lyrics_heard(id, &print(&l))).transpose()?;
+        let on = heard.is_some();
+        let heard = match heard.flatten() {
+            Some(h) => h.map(|h| l = h).is_some(),
+            None => {
+                let lean = lock(&self.leans).get(&id).filter(|(p, _)| on && *p == print(&l)).map(|x| x.1);
+                if let Some(by) = lean {
+                    l = moved(l, by);
+                }
+                false
+            }
+        };
         let guessed = spread(&mut l);
         let lines =
             l.lines.into_iter().map(|line| ViewLine { reading: read_line(&line.text, l.language.as_deref(), &fixes), line });
@@ -193,12 +221,54 @@ impl Words {
             source: Some(s.source),
             sync: l.sync,
             guessed,
+            heard,
             language: l.language.clone(),
             instrumental: l.instrumental,
             lines: lines.collect(),
             offset_ms,
             chosen: s.chosen,
         })
+    }
+
+    /// La letra que ganaría si se escuchara la canción, con lo que la ha corrido el usuario. `None` si no hay nada que
+    /// ganar: sin tiempos, instrumental, escrita a mano o ya escuchada.
+    pub fn to_hear(&self, id: i64) -> Result<Option<(Lyrics, i32)>, SourceError> {
+        let Some(s) = self.lib.lyrics(id)? else { return Ok(None) };
+        let Some(l) = s.lyrics.filter(|l| l.sync > Sync::None && !l.instrumental && s.source != "mano") else { return Ok(None) };
+        if self.lib.lyrics_heard(id, &print(&l))?.is_some() {
+            return Ok(None);
+        }
+        Ok(Some((l, self.lib.lyrics_offset(id)?)))
+    }
+
+    /// Lo primero que se sabe al escuchar una canción: que su letra `l` va corrida `by` ms. Se usa mientras se acaba.
+    /// Verdadero si se nota.
+    pub fn leans(&self, id: i64, l: &Lyrics, by: i32) -> bool {
+        let far = by.abs() >= OUT;
+        if far {
+            lock(&self.leans).insert(id, (print(l), by));
+        }
+        far
+    }
+
+    /// Guarda lo que ha salido de escuchar la canción con la letra `l`. Verdadero si cambia lo que se ve.
+    pub fn heard(&self, id: i64, l: &Lyrics, ears: Option<Lyrics>, offset: i32) -> Result<bool, SourceError> {
+        let leaned = lock(&self.leans).remove(&id).is_some();
+        // Lo que el usuario haya corrido la letra se suma al enseñarla: se descuenta para no contarlo dos veces.
+        let better = ears.and_then(|e| {
+            // Las que ya traen los tiempos medidos por alguien se quedan con ellos, pero en su sitio: pueden ser de
+            // otra copia de la canción.
+            match disagreement(l, &e).filter(|_| l.sync > Sync::Phrase) {
+                Some((lag, apart)) if apart <= MADE_UP => {
+                    let by = lag as i32 - offset;
+                    (by.abs() >= OUT).then(|| moved(l.clone(), by))
+                }
+                None if l.sync > Sync::Phrase => None,
+                _ => Some(moved(e, -offset)),
+            }
+        });
+        self.lib.set_lyrics_heard(id, &print(l), better.as_ref())?;
+        Ok(better.is_some() || leaned)
     }
 
     /// Todas las que podrían ser, para elegir otra. Con `title` o `artist` se busca justo eso; un artista vacío
@@ -269,6 +339,22 @@ impl Words {
         self.lib.fix_reading(id, text, reading)?;
         self.view(id)
     }
+}
+
+/// La misma letra, `by` ms después.
+fn moved(mut l: Lyrics, by: i32) -> Lyrics {
+    let there = |ms: u32| (i64::from(ms) + i64::from(by)).max(0) as u32;
+    for x in &mut l.lines {
+        (x.start_ms, x.end_ms) = (x.start_ms.map(there), x.end_ms.map(there));
+        x.words.iter_mut().for_each(|w| (w.start_ms, w.end_ms) = (there(w.start_ms), there(w.end_ms)));
+    }
+    l
+}
+
+/// De qué letra salió lo escuchado. El número cambia si se mejora la forma de escuchar, para volver a hacerlo.
+fn print(l: &Lyrics) -> String {
+    let text = serde_json::to_vec(l).unwrap_or_default();
+    Sha256::digest(&text).iter().take(12).fold("2:".to_string(), |s, b| s + &format!("{b:02x}"))
 }
 
 fn read_text(t: &str) -> Lyrics {

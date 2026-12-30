@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.6.0",
+    "title": "La letra escucha la canción",
+    "items": [
+      { "kind": "new", "title": "Cada palabra, con la voz", "text": "En el ordenador, enciéndelo en Ajustes, Letras: Fastify escucha la canción y pone cada palabra donde se canta. La primera vez baja 31 MB, y lo que suena no sale de tu ordenador." },
+      { "kind": "new", "title": "Letras corridas, en su sitio", "text": "Con eso encendido, si una letra va antes o después que la voz, se coloca sola a los pocos segundos." },
+      { "kind": "better", "title": "El rebote cae a tiempo", "text": "En el ordenador, las palabras empiezan a moverse un pelín antes para que el golpe coincida con la voz." }
+    ]
+  },
+  {
     "version": "0.5.0",
     "title": "La letra baila, la app adelgaza",
     "items": [

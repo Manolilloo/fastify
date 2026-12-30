@@ -27,7 +27,7 @@ export const app = $state({
   sound: null as Sound | null,
   blocked: 0,
   // Suben cuando toca volver a pedir los datos.
-  library: 0, imports: 0, lyrics: 0, home: 0, retry: 0,
+  library: 0, imports: 0, lyrics: 0, ear: 0, home: 0, retry: 0,
   /** Ha llegado algo más de la pantalla de una canción. */
   page: { n: 0, song: 0 },
   /** Listas borradas que aún se pueden recuperar. */
@@ -100,6 +100,7 @@ export async function start() {
     else if (e.type === "colors") Object.assign(app.colors, e.colors);
     else if (e.type === "import") { imports(); lists(); }
     else if (e.type === "lyrics") app.lyrics++;
+    else if (e.type === "ear") app.ear++;
     else if (e.type === "sound") loadSound();
     else if (e.type === "downloads") { downloads(); library(); }
     else if (e.type === "download") app.progress[e.song!] = { bytes: e.bytes!, size: e.size! };

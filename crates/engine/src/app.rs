@@ -4,6 +4,7 @@
 use crate::{
     clips::{Clip, ClipPart, Clips},
     downloads::{self, Asked, Downloads, DownloadsView, Free},
+    ear::{Ear, EarView},
     engine::{Command, Deps, Engine, Shared, Timing},
     equalizer::Equalizer,
     event::{Event, PlayerState, Status},
@@ -66,6 +67,8 @@ pub struct Paths {
     pub ytdlp: Vec<PathBuf>,
     /// Sitios donde puede estar libmpv.
     pub libmpv: Vec<PathBuf>,
+    /// El programa que escucha las canciones para clavar la letra. Sin él, la opción no sale.
+    pub ear: Option<PathBuf>,
     /// Descarta el sonido: para pruebas.
     pub silent: bool,
     /// No descarga versiones nuevas de yt-dlp: para pruebas.
@@ -220,6 +223,7 @@ pub struct App {
     scanning: Arc<Mutex<()>>,
     /// La libmpv con la que se mide la silueta de cada canción, de una en una.
     measuring: Mutex<Option<PathBuf>>,
+    ear: Arc<OnceLock<Ear>>,
 }
 
 /// Todo lo que toca YouTube pasa por el mismo control de ritmo.
@@ -280,6 +284,9 @@ impl App {
             }
         })?;
         let measuring = Mutex::new(p.libmpv.iter().find(|f| f.is_file()).cloned());
+        if let (Some(exe), Some(dll)) = (&p.ear, p.libmpv.iter().find(|f| f.is_file())) {
+            app.hear(exe.clone(), dll.clone(), p.data.join("oido"));
+        }
         Ok(Self { audio, measuring, ..app })
     }
 
@@ -327,7 +334,14 @@ impl App {
         let painter: Arc<OnceLock<Arc<Painter>>> = Arc::default();
         let paint = painter.clone();
         let out = emit.clone();
+        let poke: Arc<OnceLock<Ear>> = Arc::default();
+        let ears = poke.clone();
         let heard: Arc<dyn Fn(Event) + Send + Sync> = Arc::new(move |e| {
+            // Con el oído apagado no hace nada.
+            let news = matches!(&e, Event::Queue) || matches!(&e, Event::Player { state } if state.status == Status::Playing);
+            if let (true, Some(ear)) = (news, ears.get()) {
+                ear.look();
+            }
             if let Event::Player { state } = &e
                 && state.status == Status::Playing
                 && let Some(id) = state.song.as_ref().map(|s| s.id)
@@ -420,14 +434,26 @@ impl App {
                 Opened::Reset { .. } => "reset",
             },
             measuring: Mutex::default(),
+            ear: poke,
             scanning: Arc::default(),
         };
         app.scan_all(Duration::from_secs(10));
         Ok(app)
     }
 
+    /// Prepara el oído de las letras. Hace falta su programa y una libmpv; el modelo se baja al encenderlo.
+    pub fn hear(&self, exe: PathBuf, libmpv: PathBuf, dir: PathBuf) {
+        let (songs, files) = (self.engine.upcoming(), self.files());
+        let ear =
+            Ear::new(exe, libmpv, dir, self.http.clone(), self.lib.clone(), self.words.clone(), songs, files, self.emit.clone());
+        let _ = self.ear.set(ear);
+    }
+
     /// Guarda la sesión y para el sonido.
     pub fn close(&self) {
+        if let Some(e) = self.ear.get() {
+            e.close();
+        }
         self.equalizer.close();
         self.downloads.close();
         self.engine.close();
@@ -522,18 +548,25 @@ impl App {
         Ok(self.clips.of(&song).unwrap_or_default())
     }
 
+    /// Dónde está el audio de una canción, si está entero en el disco.
+    fn files(&self) -> impl Fn(i64) -> Option<PathBuf> + Send + Sync + 'static {
+        let (lib, offline, cache) = (self.lib.clone(), self.downloads.offline(), self.cache.clone());
+        move |id| {
+            let song = lib.song(id).ok()??;
+            let own = song.sources.iter().filter(|s| s.source == "local").map(|s| PathBuf::from(&s.id)).find(|p| p.is_file());
+            let saved = || offline.file(id).map(PathBuf::from);
+            let heard = || song.sources.iter().filter(|s| s.source != "local").find_map(|s| cache.file(&s.id));
+            own.or_else(saved).or_else(heard)
+        }
+    }
+
     /// Lo fuerte que suena en cada momento, de 0 a 255. `None` mientras no esté entera en el disco; vacía si no se puede medir.
     pub fn shape(&self, id: i64) -> Result<Option<Vec<u8>>> {
         let key = format!("shape:{id}");
         if let Some((v, _)) = self.lib.page::<Vec<u8>>(&key) {
             return Ok(Some(v));
         }
-        let Some(song) = self.lib.song(id)? else { return Ok(None) };
-        let own = song.sources.iter().filter(|s| s.source == "local").map(|s| PathBuf::from(&s.id)).find(|p| p.is_file());
-        let saved = || self.downloads.offline().file(id).map(PathBuf::from);
-        let heard = || song.sources.iter().filter(|s| s.source != "local").find_map(|s| self.cache.file(&s.id));
-        let file = own.or_else(saved).or_else(heard);
-        let Some(file) = file else { return Ok(None) };
+        let Some(file) = self.files()(id) else { return Ok(None) };
         let dll = self.measuring.lock().unwrap_or_else(|e| e.into_inner());
         let v = dll.as_ref().and_then(|d| mp_audio::shape::shape(d, &file)).unwrap_or_default();
         if !v.is_empty() {
@@ -851,6 +884,14 @@ impl App {
 
     pub fn lyrics(&self, song: i64) -> Result<LyricsView> {
         self.words.get(song)
+    }
+    pub fn ear(&self) -> EarView {
+        self.ear.get().map(Ear::view).unwrap_or_default()
+    }
+    pub fn set_ear(&self, on: bool) -> Result<EarView> {
+        let e = self.ear.get().ok_or_else(|| bad("este ordenador no puede escuchar las canciones"))?;
+        e.set(on)?;
+        Ok(e.view())
     }
     pub fn lyrics_options(&self, song: i64, title: Option<&str>, artist: Option<&str>) -> Result<Vec<Candidate>> {
         self.words.options(song, title, artist)

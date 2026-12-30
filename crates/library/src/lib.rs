@@ -31,6 +31,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("home.sql"),
     include_str!("index.sql"),
     include_str!("pages.sql"),
+    include_str!("heard.sql"),
 ];
 const BACKUPS: usize = 3;
 const DAY: i64 = 86_400;

@@ -13,4 +13,10 @@ libmpv (compilación LGPL del 26-12-2026)
   Compilación: https://github.com/zhongfly/mpv-winbuild/releases/tag/2026-12-26-b7b815eabe
   Código fuente: https://github.com/mpv-player/mpv/commit/b7b815eabe
 
+El programa que escucha las canciones para clavar la letra (herramientas\oido)
+es de Fastify y lleva dentro whisper.cpp 1.9.6, con licencia MIT (MIT-whisper.txt).
+  Código fuente: https://github.com/ggml-org/whisper.cpp/releases/tag/v1.9.6
+Si se enciende en Ajustes, baja el modelo «tiny» de Whisper, de OpenAI y también MIT:
+  https://huggingface.co/ggerganov/whisper.cpp
+
 Las fuentes Geist y Google Sans Flex tienen licencia SIL OFL 1.1 (OFL.txt).

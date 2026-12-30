@@ -12,6 +12,7 @@
       "../herramientas/yt-dlp/yt-dlp.exe": "herramientas/yt-dlp/yt-dlp.exe",
       "../herramientas/yt-dlp/_internal": "herramientas/yt-dlp/_internal",
       "../herramientas/libmpv/libmpv-2.dll": "herramientas/libmpv/libmpv-2.dll",
+      "../herramientas/oido/fastify-oido.exe": "herramientas/oido/fastify-oido.exe",
       "../LICENSE": "avisos/LICENCIA-Fastify.txt",
       "../ui/src/fonts/OFL.txt": "avisos/OFL.txt",
       "avisos/": "avisos/"

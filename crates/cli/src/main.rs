@@ -141,6 +141,7 @@ fn app(tx: mpsc::Sender<(Instant, Event)>) -> Result<App, Box<dyn std::error::Er
         tools: tools.join("yt-dlp-app"),
         ytdlp: [tools.join("yt-dlp/yt-dlp.exe")].into_iter().chain(find_in_path()).collect(),
         libmpv: vec![tools.join("libmpv/libmpv-2.dll")],
+        ear: None,
         silent: std::env::var_os("MP_SILENT").is_some(),
         no_update: true,
     };

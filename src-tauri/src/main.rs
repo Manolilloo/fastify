@@ -65,6 +65,7 @@ fn paths(h: &AppHandle) -> tauri::Result<Paths> {
         tools: updates,
         ytdlp: [with_app.join("yt-dlp/yt-dlp.exe")].into_iter().chain(mp_engine::system_ytdlp()).collect(),
         libmpv: vec![with_app.join("libmpv/libmpv-2.dll")],
+        ear: Some(with_app.join("oido/fastify-oido.exe")).filter(|f| f.is_file()),
         silent: std::env::var_os("MP_SILENT").is_some(),
         no_update: std::env::var_os("MP_NO_UPDATE").is_some(),
     })

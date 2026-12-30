@@ -57,7 +57,7 @@ fn share(line: &Line, p: Vec<(String, usize)>, song: f32) -> Option<Vec<Word>> {
 }
 
 /// Los trozos de una línea y cuántas sílabas tiene cada uno. Juntos forman la línea exacta.
-fn pieces(text: &str, language: Option<&str>) -> Vec<(String, usize)> {
+pub(crate) fn pieces(text: &str, language: Option<&str>) -> Vec<(String, usize)> {
     let mut out: Vec<(String, usize)> = Vec::new();
     let mut push = |text: &str, n: usize| match out.last_mut() {
         // Los signos y espacios van con la palabra anterior; los de delante del todo, con la primera.

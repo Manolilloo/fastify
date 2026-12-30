@@ -5,6 +5,7 @@ pub mod app;
 pub mod clips;
 pub mod color;
 pub mod downloads;
+pub mod ear;
 pub mod engine;
 pub mod equalizer;
 pub mod event;

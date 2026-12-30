@@ -25,13 +25,14 @@ pub fn shape(dll: &Path, song: &Path) -> Option<Vec<u8>> {
     static SERIAL: AtomicU64 = AtomicU64::new(0);
     let n = SERIAL.fetch_add(1, Ordering::Relaxed);
     let out = std::env::temp_dir().join(format!("fastify-silueta-{}-{n}.wav", std::process::id()));
-    let done = decode(dll, song, &out);
+    let done = decode(dll, song, &out, RATE);
     let wav = done.and_then(|()| fs::read(&out).ok());
     let _ = fs::remove_file(&out);
     measure(wav?.get(HEADER..)?.as_chunks::<2>().0.iter().map(|b| i16::from_le_bytes(*b)))
 }
 
-fn decode(dll: &Path, song: &Path, out: &Path) -> Option<()> {
+/// Deja la canción en un WAV mono de 16 bits con `rate` muestras por segundo.
+pub fn decode(dll: &Path, song: &Path, out: &Path, rate: usize) -> Option<()> {
     let c = |s: &str| CString::new(s).ok();
     let (song, out) = (song.to_str()?, out.to_str()?);
     let options = [
@@ -47,7 +48,7 @@ fn decode(dll: &Path, song: &Path, out: &Path) -> Option<()> {
         ("ao-pcm-file", out),
         ("audio-channels", "mono"),
         ("audio-format", "s16"),
-        ("audio-samplerate", &RATE.to_string()),
+        ("audio-samplerate", &rate.to_string()),
         ("ad-lavc-threads", "1"),
         ("idle", "once"),
         // Solo archivos del disco: esto no puede salir a la red.
