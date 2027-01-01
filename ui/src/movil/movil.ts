@@ -2,14 +2,17 @@
 import { closeMenu, menu } from "../lib/menu.svelte";
 import { EASE, onlost } from "../lib/motion";
 import { back, nav, ui } from "../lib/nav.svelte";
+import { phone } from "../lib/device";
 import { next, previous } from "../lib/player";
+import { prefs } from "../lib/prefs.svelte";
 import { sheet } from "../lib/sheets.svelte";
 
 /** Lo que ofrece `MainActivity.kt`. */
-type Bridge = { margenes: () => string; vibra: () => void; pideMusica: () => void };
+type Bridge = { margenes: () => string; vibra: (kind: string) => void; pideMusica: () => void };
 const android = () => (window as unknown as { Movil?: Bridge }).Movil;
-/** Un toque corto en la mano: al dejar pulsado y al coger una fila. */
-export const buzz = () => android()?.vibra();
+/** Un toque en la mano: `largo` al dejar pulsado o coger una fila, `tic` en cada paso de algo que corre, `toma` al agarrar, `si` al confirmar y `paso` al cambiar de canción. */
+export type Touch = "largo" | "tic" | "toma" | "si" | "paso";
+export const buzz = (kind: Touch = "largo") => { if (phone && (prefs.touch || kind === "largo")) android()?.vibra(kind); };
 
 let asked: ((path: string | null) => void) | null = null;
 /** Pide permiso para leer la música del móvil y dice en qué carpeta está. */
@@ -42,12 +45,15 @@ export function startPhone() {
 }
 
 /** Pasar de canción con el dedo: lo que suena se va con él, y al soltar vuelve a su sitio ya con la siguiente. */
-export const slideSong = (what: () => (HTMLElement | null)[]) => (dx: number, end: boolean, vel: number) => {
-  const l = what().filter((e) => e !== null);
+export const slideSong = (what: () => (HTMLElement | null)[]) => { let over = false; return (dx: number, end: boolean, vel: number) => {
+  const l = what().filter((e) => e !== null), far = Math.abs(dx) > 70;
+  // Se nota en la mano cuándo ya va a cambiar si se suelta.
+  if (!end && far !== over) { over = far; buzz(far ? "toma" : "tic"); }
+  if (end) over = false;
   if (!end) { for (const e of l) e.style.translate = `${dx * 0.7}px`; return; }
-  if (Math.abs(dx) > 70 || Math.abs(vel) > 450) (dx < 0 ? next : previous)();
+  if (far || Math.abs(vel) > 450) { buzz("paso"); (dx < 0 ? next : previous)(); }
   for (const e of l) { const from = e.style.translate; e.style.translate = ""; e.animate([{ translate: from }, { translate: "0px" }], { duration: 420, easing: EASE }); }
-};
+}; };
 
 /** Una hoja se cierra tirando de su cabecera hacia abajo. Va pegada al dedo y, al soltarla, sigue desde donde está. */
 export const pull = (close: () => void) => (head: HTMLElement) => {

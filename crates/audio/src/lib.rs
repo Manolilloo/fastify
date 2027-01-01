@@ -2,8 +2,10 @@
 
 pub mod cache;
 pub mod eq;
+pub mod loud;
 pub mod mpv;
 pub mod player;
+pub mod pulse;
 pub mod shape;
 pub mod spatial;
 pub mod surround;

@@ -2,6 +2,7 @@
 <script lang="ts">
   import { api, app, isLiked, playing } from "../lib/api.svelte";
   import { like } from "../lib/actions.svelte";
+  import { burst } from "../lib/burst";
   import { calm, pass, spin, trace } from "../lib/motion";
   import { cycleRepeat, fixed, next, previous, toggleShuffle } from "../lib/player";
   import type { Song } from "../lib/types";
@@ -14,6 +15,7 @@
   const p = $derived(app.player), on = $derived(isLiked(t));
   function heart(e: MouseEvent) {
     if (!calm()) (e.currentTarget as Element).firstElementChild!.animate([{ scale: 1 }, { scale: 0.8, offset: 0.2 }, { scale: 1.16, offset: 0.55 }, { scale: 1 }], { duration: 460, easing: "ease-out" });
+    if (!on) burst((e.currentTarget as Element).firstElementChild!, true);
     like(t);
   }
 </script>

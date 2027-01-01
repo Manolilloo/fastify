@@ -39,6 +39,8 @@ const PART: u64 = 1 << 20;
 /// Lo que se da por bueno un enlace. Duran unas seis horas.
 const FRESH: Duration = Duration::from_secs(3600);
 const KEEP: usize = 24;
+/// Enlaces que se piden para un mismo trozo. El vídeo es un adorno: no merece insistir más.
+const TRIES: u32 = 4;
 const DAY: i64 = 24 * 3600;
 /// Más diferencia que esta ya es otro montaje.
 const SAME_CUT: u32 = 1500;
@@ -58,17 +60,23 @@ impl Clips {
 
     /// Lo que hay a partir de ese byte.
     pub fn part(&self, song: &Song, from: u64) -> Result<Option<ClipPart>, SourceError> {
-        let Some(clip) = self.of(song)? else { return Ok(None) };
         let range = format!("bytes={from}-{}", from.saturating_add(PART - 1));
-        let r = self.http.open(&Request::get(&clip.url).timeout(Duration::from_secs(30)).header("Range", range))?;
-        let total = r.header("Content-Range").and_then(|h| h.rsplit('/').next()?.parse().ok());
-        let Some(total) = total.filter(|_| r.status == 206) else {
-            // Caducado: la próxima vez se pide otro.
+        let mut refused = 0;
+        loop {
+            let Some(clip) = self.of(song)? else { return Ok(None) };
+            let r = self.http.open(&Request::get(&clip.url).timeout(Duration::from_secs(30)).header("Range", range.clone()))?;
+            let total = r.header("Content-Range").and_then(|h| h.rsplit('/').next()?.parse().ok());
+            if let Some(total) = total.filter(|_| r.status == 206) {
+                let kind = r.header("Content-Type").unwrap_or("video/webm").to_string();
+                return Ok(Some(ClipPart { from, total, kind, bytes: r.bytes()? }));
+            }
+            // Caducado o capado: se pide otro.
             self.open.lock().unwrap_or_else(|e| e.into_inner()).retain(|_, c| c.1.url != clip.url);
-            return Err(SourceError::new(ErrorKind::Transient, format!("el vídeo ha respondido {}", r.status)));
-        };
-        let kind = r.header("Content-Type").unwrap_or("video/webm").to_string();
-        Ok(Some(ClipPart { from, total, kind, bytes: r.bytes()? }))
+            refused += 1;
+            if !matches!(r.status, 403 | 410) || refused >= TRIES {
+                return Err(SourceError::new(ErrorKind::Transient, format!("el vídeo ha respondido {}", r.status)));
+            }
+        }
     }
 
     pub fn of(&self, song: &Song) -> Result<Option<Clip>, SourceError> {

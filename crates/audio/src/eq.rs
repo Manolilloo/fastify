@@ -65,7 +65,7 @@ impl Gains {
 }
 
 pub(crate) const LABEL: &str = "eq";
-fn db(v: f64) -> String {
+pub(crate) fn db(v: f64) -> String {
     format!("{v:.4}dB")
 }
 /// De un volumen a otro en los trozos siguientes. El resto de filtros ya suaviza sus cambios; este, por sí solo, no.

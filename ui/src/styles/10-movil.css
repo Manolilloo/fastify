@@ -16,7 +16,8 @@
 [data-movil] #vista{mask:none;padding:calc(var(--cab) + .5rem) var(--mar) calc(var(--pie) + 1.5rem);scrollbar-width:none;transform:none;will-change:opacity;opacity:1}
 [data-movil][data-tecla] #vista{padding-bottom:calc(var(--tecla) + 2rem)}
 [data-movil] #vista:has(.portico){padding-top:calc(var(--sup) + .75rem)}
-[data-movil] #velo{opacity:1;will-change:opacity}#fondo canvas{position:absolute;will-change:transform,opacity}[data-movil] #fondo{overflow:hidden;contain:strict;background:var(--base)}
+/* el velo va ya pintado dentro del fondo (movil/pintor) */
+[data-movil][data-ambiente=cristal] #velo{display:none}#fondo canvas{display:block;width:100%;height:100%}[data-movil] #fondo{overflow:hidden;contain:strict;background:var(--base)}
 [data-movil] #cabeza{left:0;right:0;height:var(--cab);display:flex;align-items:center;gap:.5rem;padding:var(--sup) var(--mar) 0;translate:none;opacity:1;will-change:opacity}
 [data-movil] #cabeza::before{content:"";position:absolute;z-index:-1;inset:0 0 -1rem;pointer-events:none;background:linear-gradient(var(--base) calc(100% - 2.25rem),color-mix(in oklab,var(--base) 80%,#0000) calc(100% - 1.5rem),#0000);opacity:0;transition:opacity .22s}[data-movil] #cabeza.pasa::before{opacity:1}
 [data-movil] #cabeza:has(#atras):not(:has(h1))::before{inset:0 0 auto;height:calc(var(--sup) + 1rem);background:linear-gradient(color-mix(in oklab,var(--base) 80%,#0000) 40%,#0000)}
@@ -33,7 +34,7 @@
 [data-movil] .clip:not(.ve){visibility:hidden;transition:opacity .16s,visibility 0s .16s}
 
 /* reproductor pequeño */
-[data-movil] #barra{bottom:calc(var(--inf) + var(--pest) + .375rem);padding:0 .375rem 0 .5rem;border-radius:calc(1.125rem*var(--redondo));display:flex;gap:.25rem;overflow:hidden;background:color-mix(in oklab,color-mix(in oklab,var(--base) 80%,var(--luz)) 46%,#0000);backdrop-filter:blur(1rem) saturate(1.4);box-shadow:inset 0 0 0 1px #ffffff1f,inset 0 1px 0 #ffffff24;will-change:opacity}[data-movil][data-ahorro] #barra{backdrop-filter:none;background:color-mix(in oklab,var(--base) 86%,var(--luz))}
+[data-movil] #barra{bottom:calc(var(--inf) + var(--pest) + .375rem);padding:0 .375rem 0 .5rem;border-radius:calc(1.125rem*var(--redondo));display:flex;gap:.25rem;overflow:hidden;background:color-mix(in oklab,color-mix(in oklab,var(--base) 82%,var(--luz)) 98%,#0000);box-shadow:inset 0 0 0 1px #ffffff1f,inset 0 1px 0 #ffffff24;will-change:opacity}[data-movil][data-ahorro] #barra{background:color-mix(in oklab,var(--base) 86%,var(--luz))}
 [data-movil][data-estado=nada] #barra{opacity:0!important;pointer-events:none}
 [data-movil] #barra>:not(.avance){margin:0}[data-movil] #huecoBarra{width:2.625rem;height:2.625rem;flex:none;align-self:center;border-radius:calc(.625rem*var(--redondo))}
 [data-movil] #barra .quien{flex:1;height:100%;padding-left:.5rem}[data-movil] .quien span{color:inherit}[data-movil] .quien small{display:block;color:var(--suave);font-size:var(--t1)}[data-movil] .quien small.av{color:var(--aviso)}
@@ -108,4 +109,22 @@
 /* la cola lleva el aleatorio y la repetición */
 .orden{display:flex;gap:.5rem;padding:0 1.25rem .5rem}.orden .b{flex:1;justify-content:center}.orden .b[aria-pressed=true]{background:color-mix(in oklab,var(--luz) 22%,#0000);color:var(--luz)}
 /* desenfocar letra por letra no lo aguanta un móvil: las palabras solo suben */
-@keyframes palabra-m{from{opacity:0;transform:translateY(.4em)}}[data-movil]:not([data-mov=sutil]) .entra :is(.pal,.lat,.trad,.pausa){animation-name:palabra-m;animation-duration:.42s;animation-delay:calc(var(--i,4)*24ms)}
+@keyframes palabra-m{from{opacity:0;transform:translateY(.4em)}}[data-movil]:not([data-mov=sutil]) .entra :is(.pal,.lat,.trad,.pausa){animation-name:palabra-m;animation-duration:.56s;animation-delay:0s;animation-timing-function:cubic-bezier(calc(.16 + min(var(--i,4),9)*.06),calc(1 - min(var(--i,4),9)*.11),.3,1)}
+
+/* ambientes: lo mismo que en 13-ambientes, con el sitio que hay aquí */
+[data-movil] #menu:has(.ambientes){width:auto;max-height:80vh}[data-movil] .halo{inset:-22%}[data-movil][data-letra=toda] .halo{display:none}
+[data-movil][data-ambiente=noche] :is(#barra,#opcine){background:#0a0a0c}[data-movil][data-ambiente=noche] #opcine,[data-movil][data-ambiente=cartel] #opcine{background:none}
+/* en Muro, la pared está quieta y la portada va cuadrada, con su marco; el título ya está abajo */
+[data-movil][data-ambiente=cartel]:is([data-letra=nada][data-arte=carta],[data-letra=una]){--carta-h:var(--carta-w);--carta-x:calc((100vw - var(--carta-w))/2)}[data-movil][data-ambiente=cartel][data-letra=nada][data-arte=carta]{--carta-w:min(calc(100vw - 4rem),calc(var(--libre)*.8));--carta-y:calc(var(--csup) + (var(--libre) - var(--carta-w))/2)}
+[data-movil][data-ambiente=cartel][data-letra=una]{--carta-w:min(calc(100vw - 4rem),calc(var(--libre) - 12rem));--carta-y:calc(var(--csup) + .5rem)}[data-movil][data-ambiente=cartel][data-letra=toda]{--carta-w:3.25rem;--carta-h:3.25rem;--carta-x:1.25rem;--carta-y:calc(100vh - var(--cpie) + .25rem)}[data-movil][data-ambiente=cartel] .letra{left:1.25rem}[data-movil][data-ambiente=cartel][data-letra=toda] .hueco{box-shadow:none}
+[data-movil][data-ambiente=cartel][data-musica="1"]:not([data-letra=toda]) #viajera .foto{--aro:8px}[data-movil] .pared{--losa:max(36vw,17vh)}[data-movil][data-ambiente=cartel] .hueco{box-shadow:0 1rem 3rem #000b}[data-movil] .pared .foco{background:radial-gradient(circle at var(--fx) var(--fy),color-mix(in oklab,var(--base) 30%,#0000) 0,color-mix(in oklab,var(--base) 68%,#0000) 62vw,color-mix(in oklab,var(--base) 90%,#0000) 120vw),linear-gradient(#0000 46%,color-mix(in oklab,var(--base) 92%,#000) 78%)}[data-movil][data-ambiente=cartel] #barra{background:var(--solida)}
+/* lo que queda lejos del verso no ocupa memoria ni trabajo; al rodar con el dedo vuelve */
+[data-movil] .rollo:not(.suelto) .lejos{visibility:hidden}
+/* la cascada, sin esperas ni finales distintos: un verso que aguarda su turno, o que acaba por su cuenta, obliga a rehacer la pantalla en cada cuadro. Salen y llegan todos a la vez, y los de más abajo arrancan más despacio */
+[data-movil] .letra .verso{transition-delay:0s!important}[data-movil][data-sigue=cascada] .letra .verso{transition:transform .86s cubic-bezier(calc(.2 + var(--k)*.05),calc(1 - var(--k)*.11),.28,1),opacity .4s}
+[data-movil]:is([data-sigue=muelle],[data-sigue=rueda],[data-sigue=hondo],[data-sigue=arco]) .letra .verso{transition-duration:1s,.4s,.4s}
+/* la luz ya dice qué palabra va: subirla dos píxeles costaba lo mismo que mover la letra entera. Los estilos que botan siguen botando, salvo con Bajo consumo */
+[data-movil] [data-estilo=barrido] .vivo[data-fill] .canta,[data-movil][data-ahorro] .vivo[data-fill] .canta{transform:none}[data-movil][data-ahorro] .vivo .pal{transition:none}
+[data-movil][data-ahorro] .letra .act:not([data-fill]) .pal{animation:none}
+/* al abrir y cerrar no se usa «inert» con las dos pantallas grandes (recalcula todo lo que llevan dentro): la de encima tapa a la otra */
+[data-movil][data-musica="1"] :is(#vista,#musica){pointer-events:auto}

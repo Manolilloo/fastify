@@ -4,6 +4,7 @@
 use crate::{
     cache::{AudioCache, Canceller},
     eq::{self, Gains},
+    loud::{self, Book, Loud},
     player::{Clock, Device, Listener, Media, MediaKind, Player, PlayerEvent, Sound},
     spatial::{Spatial, spatial},
     surround::Surround,
@@ -14,11 +15,12 @@ use std::{
     ffi::{CStr, CString, c_char, c_int, c_void},
     fs::File,
     io::{Read, Seek, SeekFrom},
-    path::Path,
+    path::{Path, PathBuf},
     ptr,
     sync::{
-        Arc, Mutex, MutexGuard,
+        Arc, Mutex, MutexGuard, OnceLock,
         atomic::{AtomicBool, Ordering},
+        mpsc::{Receiver, RecvTimeoutError, Sender, channel},
     },
     thread::JoinHandle,
     time::Duration,
@@ -85,6 +87,8 @@ const END_ERROR: c_int = 4;
 const EQ_SETTLE: u32 = 50;
 /// Entre paso y paso del ecualizador.
 const EQ_PACE: Duration = Duration::from_millis(5);
+/// Cada cuánto se mira si ya ha llegado entera la canción que falta por medir.
+const LOOK: Duration = Duration::from_millis(250);
 
 macro_rules! api {
     ($($field:ident = $name:literal : fn($($t:ty),*) $(-> $r:ty)?;)*) => {
@@ -137,6 +141,10 @@ struct Shared {
     surround: Mutex<Surround>,
     /// Suena por Windows: solo entonces importa si le pone sonido espacial.
     windows: bool,
+    /// Todas igual de fuertes, y lo que ya se ha medido.
+    even: AtomicBool,
+    book: OnceLock<Arc<dyn Book>>,
+    dll: PathBuf,
     /// El volumen que quiere el usuario y cuánto es el máximo.
     level: Mutex<(f32, f32)>,
     /// Un filtro más, al final: para medir.
@@ -159,6 +167,9 @@ struct Equalizer {
     /// El sonido envolvente, listo para poner, y el que hay puesto.
     round: Option<String>,
     put: Option<String>,
+    /// Lo que se sube o baja esta canción, en dB, y con cuánto se puso la cadena. `None`: no se iguala.
+    norm: Option<f64>,
+    norm_put: Option<f64>,
     /// Lo que suena ya trae más de dos canales: no hay nada que repartir.
     many: bool,
     /// Pasos que faltan para empezar a moverlos.
@@ -209,6 +220,9 @@ pub struct Mpv {
     thread: Option<JoinHandle<()>>,
     /// El último que movió el ecualizador: hay que esperarlo antes de cerrar mpv.
     eq_thread: Mutex<Option<JoinHandle<()>>>,
+    /// A quién decirle que mida una canción, y el que las mide.
+    scale: Mutex<Option<Sender<u64>>>,
+    scale_thread: Mutex<Option<JoinHandle<()>>>,
 }
 
 impl Mpv {
@@ -277,6 +291,9 @@ impl Mpv {
                 direct: AtomicBool::new(false),
                 surround: Mutex::default(),
                 windows: out == Output::Windows,
+                even: AtomicBool::new(false),
+                book: OnceLock::new(),
+                dll: dll.into(),
                 level: Mutex::new((1.0, 1.0)),
                 #[cfg(test)]
                 tail: Mutex::default(),
@@ -306,7 +323,20 @@ impl Mpv {
             .name("reproductor".into())
             .spawn(move || pump(&s, &events))
             .map_err(|e| SourceError::new(ErrorKind::Fatal, e.to_string()))?;
-        Ok(Self { shared, thread: Some(thread), eq_thread: Mutex::default() })
+        Ok(Self {
+            shared,
+            thread: Some(thread),
+            eq_thread: Mutex::default(),
+            scale: Mutex::default(),
+            scale_thread: Mutex::default(),
+        })
+    }
+
+    /// Que se mida, si hace falta.
+    fn weigh(&self, token: u64) {
+        if let Some(tx) = lock(&self.scale).as_ref().filter(|_| self.shared.even.load(Ordering::Acquire)) {
+            let _ = tx.send(token);
+        }
     }
 
     pub fn version(&self) -> Option<String> {
@@ -320,7 +350,9 @@ impl Drop for Mpv {
         // SAFETY: el hilo de avisos sale antes de destruir; `destroy` cierra las lecturas pendientes.
         unsafe {
             (self.shared.api.wakeup)(self.shared.handle);
-            for t in [self.thread.take(), lock(&self.eq_thread).take()].into_iter().flatten() {
+            drop(lock(&self.scale).take());
+            let others = [&self.eq_thread, &self.scale_thread].map(|t| lock(t).take());
+            for t in [self.thread.take()].into_iter().chain(others).flatten() {
                 let _ = t.join();
             }
             (self.shared.api.destroy)(self.shared.handle);
@@ -507,25 +539,26 @@ fn parse_devices(json: &str) -> Vec<Device> {
 impl Shared {
     fn chain(&self, e: &mut Equalizer) {
         if e.bypass {
-            (e.cut, e.base, e.put) = (false, None, None);
+            (e.cut, e.base, e.put, e.norm_put) = (false, None, None, None);
             self.set("af", "");
             return;
         }
         e.cut |= e.now.is_some();
         e.put = e.round.clone().filter(|_| !e.many);
-        let parts = [e.cut.then(|| eq::CUT.to_string()), e.now.map(|g| g.chain()), e.put.clone()];
+        let parts = [e.cut.then(|| eq::CUT.to_string()), e.now.map(|g| g.chain()), e.norm.map(loud::chain), e.put.clone()];
         let af: Vec<String> = parts.into_iter().flatten().collect();
         #[cfg(test)]
         let af: Vec<String> = af.into_iter().chain(lock(&self.tail).clone()).collect();
         self.set("af", &af.join(","));
-        e.base = e.now;
+        (e.base, e.norm_put) = (e.now, e.norm);
     }
 
     /// Pone la cadena con los valores de ahora si nació con otros. Se oye si está sonando: solo cuando ya hay un corte.
     fn refresh(&self) {
         let mut e = lock(&self.eq);
         let round = e.round.as_ref().filter(|_| !e.many) != e.put.as_ref();
-        if e.now != e.base || e.cut && e.now.is_none() || round && !e.bypass {
+        let norm = e.norm != e.norm_put && !e.bypass;
+        if e.now != e.base || e.cut && e.now.is_none() || round && !e.bypass || norm {
             e.cut = false;
             self.chain(&mut e);
         }
@@ -542,6 +575,29 @@ impl Shared {
     fn level(&self) {
         let (v, max) = *lock(&self.level);
         self.set("volume", &format!("{:.2}", (v * max).clamp(0.0, 1.0) * 100.0));
+    }
+
+    /// El de lo que mpv está abriendo o tocando.
+    fn token(&self) -> Option<u64> {
+        self.string("path")?.strip_prefix("mp://")?.parse().ok()
+    }
+    /// Cuánto se sube o baja la canción que entra. Si aún no se ha medido, como una corriente.
+    fn norm(&self, token: Option<u64>) -> Option<f64> {
+        let book = self.book.get().filter(|_| self.even.load(Ordering::Acquire))?;
+        let kind = token.and_then(|t| lock(&self.media).get(&t).cloned())?;
+        Some(book.read(kind.key()).map_or(loud::USUAL, |l| l.gain()))
+    }
+    /// Ya se sabe lo fuerte que es: si está sonando, llega a su sitio poco a poco.
+    fn slide(&self, token: u64, to: f64) {
+        let mut e = lock(&self.eq);
+        // Todavía no ha entrado, o ya ha salido: lo lee al entrar.
+        if self.token() != Some(token) || e.bypass {
+            return;
+        }
+        let Some(from) = e.norm.replace(to).filter(|f| (f - to).abs() > 0.05) else { return };
+        if self.command(&["af-command", loud::LABEL, "volume", &loud::slide(from, to), "volume@n"]) < 0 {
+            self.chain(&mut e);
+        }
     }
 
     /// De qué largo son los trozos.
@@ -628,6 +684,57 @@ impl Shared {
         {
             self.chain(&mut e);
         }
+        if let Some(n) = e.norm.filter(|_| e.norm != e.norm_put) {
+            self.command(&["af-command", loud::LABEL, "volume", &loud::slide(n, n), "volume@n"]);
+        }
+    }
+}
+
+impl MediaKind {
+    /// Con qué nombre se apunta lo que se sabe de ella.
+    fn key(&self) -> &str {
+        match self {
+            Self::Cached(id) | Self::File(id) => id,
+            #[cfg(test)]
+            Self::Paced(p, _) => p,
+        }
+    }
+}
+
+/// Mide las canciones que entran, de una en una y en cuanto están enteras en el disco.
+fn weigh(s: &Shared, rx: &Receiver<u64>) {
+    let mut waiting: Vec<u64> = Vec::new();
+    loop {
+        let got = if waiting.is_empty() { rx.recv().map_err(|_| RecvTimeoutError::Disconnected) } else { rx.recv_timeout(LOOK) };
+        match got {
+            Ok(t) => {
+                // La que suena y la siguiente: las demás ya no importan.
+                waiting.retain(|w| *w != t);
+                waiting.push(t);
+                let old = waiting.len().saturating_sub(2);
+                waiting.drain(..old);
+            }
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => return,
+        }
+        let Some(book) = s.book.get() else { return };
+        let stop = || s.quit.load(Ordering::Acquire);
+        waiting.retain(|t| {
+            let Some(kind) = lock(&s.media).get(t).cloned().filter(|_| !stop()) else { return false };
+            let key = kind.key();
+            let known = book.read(key).or_else(|| {
+                let file = if let MediaKind::Cached(id) = &kind { s.cache.file(id)? } else { PathBuf::from(key) };
+                match loud::measure(&s.dll, &file, &stop) {
+                    Some(l) => book.write(key, l),
+                    // Un silencio, o no se puede leer: se queda como está.
+                    None => return Some(Loud { lufs: f64::NEG_INFINITY, peak: 0.0 }),
+                }
+                book.read(key)
+            });
+            let Some(l) = known else { return true };
+            s.slide(*t, l.gain());
+            false
+        });
     }
 }
 
@@ -639,6 +746,7 @@ impl Player for Mpv {
         s.set("pause", if paused { "yes" } else { "no" });
         let start = format!("start={:.3}", start_ms as f64 / 1000.0);
         s.command(&["loadfile", &uri, "replace", "-1", &start]);
+        self.weigh(m.token);
     }
 
     fn prepare(&self, next: Option<&Media>) {
@@ -653,6 +761,7 @@ impl Player for Mpv {
         if let Some(m) = next {
             let uri = s.uri(m);
             s.command(&["loadfile", &uri, "append", "-1", "start=0"]);
+            self.weigh(m.token);
         }
     }
 
@@ -670,6 +779,31 @@ impl Player for Mpv {
     fn ceiling(&self, max: f32) {
         lock(&self.shared.level).1 = max.clamp(0.0, 1.0);
         self.shared.level();
+    }
+    fn book(&self, b: Arc<dyn Book>) {
+        if self.shared.book.set(b).is_err() {
+            return;
+        }
+        let (tx, rx) = channel();
+        let s = self.shared.clone();
+        if let Ok(t) = std::thread::Builder::new().name("nivel".into()).spawn(move || weigh(&s, &rx)) {
+            (*lock(&self.scale), *lock(&self.scale_thread)) = (Some(tx), Some(t));
+        }
+    }
+    fn even(&self, on: bool) {
+        let s = &self.shared;
+        if s.even.swap(on, Ordering::AcqRel) == on {
+            return;
+        }
+        let token = s.token();
+        {
+            let mut e = lock(&s.eq);
+            e.norm = s.norm(token);
+        }
+        s.refresh();
+        if let Some(t) = token {
+            self.weigh(t);
+        }
     }
     fn surround(&self, s: Surround) {
         if std::mem::replace(&mut *lock(&self.shared.surround), s) != s {
@@ -792,7 +926,9 @@ fn pump(s: &Shared, out: &Listener) {
                 } else {
                     {
                         let mut e = lock(&s.eq);
-                        (e.bypass, e.many) = (false, false);
+                        // Con el cerrojo cogido: si se acaba de medir, o se lee aquí o lo pone quien la midió.
+                        let norm = s.norm(s.token());
+                        (e.bypass, e.many, e.norm) = (false, false, norm);
                     }
                     s.place();
                     s.refresh();

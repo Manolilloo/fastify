@@ -29,7 +29,15 @@ pub struct Playable {
 /// Convierte una referencia en un audio que se puede abrir.
 pub trait Resolver: Send + Sync {
     fn resolve(&self, id: &str) -> Result<Playable, SourceError>;
+    /// Otro enlace para la misma canción, cuando YouTube ya ha rechazado `refused` seguidos.
+    fn another(&self, id: &str, _refused: u32) -> Result<Playable, SourceError> {
+        self.resolve(id)
+    }
 }
+
+/// Enlaces seguidos que se aguantan antes de dar una canción por rechazada. Medido el 1-1-2027: 3 de cada 10 salen capados
+/// (dan los primeros 30 segundos y luego un 403), al azar, y el siguiente suele estar bien.
+pub const MAX_REFUSED: u32 = 8;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

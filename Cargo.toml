@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*", "src-tauri", "movil"]
 
 [workspace.package]
-version = "0.7.0"
+version = "0.8.0"
 edition = "2024"
 publish = false
 
@@ -30,6 +30,10 @@ unsafe_op_in_unsafe_fn = "deny"
 lto = "thin"
 codegen-units = 4
 strip = "debuginfo"
+
+# Al probar basta con saber en qué línea falla: lo demás llenaba el disco.
+[profile.dev]
+debug = "line-tables-only"
 
 # Las dependencias optimizadas también al probar: SQLite, TLS y el diccionario japonés van muy lentos sin ello.
 [profile.dev.package."*"]

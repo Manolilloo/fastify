@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.8.0",
+    "title": "Cobra vida",
+    "items": [
+      { "kind": "new", "title": "Tres ambientes", "text": "Cristal, Noche y Muro, una pared llena de la portada, que en el ordenador se mueve despacio. Cambian de una vez los colores y el reproductor. Están en el modo cine y en Ajustes, Aspecto." },
+      { "kind": "new", "title": "Late con la canción", "text": "La portada y la luz se mueven con los bajos, y en el estribillo todo se abre. En Cristal y en Noche. Se regula o se quita en Ajustes, Movimiento." },
+      { "kind": "new", "title": "Ondas detrás de la portada", "text": "En el ordenador, en el modo cine: olas de luz suaves con los colores de la portada, pegadas a ella, que se mueven con cada parte del sonido. En Cristal y en Noche." },
+      { "kind": "new", "title": "Un vinilo de verdad", "text": "Gíralo para adelantar o volver. Frena poco a poco al pausar, y con cada canción entra otro disco." },
+      { "kind": "new", "title": "Portadas con relieve", "text": "Se inclinan con el ratón, con un brillo que las recorre, o con el movimiento de tu mano." },
+      { "kind": "new", "title": "El mismo volumen en todas", "text": "Las canciones que venían muy bajas suben y las demás se igualan. Va encendido; se quita en Ajustes, Sonido." },
+      { "kind": "better", "title": "Más suelta en el móvil", "text": "La letra, el fondo y abrir el reproductor piden mucho menos trabajo al teléfono, sobre todo con Bajo consumo." },
+      { "kind": "fixed", "title": "Menos canciones saltadas", "text": "Cuando YouTube corta una canción a medias, Fastify pide otro enlace al momento y sigue sonando." },
+      { "kind": "fixed", "title": "Actualizar en Xiaomi", "text": "En móviles Xiaomi, Redmi y POCO, la ventana para actualizar sale a la primera." }
+    ]
+  },
+  {
     "version": "0.7.0",
     "title": "Máxima precisión",
     "items": [

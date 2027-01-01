@@ -1,6 +1,6 @@
 # Estado
 
-Última puesta al día: 29-12-2026. El plan está en [PLAN.md](../PLAN.md); los comandos y eventos, en [API.md](API.md).
+Última puesta al día: 1-1-2027. El plan está en [PLAN.md](../PLAN.md); los comandos y eventos, en [API.md](API.md).
 
 Para abrirla: `.\abrir.cmd` desde la carpeta del proyecto. Los datos se guardan en `datos/`, que no va a git.
 
@@ -32,6 +32,14 @@ La **línea de tiempo** dibuja la silueta de cada canción, medida con una libmp
 La interfaz está en `ui/src`: `screens/` (una por pantalla), `frame/` (barra, panel, cola, música y ventana pequeña), `parts/` (piezas que usan todas), `lib/` (datos, acciones y movimiento) y `styles/` (los colores, tamaños y tiempos, en `1-tokens.css`). La ventana va sin el marco de Windows: sus botones, la ventana pequeña y el selector de carpetas son órdenes de `src-tauri`, fuera de la API.
 
 Medida en este PC con una biblioteca pequeña: 187-210 MB en Inicio, 226-242 con la letra puesta y 260-300 tras mucho uso. Al cambiar de pantalla muchas veces seguidas llega a 394 MB y luego baja sola. En pausa no pinta ningún fotograma. Con 12.000 canciones simuladas, la lista rueda a 6 ms por fotograma.
+
+El **volumen igualado** (`crates/audio/src/loud.rs`) mide la sonoridad de cada canción una vez (0,5 s) y la guarda. Con 190 canciones, de entre −24 y −4,4 LUFS pasan a entre −10 y −8,3. Frente a ffmpeg, el error típico es de 0,12 dB. Va encendido y se quita en Ajustes › Sonido.
+
+Los **ambientes** (Cristal, Noche y Muro, que por dentro se llama `cartel`) están en `ui/src/lib/mood.ts` y `styles/13-ambientes.css`. No tocan lo que el usuario tenga elegido en Cristal. Hubo un cuarto, Hi-Fi, un Cartel con el título sobre la portada y otro de papel: no le gustaron. Muro (`parts/Wall.svelte` y `parts/Poster.svelte`) lo eligió entre seis muestras: pared inclinada con la portada repetida, quieta en el móvil y con Bajo consumo. Las **ondas** de detrás de la portada (`parts/Waves.svelte`, `lib/waves.ts`, colores en `lib/palette.ts`) las pinta WebGL solo en el ordenador, en Cristal y Noche, con `bands` de `pulse`: son olas suaves e iguales repartidas desde el centro, cortas y pegadas a propósito (unas grandes y sueltas, y otras en punta, no le gustaron), y en pausa no dibujan. El reflejo que recorre la tarjeta al inclinarla es solo del ordenador. El **latido** solo está en Cristal y Noche, y sale de `crates/audio/src/pulse.rs`: cuarenta veces por segundo, lo que empujan los graves de verdad (32-130 Hz), no un compás calculado. Se mide una vez, con la canción entera en el disco (0,2-0,65 s). Lo mueve la gráfica (`lib/pulse.svelte.ts`): a 1600×900, 165 cuadros por segundo sin ninguno lento, y la portada va con lo medido con menos de 10 ms de diferencia.
+
+En el **móvil**, la 0.8.0 pide mucho menos que la 0.7.0. Medido en este PC con el procesador frenado cuatro veces: con la letra entera, de 77 a 27 repasos de la página por segundo, y con Bajo consumo de 68 a 12. Al abrir el modo cine, la espera inicial baja de unos 120 a unos 50 ms con la letra y de 75 a 20 con la portada. Falta verlo en el teléfono del usuario.
+
+Los **enlaces capados** de YouTube, unos 3 de cada 10, dan el principio y luego un 403: se pide otro al momento, hasta ocho. En la prueba sonaron enteras 17 de 17 canciones, 7 de ellas con un enlace malo.
 
 ## Instalador
 

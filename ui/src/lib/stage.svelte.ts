@@ -6,7 +6,7 @@ import { prefs } from "./prefs.svelte";
 import { side } from "./side.svelte";
 import { untrack } from "svelte";
 import { phone } from "./device";
-import { hush } from "../movil/manchas";
+import { hush } from "../movil/fondo";
 import { Trip } from "../movil/viaje";
 
 type Box = { x: number; y: number; w: number; h: number; r: number };
@@ -14,9 +14,12 @@ const root = document.documentElement;
 let el: HTMLElement | undefined, small: Element, big: Element, card: HTMLElement, joined = true;
 const from: Box = { x: 0, y: 0, w: 0, h: 0, r: 0 };
 let shown = false;
+/** Dónde está la portada ahora mismo, también mientras viaja. Solo en el ordenador. */
+export const at: Box = { x: 0, y: 0, w: 0, h: 0, r: 0 };
 const draw = () => {
   if (!el) return;
   const p = open.v, x = from.x + (gx.v - from.x) * p, y = from.y + (gy.v - from.y) * p, w = from.w + (gw.v - from.w) * p, h = from.h + (gh.v - from.h) * p, r = from.r + (gr.v - from.r) * p, k = w / 640;
+  Object.assign(at, { x, y, w, h, r });
   el.style.transform = `translate3d(${x}px,${y}px,0) scale(${k})`;
   el.style.height = `${(h / k).toFixed(1)}px`;
   el.style.borderRadius = `${r / k}px`;

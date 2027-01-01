@@ -10,7 +10,7 @@ use mp_audio::AudioCache;
 use mp_core::{ErrorKind, SourceError, SourceRef};
 use mp_library::{DbError, Download, DownloadState, Library, OWN_COVER, Song};
 use mp_sources::{
-    Catalog, Playable, Resolver,
+    Catalog, MAX_REFUSED, Playable, Resolver,
     http::{Http, Request, check_status, fetch},
     import::ArtistIds,
 };
@@ -495,7 +495,7 @@ impl Inner {
         }
         f.set_len(d.bytes).map_err(disk)?;
 
-        let mut link = self.link(id, asked)?;
+        let mut link = self.link(id, asked, 0)?;
         let (mut refused, mut changed) = (0, 0);
         loop {
             if let Some(size) = d.size.filter(|s| d.bytes >= *s) {
@@ -514,11 +514,10 @@ impl Inner {
                 200 if d.bytes == 0 => {}
                 401 | 403 | 404 | 410 => {
                     refused += 1;
-                    if refused > 3 {
+                    if refused >= MAX_REFUSED {
                         return Err(SourceError::new(ErrorKind::Transient, "YouTube rechaza el audio de esta canción").into());
                     }
-                    self.pause_for(self.d.retry / 10)?;
-                    link = self.link(id, asked)?;
+                    link = self.link(id, asked, refused)?;
                     continue;
                 }
                 s => check_status(s).and(Err(SourceError::new(ErrorKind::Transient, format!("el audio ha respondido {s}"))))?,
@@ -590,12 +589,12 @@ impl Inner {
     }
 
     /// Pide el enlace, sin acercarse demasiado a la petición anterior.
-    fn link(&self, id: &str, asked: &mut Option<Instant>) -> Result<Playable, Stop> {
+    fn link(&self, id: &str, asked: &mut Option<Instant>, refused: u32) -> Result<Playable, Stop> {
         if let Some(t) = *asked {
             self.pause_for(self.d.gap.saturating_sub(t.elapsed()))?;
         }
         *asked = Some(Instant::now());
-        let l = self.d.resolver.resolve(id)?;
+        let l = if refused == 0 { self.d.resolver.resolve(id)? } else { self.d.resolver.another(id, refused)? };
         let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
         self.pause_for(Duration::from_secs(l.available_at.unwrap_or(0).saturating_sub(now).min(8)))?;
         Ok(l)

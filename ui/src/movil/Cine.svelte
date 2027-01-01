@@ -3,6 +3,8 @@
   import { api, app, isLiked, lang, now, playing } from "../lib/api.svelte";
   import { like, playedFrom, songMenu, toArtist } from "../lib/actions.svelte";
   import { lyric, words } from "../lib/lyrics.svelte";
+  import { turnDisc } from "../lib/deck.svelte";
+  import { openMenu } from "../lib/menu.svelte";
   import { pass, rise } from "../lib/motion";
   import { ui } from "../lib/nav.svelte";
   import { next, previous } from "../lib/player";
@@ -15,10 +17,13 @@
   import Heart from "../parts/Heart.svelte";
   import PlayIcon from "../parts/PlayIcon.svelte";
   import Seek from "../parts/Seek.svelte";
-  import { slideSong } from "./movil";
+  import Moods from "../frame/Moods.svelte";
+  import { buzz, slideSong } from "./movil";
   const p = $derived(app.player), t = $derived(now());
   let grip = $state<HTMLElement>()!, top = $state<HTMLElement>()!;
   const slide = slideSong(() => [document.getElementById("viajera"), document.getElementById("ficha")]);
+  // El borde del disco lo gira; el centro sigue cerrando y cambiando de canción. Se mira antes de que llegue a los otros gestos.
+  $effect(() => { const turn = (e: PointerEvent) => { if (turnDisc(e, grip, 0.5)) e.stopImmediatePropagation(); }; grip.addEventListener("pointerdown", turn, true); return () => grip.removeEventListener("pointerdown", turn, true); });
   $effect(() => dragBar(grip, { close: true, slide }));
   $effect(() => dragBar(top, { close: true }));
   const none = $derived(lyric.verses.length ? "" : words.busy ? "Buscando la letra…" : words.view?.instrumental ? "Es instrumental: no tiene letra" : "Esta canción no tiene letra");
@@ -44,12 +49,13 @@
   {/if}
   <Seek />
   <div class="c-mandos">
-    <Bi i="ant" t="Anterior" onclick={(e) => { pass(e, -1); previous(); }} />
+    <Bi i="ant" t="Anterior" onclick={(e) => { pass(e, -1); buzz("paso"); previous(); }} />
     <button class="toca" aria-label={playing() ? "Pausa" : "Reproducir"} data-marcha={playing() || undefined} onclick={() => api("toggle")}><PlayIcon on={playing()} /></button>
-    <Bi i="sig" t="Siguiente" disabled={!p?.has_next} onclick={(e) => { pass(e, 1); next(); }} />
+    <Bi i="sig" t="Siguiente" disabled={!p?.has_next} onclick={(e) => { pass(e, 1); buzz("paso"); next(); }} />
   </div>
   <div class="c-mas">
     <Bi i="micro" t={prefs.lyrics === "nada" ? "Ver la letra" : "Quitar la letra"} aria-pressed={!none && prefs.lyrics !== "nada"} aria-disabled={!!none} onclick={verses} />
+    <Bi i="luces" t="Ambiente" onclick={(e) => openMenu([{ part: Moods }], e)} />
     <Bi i="cola" t="Lo que viene después" onclick={() => (ui.queue = true)} />
   </div>
 </div>

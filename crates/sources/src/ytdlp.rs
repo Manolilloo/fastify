@@ -156,6 +156,10 @@ impl Resolver for YtDlp {
     fn resolve(&self, id: &str) -> Result<Playable, SourceError> {
         self.open(id, AUDIO)
     }
+    fn another(&self, id: &str, refused: u32) -> Result<Playable, SourceError> {
+        // Si la vía rápida falla tanto, se prueba la completa: con Deno en el PC, yt-dlp entra por otro sitio.
+        if refused < 3 { self.resolve(id) } else { self.extract(&self.exe()?, id, AUDIO, true) }
+    }
 }
 
 impl YtDlp {
@@ -257,6 +261,7 @@ pub fn classify(stderr: &str) -> SourceError {
     } else if has(&[
         "private video",
         "video unavailable",
+        "video is unavailable",
         "video is not available",
         "has been removed",
         "no longer available",
@@ -365,6 +370,7 @@ mod tests {
                 ErrorKind::RateLimited,
             ),
             ("ERROR: [youtube] aaaaaaaaaaa: Video unavailable", ErrorKind::Unavailable),
+            ("ERROR: [youtube] 04WuoQMhhx_: This video is unavailable", ErrorKind::Unavailable),
             ("ERROR: [youtube] a: Private video. Sign in if you've been granted access to this video", ErrorKind::Unavailable),
             ("ERROR: [youtube] a: Unable to download API page: [Errno 11001] getaddrinfo failed", ErrorKind::Offline),
             ("ERROR: unable to download video data: HTTP Error 403: Forbidden", ErrorKind::Outdated),

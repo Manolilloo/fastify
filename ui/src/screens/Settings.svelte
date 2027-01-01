@@ -9,7 +9,7 @@
   import { openMenu } from "../lib/menu.svelte";
   import { smooth } from "../lib/motion";
   import { getView, go, ui, type Place } from "../lib/nav.svelte";
-  import { HOME, prefs, resetLook, showPart, type Prefs } from "../lib/prefs.svelte";
+  import { backNow, HOME, prefs, resetLook, showPart, type Prefs } from "../lib/prefs.svelte";
   import { scene } from "../lib/scene.svelte";
   import { softly } from "../lib/soft.svelte";
   import { describe } from "../lib/sound";
@@ -25,6 +25,7 @@
   import Tabs from "../parts/Tabs.svelte";
   import FineEar from "../frame/FineEar.svelte";
   import LyricsStyle from "../frame/LyricsStyle.svelte";
+  import Moods from "../frame/Moods.svelte";
   import AddFolder from "./AddFolder.svelte";
   import { untrack, type Snippet } from "svelte";
   let { place }: { place: Place } = $props();
@@ -85,7 +86,7 @@
 </script>
 
 {#snippet row(t: string, p: string, c: Snippet)}<div class="aj"><div><b>{t}</b>{#if p}<p>{p}</p>{/if}</div>{@render c()}</div>{/snippet}
-{#snippet sample(text: Snippet)}<div class="muestra">{#if prefs.back !== "solido"}<canvas {@attach softly(() => src, () => prefs.blur, () => prefs.hue)}></canvas>{/if}{@render text()}</div>{/snippet}
+{#snippet sample(text: Snippet)}<div class="muestra">{#if backNow() !== "solido"}<canvas {@attach softly(() => src, () => prefs.blur, () => prefs.hue)}></canvas>{/if}{@render text()}</div>{/snippet}
 
 <!-- El sonido espacial se cambia en Windows, que no avisa: se mira otra vez al volver. -->
 <svelte:window onfocus={() => { loadSound(); meet(); }} />
@@ -98,8 +99,9 @@
     {#if see("look")}
     <section id="a-look"><h2>Aspecto</h2>
       {#snippet s1()}<p class="verso">Así se verá el fondo</p>{/snippet}{@render sample(s1)}
-      {#snippet back()}<Tabs tabs={[["vivo", "En movimiento"], ["quieto", "Quieto"], ["solido", "Un color"]]} value={prefs.back} label="Fondo" onpick={set("back")} />{/snippet}{@render row("Fondo", prefs.saver && prefs.back === "vivo" ? "Ahora no se mueve porque tienes puesto Bajo consumo, en Movimiento y batería." : "La portada desenfocada, con vida mientras suena la música, quieta o solo su color.", back)}
-      {#if prefs.back !== "solido"}
+      <div class="aj sola"><div><b>Ambiente</b><p>Cambia de una vez los colores, la letra y el reproductor. Lo que elijas debajo se guarda para cada vez que vuelvas a Cristal.</p></div></div><Moods />
+      {#if prefs.mood === "cristal"}{#snippet back()}<Tabs tabs={[["vivo", "En movimiento"], ["quieto", "Quieto"], ["solido", "Un color"]]} value={prefs.back} label="Fondo" onpick={set("back")} />{/snippet}{@render row("Fondo", prefs.saver && prefs.back === "vivo" ? "Ahora no se mueve porque tienes puesto Bajo consumo, en Movimiento y batería." : "La portada desenfocada, con vida mientras suena la música, quieta o solo su color.", back)}{/if}
+      {#if backNow() !== "solido"}
         {#snippet blur()}<span class="val">{pct(prefs.blur)}</span><Slider label="Desenfoque" value={prefs.blur} text={pct(prefs.blur)} onset={set("blur")} />{/snippet}{@render row("Desenfoque", "De casi reconocer la portada a solo sus colores.", blur)}
         {#snippet veil()}<span class="val">{pct(prefs.veil)}</span><Slider label="Opacidad" value={prefs.veil} text={pct(prefs.veil)} onset={set("veil")} />{/snippet}{@render row("Opacidad", "Más opaco oscurece el fondo y se lee mejor.", veil)}
       {/if}
@@ -121,6 +123,10 @@
     {#if see("motion")}
     <section id="a-motion"><h2>Movimiento</h2>
       {#snippet mov()}<Tabs tabs={[["sutil", "Sutil"], ["equilibrado", "Equilibrado"], ["expresivo", "Expresivo"]]} value={prefs.motion} label="Animaciones" onpick={set("motion")} />{/snippet}{@render row("Animaciones", "Sutil quita los desplazamientos. Si " + (phone ? "Android" : "Windows") + " pide menos movimiento, se usa esta.", mov)}
+      {#snippet beats()}<Tabs tabs={[["no", "No"], ["suave", "Suave"], ["normal", "Normal"], ["fuerte", "Fuerte"]]} value={prefs.beat} label="Latido con la música" onpick={set("beat")} />{/snippet}{@render row("Latido con la música", prefs.saver || prefs.motion === "sutil" ? `Ahora no late: tienes puesto ${prefs.saver ? "Bajo consumo" : "el movimiento sutil"}.` : prefs.mood === "cartel" ? "En Muro no late: solo en Cristal y en Noche." : "La portada y la luz empujan con los bajos, y en el estribillo todo se abre. Empieza cuando la canción ha llegado entera.", beats)}
+      {#if !phone}{#snippet waves()}<Switch on={prefs.waves} label="Ondas detrás de la portada" onset={set("waves")} />{/snippet}{@render row("Ondas detrás de la portada", prefs.mood === "cartel" ? "En Muro no salen: solo en Cristal y en Noche." : "Olas de luz suaves con los colores de la portada que se mueven con cada parte del sonido, en el modo cine.", waves)}{/if}
+      {#snippet tilt()}<Switch on={prefs.tilt} label="Portadas que se inclinan" onset={set("tilt")} />{/snippet}{@render row("Portadas que se inclinan", phone ? "En el modo cine, la portada sigue el movimiento de tu mano." : "Siguen al ratón, con la luz pasándoles por encima.", tilt)}
+      {#if phone}{#snippet touch()}<Switch on={prefs.touch} label="Toques en la mano" onset={set("touch")} />{/snippet}{@render row("Toques en la mano", "Un toquecito al dar a Me gusta, mover la barra, girar el disco o cambiar de canción.", touch)}{/if}
       {#snippet saver()}<Switch on={prefs.saver} label="Bajo consumo" onset={set("saver")} />{/snippet}{@render row("Bajo consumo", "Fondo quieto, sin transparencias ni relleno palabra a palabra. Para " + (phone ? "móviles justos o con poca batería." : "portátiles justos o mientras juegas."), saver)}
     </section>
     {/if}
@@ -146,6 +152,7 @@
     {#if see("sound")}
     <section id="a-sound"><h2>Sonido</h2>
       {#if eq.ready}{#snippet equal()}<Btn i="eq" onclick={() => (ui.eq = true)}>Abrirlo</Btn><Switch on={eq.enabled} label="Ecualizador" onset={setOn} />{/snippet}{@render row("Ecualizador", eq.enabled ? `Encendido${current() ? `, con «${current()!.name}»` : ", a tu gusto"}. ${EQ_AT}` : `Apagado. ${EQ_AT}`, equal)}{/if}
+      {#if s?.even !== undefined}{#snippet even()}<Switch on={s!.even!} label="Igualar el volumen" onset={(v) => { s!.even = v; save(); }} />{/snippet}{@render row("Igualar el volumen", "Unas canciones vienen mucho más bajas que otras. Así suenan todas igual de fuerte, sin tocar tú nada.", even)}{/if}
       {#if !phone}{#if s?.max_volume !== undefined}{#snippet top()}<span class="val">{pct(s!.max_volume!)}</span><Slider label="Volumen máximo" value={s!.max_volume!} min={0.1} max={1} text={pct(s!.max_volume!)} onset={(v) => (s!.max_volume = Math.round(v * 50) / 50)} ondone={save} />{/snippet}{@render row("Volumen máximo", "Hasta dónde llega la barra de abajo. Bájalo si te suena demasiado fuerte, y súbelo si con tus altavoces se queda corto.", top)}{/if}{/if}
       {#if s?.surround !== undefined}{#snippet round()}<Tabs tabs={[["off", "Apagado"], ["soft", "Suave"], ["wide", "Amplio"]]} value={s!.surround!} label="Sonido envolvente" onpick={(v) => { s!.surround = v; save().then(() => setTimeout(loadSound, 700)); }} />{/snippet}{@render row("Sonido envolvente", "Reparte la canción a tu alrededor, sobre todo con cascos. Se oye al momento.", round)}{/if}
       {#if s && s.autoplay !== undefined}{#snippet auto()}<Switch on={s!.autoplay!} label="Seguir con música parecida" onset={(v) => { s!.autoplay = v; save(); }} />{/snippet}{@render row("Seguir con música parecida", "Cuando se acaba lo que has puesto.", auto)}{/if}

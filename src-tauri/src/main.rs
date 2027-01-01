@@ -450,6 +450,8 @@ fn main() {
                     None => (404, "text/plain".into(), Vec::new()),
                 };
                 let r = Response::builder().status(status).header("Content-Type", kind).header("Cache-Control", "max-age=86400");
+                // Para poder leer sus colores: solo la propia ventana llega hasta aquí.
+                let r = r.header("Access-Control-Allow-Origin", "*");
                 done.respond(r.body(body).unwrap_or_default());
             });
         })

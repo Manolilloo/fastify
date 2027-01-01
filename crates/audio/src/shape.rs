@@ -4,7 +4,8 @@
 use crate::mpv::Api;
 use std::{
     ffi::CString,
-    fs,
+    fs::{self, File},
+    io::{BufReader, Read},
     path::Path,
     ptr,
     sync::atomic::{AtomicU64, Ordering},
@@ -33,6 +34,18 @@ pub fn shape(dll: &Path, song: &Path) -> Option<Vec<u8>> {
 
 /// Deja la canción en un WAV de 16 bits con `rate` muestras por segundo, en una pista o en dos.
 pub fn decode(dll: &Path, song: &Path, out: &Path, rate: usize, channels: usize) -> Option<()> {
+    decode_until(dll, song, out, rate, channels, &|| false)
+}
+
+/// Lo mismo, pero lo deja en cuanto `stop` diga que sí.
+pub(crate) fn decode_until(
+    dll: &Path,
+    song: &Path,
+    out: &Path,
+    rate: usize,
+    channels: usize,
+    stop: &dyn Fn() -> bool,
+) -> Option<()> {
     let c = |s: &str| CString::new(s).ok();
     let (song, out) = (song.to_str()?, out.to_str()?);
     let options = [
@@ -70,14 +83,30 @@ pub fn decode(dll: &Path, song: &Path, out: &Path, rate: usize, channels: usize)
         let end = Instant::now() + LIMIT;
         // Al acabar el archivo se cierra sola.
         while ok {
-            let e = &*(api.wait_event)(h, 0.5);
+            let e = &*(api.wait_event)(h, 0.1);
             if e.id == EV_SHUTDOWN {
                 break;
             }
-            ok = e.id != EV_NONE || Instant::now() < end;
+            ok = !stop() && (e.id != EV_NONE || Instant::now() < end);
         }
         (api.destroy)(h);
         ok.then_some(())
+    }
+}
+
+/// Un WAV de los de `decode`, puesto donde empieza lo que suena. Su cabecera no siempre mide lo mismo: leerla como sonido daría un pico falso.
+pub(crate) fn pcm(wav: &Path) -> Option<BufReader<File>> {
+    let mut f = BufReader::with_capacity(64 << 10, File::open(wav).ok()?);
+    let mut b = [0; 4];
+    f.read_exact(&mut [0; 12]).ok()?;
+    loop {
+        f.read_exact(&mut b).ok()?;
+        let found = &b == b"data";
+        f.read_exact(&mut b).ok()?;
+        if found {
+            return Some(f);
+        }
+        f.seek_relative(i64::from(u32::from_le_bytes(b))).ok()?;
     }
 }
 

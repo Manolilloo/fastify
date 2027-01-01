@@ -3,7 +3,7 @@ use rusqlite::{OptionalExtension, params};
 use serde::{Serialize, de::DeserializeOwned};
 
 /// Cuántas se guardan. Cada una ocupa unos 20 KB.
-const KEEP: u32 = 400;
+const KEEP: u32 = 800;
 
 impl Library {
     /// Una respuesta guardada y los segundos que tiene.

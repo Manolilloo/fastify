@@ -1,20 +1,22 @@
-<!-- Fondo: la portada, desenfocada en grandes manchas y girando muy despacio. Quieto no gasta nada; en movimiento, unos 20 dibujos pequeños por segundo mientras suena. -->
+<!-- Fondo: la portada, desenfocada en grandes manchas y girando muy despacio. Quieto no gasta nada; en movimiento, unos 20 dibujos pequeños por segundo mientras suena. En el móvil lo pinta otro hilo (movil/fondo). -->
 <script lang="ts">
   import { app } from "../lib/api.svelte";
   import { phone } from "../lib/device";
   import { calm } from "../lib/motion";
   import { ui } from "../lib/nav.svelte";
-  import { prefs, tint } from "../lib/prefs.svelte";
+  import { beat, beating, force, moving, pulse, throb } from "../lib/pulse.svelte";
+  import { backNow, prefs, tint } from "../lib/prefs.svelte";
   import { EVERY } from "../lib/film";
   import { askColor, sceneColor, sceneCover, sceneFilm } from "../lib/scene.svelte";
   import { lay, melt, type Melt } from "../lib/soft.svelte";
   import { stage } from "../lib/stage.svelte";
-  import { Spots } from "../movil/manchas";
+  import { words } from "../lib/lyrics.svelte";
+  import { Fondo } from "../movil/fondo";
   let cv = $state<HTMLCanvasElement>()!, host = $state<HTMLElement>()!, turn = 0;
-  /** En el móvil lo mueve la gráfica y aquí no se dibuja nada. */
-  const spots = $derived(phone && host ? new Spots(host) : null);
+  /** En el móvil se pinta fuera de la app: aquí solo se le dice qué. */
+  const far = $derived(phone && host ? new Fondo(host) : null);
   const src = $derived(sceneCover()), frame = $derived(sceneFilm()?.frame ?? null), color = $derived(sceneColor());
-  const moves = $derived(prefs.back === "vivo" && !prefs.saver && prefs.motion !== "sutil" && !!app.player?.clock.rate && !ui.mini);
+  const moves = $derived(backNow() === "vivo" && !prefs.saver && prefs.motion !== "sutil" && !!app.player?.clock.rate && !ui.mini);
 
   /** Cambiar de colores repinta la app entera: en el móvil, después de que el modo cine llegue a su sitio y no durante. */
   const wait = $derived(phone && stage.moving);
@@ -49,29 +51,36 @@
   }
   let shown: unknown[] = [];
   $effect(() => {
-    if (prefs.back === "solido" || ui.mini || wait) return;
+    if (backNow() === "solido" || ui.mini || wait) return;
     // Al acabar un viaje se vuelve a mirar: con lo mismo puesto no hay nada que fundir.
-    const what = [frame ?? src, prefs.blur, prefs.hue];
+    const what = [frame ?? src, prefs.blur, prefs.hue, far];
     if (phone && what.every((x, i) => x === shown[i])) return;
     shown = what;
     const mine = ++turn;
+    if (far) return void far.show(frame ?? src, frame ? Math.max(0.6, prefs.blur) : prefs.blur, prefs.hue, calm() ? 0.15 : frame ? EVERY / 1000 : 0.9);
     fit();
     // Del vídeo quedan solo manchas: con menos desenfoque se vería a saltos.
     const live = !!frame;
     melt(frame ?? src, live ? Math.max(0.6, prefs.blur) : prefs.blur, prefs.hue).then((m) => {
       if (mine !== turn) return;
-      if (spots) return spots.show(m, calm() ? 0.15 : live ? EVERY / 1000 : 0.9, Math.max(0, Math.min(1, (prefs.blur - 0.3) / 0.3)), live);
       layers = [...layers.slice(-2), { m, a: layers.length ? 0 : 1, s: calm() ? 0.15 : live ? EVERY / 1000 : 0.75 }];
       go();
     });
   });
-  $effect(() => { spots?.run(moves); if (moves) go(); });
+  $effect(() => { far?.run(moves); if (moves) go(); });
+  $effect(() => () => far?.stop());
+  $effect(() => { far?.veil(prefs.veil, ui.music, color, prefs.color === "fixed" ? prefs.hue : null); });
+  // Los golpes van también al fondo: en el ordenador lo empuja la gráfica, y en el móvil van dentro de lo que se pinta.
+  $effect(() => { const c = app.player?.clock, p = pulse(); far?.beats(moving() && ui.music && beating() && p && c ? { bass: p.bass, clock: c, late: words.delay, k: force() } : null); });
+  const push = () => beat("scale", (k) => (1 + k * 0.045 * force()).toFixed(4)), glow = () => beat("opacity", (k) => Math.min(1, k * 0.75 * force()).toFixed(3));
+  const beats = () => ui.music && beating() && !phone;
   $effect(() => { askColor(src); });
   $effect(() => { prefs.color; prefs.hue; if (!wait) tint(color); });
 </script>
 
 <svelte:window onresize={fit} />
 <svelte:document onvisibilitychange={go} />
-{#if phone}<div id="fondo" aria-hidden="true" hidden={prefs.back === "solido"} bind:this={host}></div>
-{:else}<canvas id="fondo" aria-hidden="true" hidden={prefs.back === "solido"} bind:this={cv}></canvas>{/if}
+{#if phone}<div id="fondo" aria-hidden="true" hidden={backNow() === "solido"} bind:this={host}></div>
+{:else}<canvas id="fondo" aria-hidden="true" hidden={backNow() === "solido"} bind:this={cv} {@attach throb("scale", push, () => beats() && backNow() !== "solido")}></canvas>{/if}
 <div id="velo" aria-hidden="true"></div>
+{#if !phone}<div id="pulso" aria-hidden="true" {@attach throb("opacity", glow, beats)}></div>{/if}

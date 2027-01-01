@@ -16,10 +16,13 @@ use crate::{
     song_page::{SongPage, SongPages},
     words::{LyricsView, Words},
 };
+
 use mp_audio::{
     AudioCache, Mpv,
+    loud::{Book, Loud},
     mpv::Output,
     player::{Clock, Device, Listener, NoPlayer, Player, Sound},
+    pulse::Pulse,
     spatial::{Spatial, spatial},
     surround::Surround,
 };
@@ -90,6 +93,8 @@ pub struct Settings {
     pub surround: Surround,
     /// Cuánto suena con la barra al máximo: 1 es sin rebajar nada, y con auriculares hace daño.
     pub max_volume: f32,
+    /// Que todas las canciones suenen igual de fuerte.
+    pub even: bool,
     /// Enseñar en Discord lo que suena, si está abierto.
     pub discord: bool,
     /// Buscar versiones nuevas de la app y ponerlas solas.
@@ -107,6 +112,7 @@ impl Default for Settings {
             atmos_direct: false,
             surround: Surround::Off,
             max_volume: MAX_VOLUME,
+            even: true,
             discord: true,
             updates: true,
         }
@@ -226,6 +232,17 @@ pub struct App {
     ear: Arc<OnceLock<Ear>>,
 }
 
+/// Lo fuerte que suena cada canción, apuntado en la biblioteca.
+struct Scale(Arc<Library>);
+impl Book for Scale {
+    fn read(&self, key: &str) -> Option<Loud> {
+        self.0.loudness(key).map(|(lufs, peak)| Loud { lufs, peak })
+    }
+    fn write(&self, key: &str, l: Loud) {
+        let _ = self.0.keep_loudness(key, l.lufs, l.peak);
+    }
+}
+
 /// Todo lo que toca YouTube pasa por el mismo control de ritmo.
 struct Gated {
     inner: Arc<dyn Resolver>,
@@ -236,6 +253,12 @@ impl Resolver for Gated {
     fn resolve(&self, id: &str) -> Result<Playable> {
         self.gate.enter(self.pace)?;
         let r = self.inner.resolve(id);
+        self.gate.report(&r);
+        r
+    }
+    fn another(&self, id: &str, refused: u32) -> Result<Playable> {
+        self.gate.enter(self.pace)?;
+        let r = self.inner.another(id, refused);
         self.gate.report(&r);
         r
     }
@@ -392,6 +415,8 @@ impl App {
             // Antes que nada: ni un instante a todo volumen.
             p.ceiling(settings.max_volume);
             p.surround(settings.surround);
+            p.book(Arc::new(Scale(lib.clone())));
+            p.even(settings.even);
             p
         });
         let downloads = Arc::new(downloads);
@@ -573,6 +598,21 @@ impl App {
             self.lib.keep_page(&key, &v)?;
         }
         Ok(Some(v))
+    }
+
+    /// Lo que empujan sus bajos, cada parte de su sonido y su estribillo. Como la silueta: `None` mientras no esté entera, y vacío si no se puede medir.
+    pub fn pulse(&self, id: i64) -> Result<Option<Pulse>> {
+        let key = format!("sound:{id}");
+        if let Some((p, _)) = self.lib.page::<Pulse>(&key) {
+            return Ok(Some(p));
+        }
+        let Some(file) = self.files()(id) else { return Ok(None) };
+        let dll = self.measuring.lock().unwrap_or_else(|e| e.into_inner());
+        let p = dll.as_ref().and_then(|d| mp_audio::pulse::pulse(d, &file)).unwrap_or_default();
+        if p != Pulse::default() {
+            self.lib.keep_page(&key, &p)?;
+        }
+        Ok(Some(p))
     }
 
     /// Un trozo de ese videoclip, desde el byte `from`.
@@ -964,6 +1004,7 @@ impl App {
         self.engine.direct(s.atmos_direct);
         self.engine.surround(s.surround);
         self.engine.ceiling(s.max_volume);
+        self.engine.even(s.even);
         if s.discord != before.discord {
             // Quien lo enseña mira el ajuste con cada aviso: así se entera ya.
             (self.emit)(Event::Player { state: Box::new(self.player()) });

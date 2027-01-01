@@ -38,13 +38,12 @@ export class Trip {
       gone: { opacity: gone },
       tabs: { opacity: gone, transform: `translate3d(0,${(clamp(p) * 60).toFixed(2)}%,0)` },
       music: { opacity: String(clamp(p * 1.9 - 0.72)) },
-      veil: { opacity: String(1 - clamp(p) * 0.4) },
       round: { borderRadius: `${((r * SIZE) / (w || 1)).toFixed(1)}px` },
     };
   }
   private parts() {
     const e = this.el(), q = (s: string) => [...document.querySelectorAll<HTMLElement>(s)];
-    return e ? ([["cover", [e.cover]], ["card", [e.card]], ["gone", q("#vista,#cabeza,#barra")], ["tabs", q("#pestanas")], ["music", q("#musica")], ["veil", q("#velo")], ["round", [e.cover]]] as const) : [];
+    return e ? ([["cover", [e.cover]], ["card", [e.card]], ["gone", q("#vista,#cabeza,#barra")], ["tabs", q("#pestanas")], ["music", q("#musica")], ["round", [e.cover]]] as const) : [];
   }
   /** Deja todo puesto en su sitio, sin moverse. */
   place(p = this.p, box = this.big) {
@@ -90,11 +89,18 @@ export class Trip {
     // Lo de debajo queda ya en su sitio final: al acabar, la animación se quita y no hay salto.
     this.place();
     const all: Animation[] = [];
-    for (const [part, es] of this.parts()) for (const e of es) all.push(e.animate(looks.map((l) => l[part]) as Keyframe[], time));
+    // Las esquinas son lo único que la gráfica no mueve sola: animadas, la página se rehacía en cada cuadro. Van en unos pocos escalones, que con la portada en marcha no se ven.
+    const corner = (e: HTMLElement, i: number) => { e.style.borderRadius = looks[i].round.borderRadius; }, later: number[] = [];
+    for (const [part, es] of this.parts()) for (const e of es) {
+      if (part !== "round") { all.push(e.animate(looks.map((l) => l[part]) as Keyframe[], time)); continue; }
+      const size = (i: number) => parseFloat(looks[i].round.borderRadius);
+      corner(e, 0);
+      for (let i = 1, last = 0; i < looks.length; i++) if (Math.abs(size(i) - size(last)) > 14 || (i === looks.length - 1 && size(i) !== size(last))) { last = i; later.push(window.setTimeout(() => corner(e, i), i * STEP * 1000)); }
+    }
     const free = hold();
-    const run = { p: P, k: K, clock: all[0], end: () => { for (const a of all) a.cancel(); free(); } };
+    const run = { p: P, k: K, clock: all[0], end: () => { later.forEach(clearTimeout); for (const a of all) a.cancel(); free(); } };
     this.run = run;
     this.tell(from, false);
-    all[0]?.finished.then(() => { if (this.run !== run) return; this.stop(); this.tell(this.goal, true); }, () => {});
+    all[0]?.finished.then(() => { if (this.run !== run) return; this.stop(); this.place(); this.tell(this.goal, true); }, () => {});
   }
 }

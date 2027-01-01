@@ -1,0 +1,35 @@
+/* AMBIENTES. Cristal es lo de siempre y no está aquí. Cada uno cambia las fichas de 1-tokens y, en el modo cine, el sitio de las cosas. */
+/* cambiar de uno a otro: la pantalla entera se funde */
+[data-cambia]::view-transition-old(root),[data-cambia]::view-transition-new(root){animation-duration:.5s}
+
+/* NOCHE: negro de verdad. Solo dan luz la portada, la letra y lo que se toca */
+:root[data-ambiente=noche]{--base:#000;--texto:oklch(.95 calc(.012*var(--c)) var(--h));--suave:oklch(.7 calc(.02*var(--c)) var(--h));--capa1:#ffffff0f;--capa2:#ffffff1c;--capa3:#ffffff2e;--filo:#ffffff1c;--lamina:#050506f2;--solida:#0e0e10}
+[data-ambiente=noche] #barra{background:#050506f0;box-shadow:inset 0 0 0 1px #ffffff1a}[data-ambiente=noche] .halo{inset:-46%;background:radial-gradient(closest-side,color-mix(in oklab,var(--luz) 64%,#0000) 36%,color-mix(in oklab,var(--luz) 20%,#0000) 64%,#0000)}[data-ambiente=noche][data-letra=toda] .halo{inset:-18% -62%}
+[data-ambiente=noche] .letra .verso{opacity:.2}[data-ambiente=noche] .letra .verso.ido{opacity:.1}[data-ambiente=noche] .letra .verso.act{opacity:1;text-shadow:0 0 1.1em color-mix(in oklab,var(--luz) 34%,#0000)}[data-ambiente=noche] #pulso{background:radial-gradient(80% 40% at 50% 108%,color-mix(in oklab,var(--luz) 34%,#0000),#0000)}
+[data-ambiente=noche] :is(#opcine,.mandovol::before){background:#0a0a0cd9}[data-ambiente=noche] .sombra-n{background:linear-gradient(#0000 54%,#000b 80%,#000)}
+
+/* MURO (por dentro, «cartel»): una pared de portadas apagadas, inclinada y en marcha, y la de verdad delante, con su luz y el título en grande */
+:root[data-ambiente=cartel]{--base:oklch(.145 calc(.035*var(--c)) var(--h));--lamina:oklch(.2 calc(.04*var(--c)) var(--h)/.97);--solida:oklch(.215 calc(.04*var(--c)) var(--h))}
+[data-ambiente=cartel] #velo{display:block;opacity:1;background:radial-gradient(70% 95% at 50% -12%,oklch(.42 calc(.1*var(--c)) var(--h)/.55),#0000)}[data-ambiente=cartel] #barra{background:var(--lamina)}
+.pared{--losa:max(15.5vw,27vh);--fx:calc(var(--carta-x) + var(--carta-w)/2);--fy:calc(var(--carta-y) + var(--carta-h)/2);position:absolute;inset:0;overflow:hidden;background:var(--base);contain:strict;opacity:0;transition:opacity .7s}.pared.ve{opacity:1}
+.aparta{position:absolute;inset:0;transition:translate 1.1s cubic-bezier(.2,.7,.2,1)}
+.plano{position:absolute;left:50%;top:50%;display:flex;gap:calc(var(--losa)*.055);transform:translate(-50%,-50%) perspective(150vh) rotateX(17deg) rotateZ(-13deg);transform-origin:50% 50%}
+.columna{display:flex;flex-direction:column;flex:none;width:var(--losa)}.columna:nth-child(3n+2){margin-top:calc(var(--losa)*-.5)}.columna:nth-child(3n){margin-top:calc(var(--losa)*-.24)}
+.columna.va{animation:columna var(--dura) linear infinite}.columna.va.sube{animation-direction:reverse}@keyframes columna{from{transform:translateY(0)}to{transform:translateY(calc(var(--losa)*-3.165))}}
+.columna>span{position:relative;display:block;flex:none;height:var(--losa);margin-bottom:calc(var(--losa)*.055)}.columna i{position:absolute;inset:0;overflow:hidden;border-radius:calc(var(--losa)*.045*var(--redondo));backface-visibility:hidden}.columna img{display:block;width:100%;height:100%;object-fit:cover}
+/* la luz cae sobre la portada y se pierde hacia los bordes */
+.foco{position:absolute;inset:0;background:radial-gradient(circle at var(--fx) var(--fy),color-mix(in oklab,var(--luz) 20%,#0000),#0000 calc(var(--carta-w)*1.15)),radial-gradient(circle at var(--fx) var(--fy),color-mix(in oklab,var(--base) 34%,#0000) 0,color-mix(in oklab,var(--base) 54%,#0000) calc(var(--carta-w)*.9),color-mix(in oklab,var(--base) 84%,#0000) calc(var(--carta-w)*1.9),var(--base) calc(var(--carta-w)*2.9)),linear-gradient(#0000 62%,color-mix(in oklab,var(--base) 86%,#000) 96%)}
+[data-letra=toda] .foco{background:radial-gradient(circle at var(--fx) var(--fy),color-mix(in oklab,var(--luz) 18%,#0000),#0000 calc(var(--carta-w)*1.2)),linear-gradient(90deg,color-mix(in oklab,var(--base) 38%,#0000),color-mix(in oklab,var(--base) 54%,#0000) calc(var(--carta-x) + var(--carta-w)*.9),color-mix(in oklab,var(--base) 95%,#0000) calc(var(--carta-x) + var(--carta-w)*1.5),var(--base) 82%),linear-gradient(#0000 60%,color-mix(in oklab,var(--base) 88%,#000) 98%)}
+/* el marco va en la propia portada: viaja y se da la vuelta con ella */
+[data-ambiente=cartel] #viajera .foto{--aro:calc(var(--p,0)*9px)}[data-ambiente=cartel]:not([data-arte=vinilo]) #viajera .naipe{box-shadow:0 0 0 var(--aro,0px) oklch(.965 calc(.018*var(--c)) var(--h))}/* la sombra, por debajo de todo: encima oscurecería el título */[data-ambiente=cartel]:not([data-arte=vinilo]) .hueco{box-shadow:0 2rem 6rem #000c,0 .5rem 1.5rem #0008,0 0 9rem color-mix(in oklab,var(--luz) 26%,#0000)}[data-ambiente=cartel]:not([data-arte=vinilo]) #ficha .naipe{box-shadow:none}
+.rotulo{position:absolute;display:flex;flex-direction:column;align-items:center;text-align:center;gap:.5rem;text-shadow:0 .125rem 1.5rem color-mix(in oklab,var(--base) 80%,#000)}.sitio{position:absolute;inset:0 0 2.25rem;pointer-events:none;visibility:hidden}
+.rotulo h1{width:100%;font-family:"GS Flex","Yu Gothic","Malgun Gothic",sans-serif;font-weight:840;line-height:1;letter-spacing:-.045em;text-wrap:balance;overflow-wrap:normal;padding-bottom:.06em}.rotulo h1[lang]:is([lang=ja],[lang=ko]){letter-spacing:-.02em;line-height:1.12}.rotulo p{max-width:100%;color:var(--luz);font-size:clamp(1.0625rem,2.7vh,1.75rem);font-weight:560;line-height:1.3}.rotulo .enl{font:inherit;color:inherit;cursor:pointer}
+[data-ambiente=cartel]:not([data-arte=vinilo]){--carta-h:var(--carta-w);--carta-r:calc(.875rem*var(--redondo))}
+/* con la letra entera: la portada a un lado y el título debajo */
+[data-ambiente=cartel][data-letra=toda]{--carta-w:min(calc(var(--ancho)*.28),46vh);--carta-x:calc(var(--mar) + var(--ancho)*.03);--carta-y:calc(47vh - var(--carta-w)*.66)}[data-letra=toda] .rotulo{inset:calc(100% + 1.875rem) -4% calc(var(--carta-w)*-.42)}
+/* sin letra: en el centro, y el título a lo ancho */
+[data-ambiente=cartel][data-letra=nada][data-arte=carta]{--carta-w:min(52vh,calc(var(--ancho)*.42));--carta-x:calc((var(--ancho) - var(--carta-w))/2);--carta-y:calc(41.5vh - var(--carta-w)/2)}[data-letra=nada] .rotulo{inset:calc(100% + 1.75rem) calc((var(--carta-w) - min(var(--ancho)*.84,var(--carta-w)*2.3))/2) -17.5vh}
+/* con un verso: el título al lado, apoyado abajo */
+[data-ambiente=cartel][data-letra=una]{--carta-w:min(calc(100vh - 17.5rem - 20vh),calc(var(--ancho)*.4));--carta-x:calc((var(--ancho) - var(--carta-w)*2.1)/2);--carta-y:4.25rem}[data-letra=una] .rotulo{inset:0 calc(var(--carta-w)*-1.14) 0 calc(100% + var(--carta-w)*.1);align-items:flex-start;text-align:left;justify-content:flex-end}[data-letra=una] .rotulo .sitio{top:20%}
+[data-ambiente=cartel] .letra{left:calc(var(--carta-x) + var(--carta-w) + 4.5vw)}
+[data-ambiente=cartel] .bajo{bottom:1.25rem}[data-ambiente=cartel] .corazon{width:34%;top:36%}[data-ambiente=cartel][data-arte=vinilo] .bajo{inset:auto 19% 14%}[data-ambiente=cartel][data-arte=vinilo] .corazon{width:27%;top:38%}

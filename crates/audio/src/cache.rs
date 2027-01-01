@@ -6,7 +6,7 @@
 
 use mp_core::{ErrorKind, SourceError};
 use mp_sources::{
-    Playable, Resolver,
+    MAX_REFUSED, Playable, Resolver,
     http::{Http, Request},
 };
 use std::{
@@ -313,6 +313,8 @@ impl Inner {
         let mut reused = false;
         let mut file: Option<File> = None;
         let (mut failures, mut forbidden, mut stalled, mut asked) = (0u32, 0u32, false, 0u64);
+        // A este enlace ya se le ha dado un segundo por si aún no valía.
+        let mut waited = false;
         loop {
             if d.abandon() {
                 if let Some(l) = link.filter(|_| forbidden == 0) {
@@ -330,6 +332,7 @@ impl Inner {
                         reused = kept.is_some();
                         let l = match kept {
                             Some(l) => l,
+                            None if forbidden > 0 => (Instant::now(), self.resolver.another(&d.id, forbidden)?),
                             None => (Instant::now(), self.resolver.resolve(&d.id)?),
                         };
                         let early = l.1.available_at.unwrap_or(0).saturating_sub(unix());
@@ -357,17 +360,22 @@ impl Inner {
                     }
                     forbidden = 0;
                 }
-                // 403 o 410: enlace caducado o todavía no aceptado. Primero se espera, luego se pide otro.
+                // 403 o 410: enlace caducado, capado o todavía no aceptado.
                 Err(Problem::Link) if std::mem::take(&mut reused) => link = None,
                 Err(Problem::Link) => {
+                    // Solo el principio puede no valer aún. Más allá, insistir con el mismo no sirve de nada.
+                    let begun = lock(&d.state).have.contains(&true);
+                    if !begun && !std::mem::replace(&mut waited, true) {
+                        d.pause(self.beat);
+                        continue;
+                    }
+                    (link, waited) = (None, false);
                     forbidden += 1;
-                    if forbidden > 5 {
+                    if forbidden >= MAX_REFUSED {
                         return Err(SourceError::new(ErrorKind::Outdated, "YouTube rechaza el audio de esta canción"));
                     }
-                    d.pause(self.beat);
-                    if forbidden % 2 == 0 {
-                        link = None;
-                    }
+                    // Los primeros, sin esperar: la canción ya está sonando.
+                    d.pause(self.beat * forbidden.saturating_sub(2));
                 }
                 Err(Problem::Source(e)) => {
                     failures += 1;

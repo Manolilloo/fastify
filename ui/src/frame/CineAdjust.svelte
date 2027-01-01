@@ -10,6 +10,7 @@
   import Slider from "../parts/Slider.svelte";
   import Switch from "../parts/Switch.svelte";
   import Tabs from "../parts/Tabs.svelte";
+  import { backNow } from "../lib/prefs.svelte";
   import LyricsShift from "./LyricsShift.svelte";
   const read = $derived(lyric.verses.some((v) => v.line.reading));
   const step = (d: number) => { prefs.size = Math.max(0.6, Math.min(1.7, Math.round((prefs.size + d) * 10) / 10)); };
@@ -17,13 +18,17 @@
 </script>
 
 <div class="ajcine">
-  {#if !phone}<h3>Fondo</h3>
+  {#if !phone}{#if prefs.mood === "cristal"}<h3>Fondo</h3>
   <div><Tabs tabs={[["vivo", "En movimiento"], ["quieto", "Quieto"], ["solido", "Color"]]} value={prefs.back} label="Fondo" onpick={(k) => (prefs.back = k)} /></div>
-  {#if prefs.back !== "solido"}
+  {/if}
+  {#if backNow() !== "solido"}
     <div><span>Desenfoque</span><Slider label="Desenfoque" value={prefs.blur} text={pct(prefs.blur)} onset={(v) => (prefs.blur = v)} /></div>
     <div><span>Oscurecer</span><Slider label="Oscurecer" value={prefs.veil} text={pct(prefs.veil)} onset={(v) => (prefs.veil = v)} /></div>
   {/if}
   <div><span>Videoclip en la tarjeta, si lo hay</span><Switch on={prefs.clip} label="Videoclip en la tarjeta" onset={(v) => (prefs.clip = v)} /></div>
+  <h3>Latido con la música</h3>
+  <div><Tabs tabs={[["no", "No"], ["suave", "Suave"], ["normal", "Normal"], ["fuerte", "Fuerte"]]} value={prefs.beat} label="Latido con la música" onpick={(k) => (prefs.beat = k)} /></div>
+  {#if prefs.mood !== "cartel"}<div><span>Ondas detrás de la portada</span><Switch on={prefs.waves} label="Ondas detrás de la portada" onset={(v) => (prefs.waves = v)} /></div>{/if}
   <div><span>Encoger la portada en pausa</span><Switch on={prefs.breathe} label="Encoger la portada en pausa" onset={(v) => (prefs.breathe = v)} /></div>{/if}
   {#if phone || stage.mode !== "nada"}
     <h3>Letra</h3>

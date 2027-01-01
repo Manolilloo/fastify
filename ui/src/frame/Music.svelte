@@ -3,13 +3,16 @@
   import { untrack } from "svelte";
   import { cubicInOut } from "svelte/easing";
   import { fade } from "svelte/transition";
-  import { app, coverOf, lang, now } from "../lib/api.svelte";
+  import { app, artists, coverOf, lang, now } from "../lib/api.svelte";
   import { toAlbum, toArtist } from "../lib/actions.svelte";
   import { follow, langOf, lyric, lyricTime, seekVerse, sung, until, words } from "../lib/lyrics.svelte";
   import { calm, enter, ghost, onframe, paint } from "../lib/motion";
   import { ui } from "../lib/nav.svelte";
   import { Ball, light, palsOf, starts, type Pal } from "../lib/sing";
   import { turn } from "../lib/player";
+  import { beat, beating, force, throb, waving } from "../lib/pulse.svelte";
+  import { tiltCine, tilts } from "../lib/tilt";
+  import { turnDisc } from "../lib/deck.svelte";
   import type { Entry } from "../lib/looks";
   import { prefs } from "../lib/prefs.svelte";
   import { side } from "../lib/side.svelte";
@@ -19,7 +22,12 @@
   import Btn from "../parts/Btn.svelte";
   import Clip from "../parts/Clip.svelte";
   import Cover from "../parts/Cover.svelte";
+  import Arm from "../parts/Arm.svelte";
   import Disc from "../parts/Disc.svelte";
+  import Poster from "../parts/Poster.svelte";
+  import Turntable from "../parts/Turntable.svelte";
+  import Wall from "../parts/Wall.svelte";
+  import Waves from "../parts/Waves.svelte";
   import { phone } from "../lib/device";
   import PhoneCine from "../movil/Cine.svelte";
   import CardControls from "./CardControls.svelte";
@@ -167,15 +175,26 @@
   const which = $derived(`${t?.id}:${verse ? words.line : "inicio"}`);
 
   $effect(() => { which; paint(); });
-  /** Al cambiar de canción la tarjeta da media vuelta y por detrás está la siguiente. La cara de dentro (portada o vídeo) y la de fuera (texto) giran a la vez. */
-  const flip = (_: Element, o: { out?: boolean }) => { const d = turn.dir * (o.out ? -1 : 1); return { duration: calm() ? 140 : phone ? 620 : 880, easing: cubicInOut, css: (k: number, u: number) => (calm() ? `opacity:${k}` : `transform:perspective(calc(var(--ancha)*3.4)) rotateY(${(u * d * 180).toFixed(2)}deg)`) }; };
   const disc = $derived(mode === "nada" && prefs.art === "vinilo");
-  $effect(() => { side.on; prefs.art; untrack(() => { measure(); requestAnimationFrame(() => measure()); }); });
+  /** El ambiente Muro: la pared va siempre, y con la tarjeta, además, el título en grande. */
+  const wall = $derived(prefs.mood === "cartel"), poster = $derived(wall && !disc && (!phone || mode !== "toda"));
+  /** Un disco se cambia: sale por un lado y entra el otro. Lo demás, al cambiar de canción, es una tarjeta que da media vuelta y por detrás está la siguiente. La cara de dentro (portada o vídeo) y la de fuera (texto) giran a la vez. */
+  const flip = (_: Element, o: { out?: boolean }) => { const d = turn.dir * (o.out ? -1 : 1); return { duration: calm() ? 140 : phone ? 620 : disc ? 980 : 880, easing: cubicInOut, css: (k: number, u: number) => (calm() ? `opacity:${k}` : disc ? `transform:translateX(${(u * d * 165).toFixed(2)}%) rotate(${(u * d * 50).toFixed(1)}deg);opacity:${Math.min(1, k * 3).toFixed(2)}` : `transform:perspective(calc(var(--ancha)*3.4)) rotateY(${(u * d * 180).toFixed(2)}deg)`) }; };
+  /** Con los bajos, la portada empuja. En la barra es muy pequeña y se mueve algo más. */
+  const push = () => beat("transform", (k) => `scale(${(1 + k * (ui.music ? 0.05 : 0.07) * force()).toFixed(4)})`), halo = () => beat("opacity", (k) => Math.min(1, 0.3 + k * 0.6 * force()).toFixed(3));
+  // En el móvil solo late lo que se ve grande: con la letra entera, la portada es una miniatura y cada golpe rehacía la pantalla para nada.
+  const beats = () => beating() && (!phone || (ui.music && !stage.moving && mode !== "toda")), face = () => beats() && (!phone || disc), lit = () => beating() && ui.music && (!phone || (!stage.moving && mode !== "toda"));
+  $effect(() => { if (stage.seen && tilts()) return tiltCine(card, traveller); });
+  $effect(() => { side.on; prefs.art; prefs.mood; untrack(() => { measure(); requestAnimationFrame(() => measure()); }); });
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<section id="musica" data-estilo={prefs.look} class={{ ve: stage.seen }} aria-label="Modo cine" inert={!ui.music}>
-  <div class="hueco" bind:this={place}></div>
+<section id="musica" data-estilo={prefs.look} class={{ ve: stage.seen }} aria-label="Modo cine" inert={!phone && !ui.music} aria-hidden={(phone && !ui.music) || undefined}>
+  {#if wall && stage.seen && t && !(phone && mode === "toda")}<Wall />{/if}
+  {#if waving()}<Waves />{/if}
+  <div class="hueco" bind:this={place}><i class="halo" aria-hidden="true" {@attach throb("opacity", halo, lit)}></i>
+    {#if poster && t && !phone && stage.seen}{#key `${t.id} ${mode}`}<Poster {t} />{/key}{/if}
+  </div>
   {#if t && !phone}
     {#key t.id}
       <div class="titular" bind:this={head} in:fade={{ duration: calm() ? 90 : 360, delay: 80 }} out:fade={{ duration: calm() ? 90 : 160 }}>
@@ -198,8 +217,8 @@
     <div class={["rollo", { suelto: free, quieta: still || !stage.seen }]} style:--y={y.toFixed(1)} bind:this={roll}>
       {#if mode === "toda" && t}
         {#each lyric.verses as v, i}{const d = $derived(i - words.line)}
-          <button class={["verso", { act: d === 0, vivo: d === 0, ido: d < 0, lejos: Math.abs(d) > 14 }]} style="--k:{Math.max(0, Math.min(9, d + 1))};--b:{Math.min(4, Math.max(0, Math.abs(d) - 1))};--d:{Math.max(-5, Math.min(5, d))}" data-fill={fill} lang={langOf(v)} onclick={() => { release(); seekVerse(v); }}>
-            {#if v.line.text}<Verse {v} />{#if d === 0}{@render ball()}{/if}{:else}<Rest start={v.start ?? 0} end={until(i)} />{/if}
+          <button class={["verso", { act: d === 0, vivo: d === 0, ido: d < 0, lejos: Math.abs(d) > (phone ? 7 : 14) }]} style="--k:{Math.max(0, Math.min(9, d + 1))};--b:{Math.min(4, Math.max(0, Math.abs(d) - 1))};--d:{Math.max(-5, Math.min(5, d))}" data-fill={fill} lang={langOf(v)} onclick={() => { release(); seekVerse(v); }}>
+            {#if v.line.text}<Verse {v} />{#if d === 0}{@render ball()}{/if}{:else}<Rest start={v.start ?? 0} end={until(i)} on={d === 0} />{/if}
           </button>
         {/each}
       {/if}
@@ -213,14 +232,16 @@
 </section>
 {#snippet ball()}{#if fill && prefs.look === "pelota"}<i class="bola"></i>{/if}{/snippet}
 <div id="viajera" aria-hidden="true" bind:this={traveller}>
-  <div class="foto">{#if t}{#key t.id}<div class="naipe" in:flip={{}} out:flip={{ out: true }}><Cover src={coverOf(t, true)} name={t.title} lazy={false} fine={phone} /><Clip song={t.id} on={(phone ? stage.seen : ui.music) && !disc} /></div>{/key}{/if}</div>
+  <div class="foto" {@attach throb("transform", push, beats)}>{#if t}{#key t.id}<div class="naipe" in:flip={{}} out:flip={{ out: true }}><Cover src={coverOf(t, true)} name={t.title} lazy={false} fine={phone || (poster && ui.music)} /><Clip song={t.id} on={(phone ? stage.seen : ui.music) && !disc} /></div>{/key}{/if}</div>
 </div>
 <div id="ficha" role="group" aria-label="Lo que suena" inert={!ui.music} bind:this={card}>
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="cuerpo" {@attach throb("transform", push, face)} onpointerdown={(e) => { if (disc && !(e.target as Element).closest(".bajo,.corazon,.mandovol")) turnDisc(e, e.currentTarget as HTMLElement); }}>
   {#if t}
     {#key t.id}
       <div class="naipe" in:flip={{}} out:flip={{ out: true }}>
-        {#if disc}<div class="cara-n" transition:fade={{ duration: calm() ? 90 : 260 }}><Disc src={coverOf(t, true)} name={t.title} full /></div>
-        {:else if mode !== "una" && !phone}
+        {#if disc}<div class="cara-n" transition:fade={{ duration: calm() ? 90 : 260 }}><Turntable src={coverOf(t, true)} name={t.title} who={artists(t)} /></div>
+        {:else if !poster && mode !== "una" && !phone}
           <div class="cara-n" transition:fade={{ duration: calm() ? 90 : 260 }}><i class="sombra-n"></i><div class="pie">
             <Disc src={coverOf(t)} name={t.title} />
             <div>
@@ -232,6 +253,8 @@
         {/if}
       </div>
     {/key}
+    {#if disc}<Arm />{:else if !phone}<span class="reflejo" aria-hidden="true"><i></i></span>{/if}
     {#if !phone}<CardControls {t} />{/if}
   {/if}
+  </div>
 </div>

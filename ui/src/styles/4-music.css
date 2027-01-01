@@ -8,7 +8,7 @@
 /* las dos caras del naipe: al girar, por detrás no se ve nada */
 .naipe{position:absolute;inset:0;border-radius:inherit;overflow:hidden;backface-visibility:hidden}#viajera .naipe{box-shadow:0 2.5rem 8.125rem rgb(0 0 0/var(--som))}.naipe>img,.naipe>.sinport{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .clip{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .9s}.clip.ve{opacity:1}
-[data-mov]:not([data-mov=sutil]) #viajera .foto{transition:scale .7s var(--sale)}[data-mov]:not([data-mov=sutil]) #ficha{transition:scale .7s var(--sale)}[data-respira][data-musica="1"][data-son="0"] :is(#viajera .foto,#ficha){scale:.96}
+[data-respira][data-musica="1"][data-son="0"] :is(#viajera .foto,#ficha){scale:.96}
 #musica{position:fixed;z-index:20;inset:0;opacity:0}#musica:not(.ve) .letra{content-visibility:hidden}#musica.ve{opacity:clamp(0,calc(var(--p,0)*1.9 - .72),1)}[data-musica="0"] #musica{pointer-events:none}
 #musica .hueco{position:absolute}#musica .letra,#musica .dicho{translate:0 calc((1 - var(--p,0))*2.5rem)}
 
@@ -27,7 +27,7 @@
 .vin .brillo{background:conic-gradient(from 18deg,#0000 0 5%,#ffffff3d 11%,#0000 18% 50%,#ffffff29 60%,#0000 68%);mask:radial-gradient(circle,#0000 38%,#000 39%)}
 /* el grande lleva la portada impresa en todo el disco */
 /* cuadrado siempre, aunque su hueco aún se esté estirando */
-.vin.impreso{position:absolute;left:50%;top:50%;translate:-50% -50%;width:auto;height:100%;box-shadow:none}.impreso .plato{animation-duration:14s}.impreso .surcos{background:repeating-radial-gradient(circle,#0000 0 .7%,#00000026 .95%,#0000 1.2%)}.vin.impreso .galleta{inset:33%;background:color-mix(in oklab,var(--luz) 58%,var(--base));box-shadow:0 0 0 1px #0006}.impreso .galleta::after{inset:43.5%;box-shadow:none}.vin.impreso .brillo{opacity:.55;mask:radial-gradient(circle,#0000 24%,#000 24.5%)}
+.vin.impreso{position:absolute;left:50%;top:50%;translate:-50% -50%;width:auto;height:100%;box-shadow:none}.impreso .plato{animation:none}.impreso .surcos{background:repeating-radial-gradient(circle,#0000 0 .7%,#00000026 .95%,#0000 1.2%)}.vin.impreso .galleta{inset:33%;background:color-mix(in oklab,var(--luz) 58%,var(--base));box-shadow:0 0 0 1px #0006}.impreso .galleta::after{inset:43.5%;box-shadow:none}.vin.impreso .brillo{opacity:.55;mask:radial-gradient(circle,#0000 24%,#000 24.5%)}
 @keyframes gira{to{rotate:1turn}}:is([data-son="0"],[data-musica="0"]) .plato{animation-play-state:paused}:is([data-mov=sutil],[data-ahorro]) .plato{animation:none}
 /* al pasar el ratón por la tarjeta: se oscurece y salen sus mandos */
 .sobre{position:absolute;inset:0;border-radius:inherit;opacity:0;pointer-events:none;background:#0009;transition:opacity .28s;color:#fff}#ficha:is(:hover,:has(:is(.sobre,.mandovol) :focus-visible)) :is(.sobre,.mandovol){opacity:1}[data-quieto] #ficha :is(.sobre,.mandovol){opacity:0!important}#ficha:hover :is(.sobre>*,.mandovol){pointer-events:auto}#ficha .naipe{z-index:0}#ficha .pie{z-index:2}

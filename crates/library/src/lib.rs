@@ -4,6 +4,7 @@ mod downloads;
 pub mod files;
 pub mod home;
 mod imports;
+mod loudness;
 mod lyrics;
 mod pages;
 mod playlists;
@@ -33,6 +34,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("pages.sql"),
     include_str!("heard.sql"),
     include_str!("fine.sql"),
+    include_str!("loudness.sql"),
 ];
 const BACKUPS: usize = 3;
 const DAY: i64 = 86_400;

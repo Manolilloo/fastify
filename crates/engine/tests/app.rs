@@ -278,6 +278,7 @@ fn folders_settings_and_devices() {
             atmos_direct: false,
             surround: Surround::Wide,
             max_volume: 0.01,
+            even: false,
             discord: true,
             updates: false,
         })
@@ -292,6 +293,7 @@ fn folders_settings_and_devices() {
             atmos_direct: false,
             surround: Surround::Wide,
             max_volume: 0.1,
+            even: false,
             discord: true,
             updates: false
         }

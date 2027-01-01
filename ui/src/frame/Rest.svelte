@@ -3,7 +3,7 @@
   import { app } from "../lib/api.svelte";
   import { lyricTime, words } from "../lib/lyrics.svelte";
   import { calm } from "../lib/motion";
-  let { start, end }: { start: number; end: number } = $props();
+  let { start, end, on = true }: { start: number; end: number; /** Con la letra entera solo se mueven los del verso que suena: los demás están quietos y no gastan. */ on?: boolean } = $props();
   let el = $state<HTMLElement>()!;
   /** Cada punto empieza cuando el anterior está arriba. */
   const wave = (i: number): Keyframe[] => {
@@ -12,14 +12,15 @@
   };
   let dots: Animation[] = [];
   $effect(() => {
+    if (!on) return;
     const duration = Math.max(600, end - start);
     dots = [...el.children].map((d, i) => d.animate(wave(i), { duration, fill: "both" }));
-    return () => { for (const a of dots) a.cancel(); };
+    return () => { for (const a of dots) a.cancel(); dots = []; };
   });
   // Con cada aviso del reproductor se vuelve a poner en hora: sigue a los saltos y se para con la pausa.
   $effect(() => {
     const run = !!app.player?.clock.rate, at = lyricTime() - start;
-    end;
+    end; on;
     for (const a of dots) { if (Math.abs((a.currentTime as number) - at) > 60) a.currentTime = at; if (run) { if (at < end - start) a.play(); } else a.pause(); }
   });
 </script>

@@ -27,10 +27,11 @@ En un móvil de 120 Hz (Xiaomi 24090RA29G, WebView 159) el JavaScript de la pág
 - Nada de variables CSS que cambien en cada cuadro, ni `filter:blur` animado.
 - Lo que el cine tapa sigue pintado: esconderlo obliga a pintarlo entero al empezar a bajar el dedo.
 - `MainActivity.kt` pide el modo de pantalla con más Hz.
-- `ui/src/movil/manchas.ts` mueve el fondo. Lo que gasta es rehacer la pantalla, no cuántas manchas haya: todas dan el paso a la vez, 20 por segundo. Con cada una a su compás, el gasto era más del doble.
+- `ui/src/movil/pintor.ts` pinta el fondo en otro hilo, en un cuadro de 168 píxeles de ancho y 24 veces por segundo, con el velo y los golpes ya dentro: la pantalla se rellena una vez y no cinco. Se entrega con `bitmaprenderer`; un lienzo `2d` del otro hilo sale en blanco en Android.
+- La página solo se rehace cuando hace falta. Lo que la obliga a hacerlo en cada cuadro, y por eso no se usa aquí: retrasos en transiciones y animaciones (`transition-delay`, `animation-delay`), animar `border-radius`, animar algo que no se ve o que una regla con `!important` pisa, `inert` en una pantalla grande y `[marca de la raíz] … > *`, que recalcula la app entera.
 - Mientras se abre, se cierra o se arrastra el modo cine (`stage.moving`), el fondo espera, el videoclip se funde con la portada y no se cambian los colores de la app.
 
-Para medir: `FASTIFY_MIRA=1 bash movil/compila.sh arm64 final` deja conectarse por cable a la página con la misma firma. Esa no se reparte. Los cuadros de verdad salen de `dumpsys SurfaceFlinger --latency`; `requestAnimationFrame` engaña, porque se queda en 60. Con música, contar solo los cuadros del gesto: antes y después el fondo va a 20 a propósito.
+Para medir: `FASTIFY_MIRA=1 bash movil/compila.sh arm64 final` deja conectarse por cable a la página con la misma firma. Esa no se reparte. Los cuadros de verdad salen de `dumpsys SurfaceFlinger --latency`; `requestAnimationFrame` engaña, porque se queda en 60. Con música, contar solo los cuadros del gesto: antes y después el fondo va a 24 a propósito.
 
 ## Discord
 
@@ -41,6 +42,8 @@ En Android, Discord puede dar un nombre de relleno («Discord User») en lugar d
 ## Actualizaciones
 
 Es `crates/update`, como en el PC: la misma clave, su propia ficha (`fastify-android.json`) y `Fastify-Android.apk`. Con wifi se baja sola; con datos, avisa y espera a que se pida. Rust comprueba firma y huella, y `Version.kt` se la da a Android, que exige además que el APK lleve la firma de siempre. La primera vez, Android pide permiso para instalar desde Fastify.
+
+Android 12 o posterior deja ponerla sin preguntar. HyperOS (Xiaomi, Redmi, POCO) no: la cancela con «Permission denied» después de pasar por Play Protect, y no enseña nada. Ahí se pregunta desde el principio, y en otra marca que haga lo mismo, a partir del primer fallo. Play Protect puede salir igual: eso lo decide Google. Probado el 1-1-2027 en un Redmi con HyperOS 3.
 
 Para probarlas: `FASTIFY_PRUEBA_ORIGEN` y `FASTIFY_PRUEBA_CLAVE` al compilar apuntan a otro sitio y otra clave. `scripts/version.ps1` las quita.
 

@@ -449,3 +449,97 @@ fn sample_rates() -> Result<(), String> {
     let _ = std::fs::remove_dir_all(d);
     Ok(())
 }
+
+// ---- todas igual de fuertes ----
+
+#[derive(Default)]
+struct Notes(Mutex<HashMap<String, Loud>>);
+impl Book for Notes {
+    fn read(&self, key: &str) -> Option<Loud> {
+        lock(&self.0).get(key).copied()
+    }
+    fn write(&self, key: &str, l: Loud) {
+        lock(&self.0).insert(key.into(), l);
+    }
+}
+fn open_even(d: &Path, to: &str, notes: &Arc<Notes>) -> (Mpv, Receiver<PlayerEvent>) {
+    let (m, rx) = open(d, Output::File(to.into()));
+    m.book(notes.clone());
+    m.even(true);
+    (m, rx)
+}
+fn level(s: &[f64], f: f64) -> f64 {
+    20.0 * tone(s, f).log10()
+}
+
+/// Una floja y una fuerte, ya medidas: salen iguales, sin hueco ni chasquido entre las dos, y nada pasa del máximo.
+#[test]
+fn a_quiet_song_and_a_loud_one_come_out_even() {
+    if dll().is_none() {
+        return;
+    }
+    let d = dir("iguales");
+    let f = 1000.0;
+    let (soft, hard) = (write(&d.join("floja.wav"), sine(f, 0.05, 2.0)), write(&d.join("fuerte.wav"), sine(f, 0.9, 2.0)));
+    let notes = Arc::new(Notes::default());
+    for p in [&soft, &hard] {
+        notes.write(p, loud::measure(&dll().unwrap(), Path::new(p), &|| false).unwrap());
+    }
+    let to = d.join("sale.wav").to_string_lossy().into_owned();
+    let (m, rx) = open_even(&d, &to, &notes);
+    m.load(&Media { token: 1, kind: MediaKind::File(soft) }, 0, false);
+    m.prepare(Some(&Media { token: 2, kind: MediaKind::File(hard) }));
+    wait(&rx, 2);
+    drop(m);
+    let s = read(&to);
+    let (a, b) = (&s[RATE as usize / 2..RATE as usize * 3 / 2], &s[RATE as usize * 5 / 2..RATE as usize * 7 / 2]);
+    println!("floja {:.2} dB, fuerte {:.2} dB, {} muestras", level(a, f), level(b, f), s.len());
+    assert!((level(a, f) - level(b, f)).abs() < 0.3);
+    assert!((s.len() as f64 - 4.0 * RATE).abs() < 500.0, "sin hueco: {}", s.len());
+    assert!(click(&s, f) < 0.03, "{}", click(&s, f));
+    // Picos que se pasan: los recoge el limitador.
+    let peaks =
+        write(&d.join("picos.wav"), (0..96_000).map(|i| if i % 9600 < 48 { 0.99 } else { 0.1 } * (0.13 * i as f64).sin()));
+    notes.write(&peaks, Loud { lufs: -30.0, peak: 0.0 });
+    let (m, rx) = open_even(&d, &to, &notes);
+    m.load(&Media { token: 1, kind: MediaKind::File(peaks) }, 0, false);
+    wait(&rx, 1);
+    drop(m);
+    assert!(top(&read(&to)) <= 0.985, "{}", top(&read(&to)));
+    let _ = std::fs::remove_dir_all(d);
+}
+
+/// Sin medir: empieza como una corriente, se mide mientras suena y llega a su sitio poco a poco. Al saltar no se pierde.
+#[test]
+fn a_new_song_slides_to_its_place() {
+    if dll().is_some() {
+        calmly(new_song);
+    }
+}
+fn new_song() -> Result<(), String> {
+    let d = dir("nueva");
+    let f = 1000.0;
+    let song = write(&d.join("nueva.wav"), sine(f, 0.05, 5.0));
+    let to = d.join("sale.wav").to_string_lossy().into_owned();
+    let notes = Arc::new(Notes::default());
+    let (m, rx) = open_even(&d, &to, &notes);
+    m.shared.set("demuxer-lavf-o", "max_size=1920");
+    m.load(&Media { token: 1, kind: MediaKind::Paced(song.clone(), RATE as u32 * 8) }, 0, false);
+    std::thread::sleep(Duration::from_millis(3000));
+    m.seek(3500);
+    wait(&rx, 1);
+    drop(m);
+    let s = read(&to);
+    let gain = notes.read(&song).ok_or("no se ha medido")?.gain();
+    let want = 20.0 * 0.05f64.log10() + gain;
+    let n = s.len();
+    let (first, last) = (level(&s[2400..7200], f), level(&s[n - 24_000..], f));
+    println!("empieza a {first:.1} dB y acaba a {last:.1}; toca {want:.1}");
+    let _ = std::fs::remove_dir_all(d);
+    let calm = click(&s[..RATE as usize * 2], f);
+    if (last - want).abs() < 0.4 && first < want - 6.0 && calm < 0.03 {
+        Ok(())
+    } else {
+        Err(format!("{first} {last} {want} {calm}"))
+    }
+}

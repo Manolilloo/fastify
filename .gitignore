@@ -10,3 +10,4 @@ node_modules/
 *.key
 .wrangler/
 /movil/gen/schemas/
+/docs/PENDIENTE.md

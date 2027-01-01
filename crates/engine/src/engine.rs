@@ -257,6 +257,9 @@ impl Engine {
     pub fn surround(&self, s: Surround) {
         self.player.surround(s);
     }
+    pub fn even(&self, on: bool) {
+        self.player.even(on);
+    }
     pub fn ceiling(&self, max: f32) {
         self.player.ceiling(max);
     }

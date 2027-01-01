@@ -39,7 +39,7 @@ La línea de tiempo engorda donde la canción aprieta y se afina donde se calma.
 
 <p><img src="docs/media/inicio.webp" alt="La pantalla de Inicio pasa del morado al rojo, al azul y al gris al poner canciones de YOASOBI, Bad Bunny, NewJeans y Daddy Yankee" width="100%"></p>
 
-El fondo, los botones y el texto toman el color de la portada. En el modo cine, si la canción tiene videoclip, los toman de él y cambian despacio con cada escena. Inicio reúne lo último que has puesto, tus mezclas y canciones parecidas a las que te gustan.
+El fondo, los botones y el texto toman el color de la portada. En el modo cine, si la canción tiene videoclip, los toman de él y cambian despacio con cada escena. Hay tres ambientes: Cristal, Noche y Muro, una pared llena de la portada. En los dos primeros la tarjeta late con los bajos y, en el ordenador, unas olas de luz la rodean. Inicio reúne lo último que has puesto, tus mezclas y canciones parecidas a las que te gustan.
 
 - **Sorpréndeme**, junto al buscador, pone una mezcla para ti, cada vez distinta.
 - **Sigue sola:** al acabar una canción suelta, viene otra parecida.

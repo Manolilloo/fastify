@@ -14,6 +14,8 @@
   import PhoneTabs from "./movil/Tabs.svelte";
   import { back, forward, getView, here, nav, settle, ui, type Name } from "./lib/nav.svelte";
   import { applyPrefs } from "./lib/prefs.svelte";
+  import { followPulse } from "./lib/pulse.svelte";
+  import { tiltCards } from "./lib/tilt";
   import { followShape } from "./lib/shape.svelte";
   import { side } from "./lib/side.svelte";
   import { followUpdates, up } from "./lib/updates.svelte";
@@ -57,6 +59,8 @@
   followLyrics();
   followMusic();
   followShape();
+  followPulse();
+  if (!phone) $effect(tiltCards);
   followUpdates();
   followFriends();
   followJam();
@@ -100,7 +104,7 @@
 <div id="entera" hidden={!!ui.mini}>
   <Backdrop />
   {#key place.n}
-    <main id="vista" tabindex="-1" data-pant={PANT[place.name]} inert={ui.music} out:leave|global><Screen {place} /></main>
+    <main id="vista" tabindex="-1" data-pant={PANT[place.name]} inert={!phone && ui.music} aria-hidden={(phone && ui.music) || undefined} out:leave|global><Screen {place} /></main>
   {/key}
   <TopBar />
   {#if slot}<Music {slot} />{/if}

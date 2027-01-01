@@ -56,6 +56,10 @@ pub enum Request {
     Shape {
         song: i64,
     },
+    /// Sus golpes, para que la pantalla se mueva con ellos.
+    Pulse {
+        song: i64,
+    },
     OnlinePlaylist {
         link: String,
     },
@@ -352,6 +356,7 @@ impl App {
             }
             Q::Clip { song } => json(self.clip(song)?),
             Q::Shape { song } => json(self.shape(song)?),
+            Q::Pulse { song } => json(self.pulse(song)?),
             Q::OnlinePlaylist { link } => json(self.online_playlist(&link)?),
             Q::Remember { tracks } => json(self.remember(&tracks)?),
 

@@ -15,6 +15,8 @@ export const ICONS = {
   dado: '<rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="8.600" cy="8.600" r="1.350" fill="currentColor" stroke="none"/><circle cx="15.400" cy="8.600" r="1.350" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.350" fill="currentColor" stroke="none"/><circle cx="8.600" cy="15.400" r="1.350" fill="currentColor" stroke="none"/><circle cx="15.400" cy="15.400" r="1.350" fill="currentColor" stroke="none"/>',
   casa: '<path d="M4 11.500 12 5l8 6.500V19a1 1 0 0 1-1 1h-4.500v-5.500h-5V20H5a1 1 0 0 1-1-1v-7.500Z"/>',
   // Las cuatro vistas del modo cine: cada dibujo es la pantalla en pequeño.
+  // Ambientes: un foco encendido.
+  luces: '<path d="M8.8 16.6a6.2 6.2 0 1 1 6.4 0v1.6a1.3 1.3 0 0 1-1.3 1.3h-3.8a1.3 1.3 0 0 1-1.3-1.3Z"/><path d="M9 16.4h6M10.6 21.5h2.8"/>',
   vLetra: '<rect x="2.500" y="4.500" width="7.500" height="15" rx="1.800" fill="currentColor" fill-opacity=".28"/><path d="M13.500 7.500h8M13.500 12h5.500M13.500 16.500h7"/>',
   vVerso: '<rect x="7" y="3" width="10" height="10" rx="1.800" fill="currentColor" fill-opacity=".28"/><path d="M3.500 18.300h17" stroke-width="2.800"/>',
   vCarta: '<rect x="5.500" y="2.500" width="13" height="19" rx="2.400"/><circle cx="14.300" cy="7.500" r="1.500" fill="currentColor"/><path d="m5.800 16.800 4.200-4.600 3.400 3.600 1.900-1.900 3 3.100"/>',

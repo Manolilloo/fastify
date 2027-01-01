@@ -42,6 +42,8 @@ struct Server {
     resolve_error: Mutex<Option<ErrorKind>>,
     /// Solo vale el enlace dado en esta tanda.
     valid_link: AtomicU32,
+    /// Hasta este, los enlaces solo dan el principio.
+    capped: AtomicU32,
     slow: Mutex<Duration>,
     /// Lo que tarda en cerrarse cada respuesta ya leída.
     slow_end: Mutex<Duration>,
@@ -69,6 +71,7 @@ impl Server {
             resolves: AtomicU32::new(0),
             resolve_error: Mutex::new(None),
             valid_link: AtomicU32::new(0),
+            capped: AtomicU32::new(0),
             slow: Mutex::new(Duration::ZERO),
             slow_end: Mutex::new(Duration::ZERO),
         })
@@ -100,6 +103,9 @@ impl Http for Server {
         }
         let range = r.headers.iter().find(|h| h.0 == "Range").unwrap().1.trim_start_matches("bytes=").to_string();
         let (a, b) = range.split_once('-').unwrap();
+        if link <= self.capped.load(SeqCst) && a != "0" {
+            return reply(403, vec![], vec![]);
+        }
         let (a, b) = (a.parse::<usize>().unwrap(), (b.parse::<usize>().unwrap() + 1).min(self.data.len()));
         let mut body = self.data[a..b].to_vec();
         let mut total = self.data.len();
@@ -250,6 +256,18 @@ fn cuts_errors_and_expired_links() {
     let mut v = Vec::new();
     r.read_to_end(&mut v).unwrap();
     assert!(v[..] == s.data[1000..]);
+}
+
+#[test]
+fn capped_links_are_swapped_without_waiting() {
+    let s = Server::new(3 * MB);
+    let (c, rx) = cache("capados", &s, u64::MAX);
+    s.capped.store(5, SeqCst);
+    assert!(all(&c, "a") == s.data);
+    assert_eq!(s.resolves.load(SeqCst), 6, "uno por cada capado, sin insistir con el mismo");
+    assert!(!rx.try_iter().any(|e| matches!(e, CacheEvent::Failed { .. } | CacheEvent::Stalled { .. })));
+    s.capped.store(u32::MAX, SeqCst);
+    assert!(c.open("b").read_to_end(&mut Vec::new()).is_err(), "si lo están todos, se acaba");
 }
 
 #[test]

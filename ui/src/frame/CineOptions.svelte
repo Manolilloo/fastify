@@ -17,6 +17,7 @@
   import Muda from "../parts/Muda.svelte";
   import Seek from "../parts/Seek.svelte";
   import CineAdjust from "./CineAdjust.svelte";
+  import Moods from "./Moods.svelte";
   import LyricsStyle from "./LyricsStyle.svelte";
   const p = $derived(app.player);
   let near = $state(false), timer = 0, el = $state<HTMLElement>()!, held = $state(false);
@@ -65,6 +66,7 @@
     </div>
     <s></s>
     {#if stage.mode !== "nada"}{@render b("baila", "Estilo de la letra", (e) => openMenu([{ part: LyricsStyle }], e, { up: true, aside: true }))}{/if}
+    {@render b("luces", "Ambiente", (e) => openMenu([{ part: Moods }], e, { up: true }))}
     {@render b("edita", "Personalizar", (e) => openMenu([{ part: CineAdjust }], e, { up: true }))}
     {#if eq.ready}{@render b("eq", "Ecualizador", () => { ui.queue = false; ui.eq = !ui.eq; }, { "aria-pressed": ui.eq, "data-hace": "eq" })}{/if}
     {@render b("cola", "Lo que viene después", () => { ui.eq = false; ui.queue = !ui.queue; }, { "aria-pressed": ui.queue })}

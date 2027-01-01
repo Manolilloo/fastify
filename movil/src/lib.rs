@@ -354,7 +354,11 @@ fn main() {
             tauri::async_runtime::spawn_blocking(move || {
                 let found = id.ok().and_then(|id| c.get()?.file_cover(id));
                 let (status, kind, body) = found.map_or((404, "text/plain".into(), Vec::new()), |(b, t)| (200, t, b));
-                let r = Response::builder().status(status).header("Content-Type", kind).header("Cache-Control", "max-age=86400");
+                let r = Response::builder()
+                    .status(status)
+                    .header("Content-Type", kind)
+                    .header("Cache-Control", "max-age=86400")
+                    .header("Access-Control-Allow-Origin", "*");
                 done.respond(r.body(body).unwrap_or_default());
             });
         })

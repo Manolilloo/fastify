@@ -125,6 +125,7 @@ Una **ficha** (`Track`) viene de fuera y no tiene número. Una **canción** (`So
 | `seek` | `ms` |
 | `volume` | `value`: de 0 a 1 |
 | `shape` | `song`. La silueta de la canción para la línea de tiempo: 200 fuerzas de 0 a 255. `null` si aún no ha llegado entera, así que se vuelve a pedir; lista vacía si no se puede medir. Tarda medio segundo y se calcula una vez por canción |
+| `pulse` | `song`. Para moverse con ella: `{ bass, bands, lift }`, cada valor una letra de «0» (0) a «o» (63). `bass`: cuarenta por segundo, lo que empujan el bombo y el bajo. `bands`: veinte veces por segundo, seis seguidos, lo que empuja cada parte del sonido de 130 a 3800 Hz, de lo grave a lo agudo. `lift`: una por segundo, lo arriba que está la canción. `null` y vacío, como `shape` |
 | `mute` `shuffle` | `on` |
 | `repeat` | `mode`: `off` `all` `one` |
 | `jump` `remove_from_queue` | `uid` |
@@ -303,6 +304,8 @@ Lo que se puede decir, y lo que no:
 
 **`surround`** (`off`, `soft`, `wide`; apagado de serie): reparte lo que está en estéreo. No es Dolby Atmos. Si Windows aplica sonido espacial a la salida, le llega la canción en 7.1 (`out_channels: 8`) y la coloca él; si no, se abre el estéreo. Lo que ya trae más de dos canales no se toca. Se oye al momento; si se cambia el sonido espacial en Windows, vale desde la siguiente canción.
 
+**`even`** (encendido de serie): todas las canciones suenan igual de fuertes, a −9 LUFS. Cada una se mide una vez, al llegar entera al disco; si ya está sonando, llega a su sitio en segundo y medio.
+
 **`max_volume`** (de 0,1 a 1; 0,5 de serie): cuánto suena con el volumen al máximo. 1 es sin rebajar nada.
 
 **`discord`** (encendido de serie): con Discord abierto en el mismo ordenador, el perfil dice «Escuchando Fastify» con la canción y un botón que abre el proyecto en GitHub. El número de la aplicación, que es público, está en `DISCORD_APP` (`src-tauri/src/main.rs`); vacío, ni se conecta ni sale el ajuste. En Android nace apagado. La orden `discord_who` (fuera de esta API, como `has_discord`) dice si contesta: `{ state: "on" | "missing" | "silent", name, user }`; en Android, sin nombre.
@@ -311,7 +314,7 @@ Lo que se puede decir, y lo que no:
 
 ## Ajustes
 
-`settings`, `set_settings { settings: { cache_mb, close_to_tray, prefetch_lyrics, autoplay, atmos_direct, surround, max_volume, discord, updates } }`, `clear_cache` e `info` (versiones, tamaño de la caché, si YouTube nos ha frenado y cómo se abrió la biblioteca).
+`settings`, `set_settings { settings: { cache_mb, close_to_tray, prefetch_lyrics, autoplay, atmos_direct, surround, max_volume, even, discord, updates } }`, `clear_cache` e `info` (versiones, tamaño de la caché, si YouTube nos ha frenado y cómo se abrió la biblioteca).
 
 ## Actualizaciones
 

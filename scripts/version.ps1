@@ -31,3 +31,5 @@ foreach ($p in @(@('fastify.json', $archivo), @('fastify-android.json', (Get-Ite
 }
 'Fastify-Setup.exe', 'Fastify-Android.apk', 'fastify.json', 'fastify.json.sig', 'fastify-android.json', 'fastify-android.json.sig' | ForEach-Object { "$((Get-FileHash "$salida\$_").Hash.ToLower())  $_" } | Set-Content "$salida\SHA256SUMS.txt" -Encoding ascii
 "Fastify $version"; Get-Content "$salida\SHA256SUMS.txt"
+# Lo que deja compilar ocupa decenas de gigas: con los archivos ya hechos, fuera.
+& (Join-Path $PSScriptRoot 'limpiar.ps1')

@@ -1,8 +1,11 @@
 //! Contrato del reproductor. La cola y las letras solo conocen esto, no libmpv.
 
-use crate::{eq::Gains, surround::Surround};
+use crate::{eq::Gains, loud::Book, surround::Surround};
 use serde::{Deserialize, Serialize};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::{
+    sync::Arc,
+    time::{SystemTime, UNIX_EPOCH},
+};
 
 /// Qué hay que hacer sonar. `token` lo identifica en los avisos: la misma canción puede sonar dos veces.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -116,6 +119,10 @@ pub trait Player: Send + Sync {
     fn surround(&self, _: Surround) {}
     /// Cuánto suena con el volumen al máximo, de 0 a 1.
     fn ceiling(&self, _: f32) {}
+    /// Dónde se apunta lo fuerte que suena cada canción. Sin esto no se igualan.
+    fn book(&self, _: Arc<dyn Book>) {}
+    /// Que todas las canciones suenen igual de fuerte.
+    fn even(&self, _: bool) {}
     /// `None` si no suena nada.
     fn sound(&self) -> Option<Sound> {
         None

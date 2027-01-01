@@ -1,14 +1,19 @@
 // Lo que cada uno personaliza. Se guarda en este ordenador y se aplica en todas partes a la vez.
 import { phone } from "./device";
 import { spring, type Entry, type Follow, type Look } from "./looks";
+import type { Mood } from "./mood";
 
 const DEFAULTS = {
   v: 5,
+  /** El ambiente. Los que no son Cristal traen su propio fondo, y Muro («cartel») llena una pared con la portada (lib/mood). */
+  mood: "cristal" as Mood,
   color: "cover" as "cover" | "fixed", hue: 255,
   /** El fondo: en movimiento, quieto o un color; cuánto se desenfoca y cuánto lo tapa el velo, de 0 a 1. */
   back: "vivo" as "vivo" | "quieto" | "solido", blur: 0.7, veil: 0.35,
   scale: 1, corners: 1, density: "normal" as "normal" | "compacta",
   search: "centro" as "centro" | "ancha", raised: true,
+  /** Cuánto empuja la pantalla con los bajos de la canción, si las portadas se inclinan y si el móvil da toquecitos. */
+  beat: "normal" as "no" | "suave" | "normal" | "fuerte", /** Las ondas de detrás de la portada, en el ordenador. */ waves: true, tilt: true, touch: true,
   motion: "equilibrado" as "sutil" | "equilibrado" | "expresivo", saver: false,
   /** En el móvil, cómo se ve la letra cuando se enciende. */
   verse: "una" as "una" | "toda",
@@ -29,7 +34,7 @@ const DEFAULTS = {
   hide: [] as string[],
 };
 export type Prefs = typeof DEFAULTS;
-const LOOK = ["color", "hue", "back", "blur", "veil", "scale", "corners", "density", "search", "raised"] as const;
+const LOOK = ["mood", "color", "hue", "back", "blur", "veil", "scale", "corners", "density", "search", "raised"] as const;
 const quiet = matchMedia("(prefers-reduced-motion: reduce)");
 
 const read = (): Partial<Prefs> => {
@@ -42,6 +47,8 @@ const read = (): Partial<Prefs> => {
     if (p.v === 3) Object.assign(p, { v: 4, veil: p.veil === 0.5 ? 0.35 : p.veil });
     // En el móvil el velo venía más oscuro que en el ordenador y apagaba los colores.
     if (p.v === 4) Object.assign(p, { v: 5, veil: phone && p.veil === 0.45 ? 0.35 : p.veil });
+    // Un ambiente que ya no está.
+    if (p.mood && !["cristal", "noche", "cartel"].includes(p.mood)) p.mood = "cristal";
     return p.v ? p : { color: p.color ?? "cover", hue: p.hue ?? 255, face: p.face ?? "normal", size: p.size ?? 1, density: p.density ?? "normal", motion: p.motion ?? "equilibrado", saver: !!p.saver, furigana: p.furigana ?? true };
   } catch { return {}; }
 };
@@ -52,6 +59,9 @@ export const resetLook = () => { for (const k of LOOK) (prefs as Record<string, 
 /** Las partes de Inicio que se pueden quitar. */
 export const HOME: [string, string][] = [["buscado", "Buscado hace poco"], ["mezclas", "Mezclas"], ["porque", "Porque te gusta…"], ["mas", "Lo que más pones"], ["parati", "Canciones para descubrir"], ["nuevos", "Artistas y discos para descubrir"], ["otravez", "Para volver a oír"], ["artistas", "Tus artistas"], ["discos", "Tus discos"]];
 export const showPart = (k: string, on: boolean) => (prefs.hide = on ? prefs.hide.filter((x) => x !== k) : [...prefs.hide, k]);
+
+/** El fondo que toca de verdad: solo Cristal lleva la portada por detrás. */
+export const backNow = () => (prefs.mood === "cristal" ? prefs.back : "solido");
 
 const root = document.documentElement;
 /** Todo se mide en «rem»: al crecer la ventana, crece la app entera y no solo los huecos. */
@@ -70,7 +80,7 @@ export function applyPrefs() {
   });
   $effect.pre(fit);
   $effect(() => {
-    Object.assign(root.dataset, { mov: prefs.motion, tipo: prefs.face, densidad: prefs.density, caja: prefs.search, alinea: prefs.align, roman: prefs.roman, fondo: prefs.back, sigue: prefs.follow, entra: prefs.entry, tinta: prefs.ink });
+    Object.assign(root.dataset, { mov: prefs.motion, tipo: prefs.face, densidad: prefs.density, caja: prefs.search, alinea: prefs.align, roman: prefs.roman, fondo: backNow(), ambiente: prefs.mood, sigue: prefs.follow, entra: prefs.entry, tinta: prefs.ink });
     root.style.setProperty("--bote", String(prefs.bounce));
     root.style.setProperty("--muelle", spring(prefs.motion === "expresivo" ? prefs.bounce * 1.25 : prefs.bounce));
     root.style.setProperty("--velo", String(prefs.veil));
