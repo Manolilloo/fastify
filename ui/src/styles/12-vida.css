@@ -8,7 +8,7 @@
 /* el estribillo: se abre y sube la luz */
 #velo{transition:--base .8s,opacity 1.2s}
 [data-mov]:not([data-mov=sutil]) :is(#viajera .foto,#ficha){transition:scale .9s var(--sale)}
-[data-alto][data-musica="1"][data-son="1"] :is(#viajera .foto,#ficha){scale:1.04}[data-alto] .halo{scale:1.22}[data-alto][data-musica="1"] #pulso{scale:1.3}[data-alto][data-musica="1"] #velo{opacity:.38}
+[data-alto][data-musica="1"][data-son="1"] :is(#viajera .foto,#ficha){scale:1.04}[data-alto] .halo{scale:1.22}[data-alto][data-musica="1"] #pulso{scale:1.3}[data-destello][data-alto][data-musica="1"] #velo{opacity:.38}
 
 /* la tarjeta: lo que late y se inclina va en una pieza de dentro; la de fuera viaja */
 #viajera{perspective:1900px}#ficha{perspective:calc(var(--carta-w)*3)}

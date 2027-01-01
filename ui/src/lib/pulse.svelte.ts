@@ -104,7 +104,7 @@ function write() {
 export const throb = (prop: string, draw: () => Draw, on: () => boolean = () => true) => (el: Element) => {
   const x: Part = { el, draw: (...a) => draw()(...a), on, run: null, prop };
   parts.add(x);
-  $effect(() => { const go = on(); force(); untrack(() => { halt(x, !go && !phone); if (go) start(x); }); });
+  $effect(() => { const go = on(); force(); prefs.flash; untrack(() => { halt(x, !go && !phone); if (go) start(x); }); });
   return () => { parts.delete(x); halt(x, false); };
 };
 

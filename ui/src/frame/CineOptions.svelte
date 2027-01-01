@@ -14,7 +14,6 @@
   import { setFull } from "../lib/window";
   import PlayIcon from "../parts/PlayIcon.svelte";
   import Bi from "../parts/Bi.svelte";
-  import Muda from "../parts/Muda.svelte";
   import Seek from "../parts/Seek.svelte";
   import CineAdjust from "./CineAdjust.svelte";
   import Moods from "./Moods.svelte";
@@ -43,7 +42,6 @@
       f: () => { prefs.art = k; if (lyric.verses.length) prefs.lyrics = "nada"; },
     })),
   ]);
-  const full = $derived(ui.full ? "Salir de pantalla completa" : "Pantalla completa");
   const at = $derived(views.findIndex((v) => v.on));
 </script>
 
@@ -72,7 +70,6 @@
     {@render b("cola", "Lo que viene después", () => { ui.eq = false; ui.queue = !ui.queue; }, { "aria-pressed": ui.queue })}
     {#if side.fits}{@render b("lado", side.on ? "Ocultar el panel" : "Panel del artista", toggleSide, { "aria-pressed": side.on })}{/if}
     <s></s>
-    <button class="bi" aria-label={full} data-t={full} aria-pressed={ui.full} onclick={() => setFull(!ui.full)}><Muda a="llena" b="recoge" on={ui.full} /></button>
     {@render b("abajo", "Salir del modo cine", () => (ui.music = false), { id: "cerrarcine" })}
   </div>
 </div>

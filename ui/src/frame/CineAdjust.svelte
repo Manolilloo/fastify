@@ -4,6 +4,7 @@
   import { closeMenu } from "../lib/menu.svelte";
   import { phone } from "../lib/device";
   import { prefs } from "../lib/prefs.svelte";
+  import { beating } from "../lib/pulse.svelte";
   import { sheet } from "../lib/sheets.svelte";
   import { stage } from "../lib/stage.svelte";
   import Bi from "../parts/Bi.svelte";
@@ -28,6 +29,7 @@
   <div><span>Videoclip en la tarjeta, si lo hay</span><Switch on={prefs.clip} label="Videoclip en la tarjeta" onset={(v) => (prefs.clip = v)} /></div>
   <h3>Latido con la música</h3>
   <div><Tabs tabs={[["no", "No"], ["suave", "Suave"], ["normal", "Normal"], ["fuerte", "Fuerte"]]} value={prefs.beat} label="Latido con la música" onpick={(k) => (prefs.beat = k)} /></div>
+  {#if beating()}<div><span>También la luz del fondo</span><Switch on={prefs.flash} label="También la luz del fondo" onset={(v) => (prefs.flash = v)} /></div>{/if}
   {#if prefs.mood !== "cartel"}<div><span>Ondas detrás de la portada</span><Switch on={prefs.waves} label="Ondas detrás de la portada" onset={(v) => (prefs.waves = v)} /></div>{/if}
   <div><span>Encoger la portada en pausa</span><Switch on={prefs.breathe} label="Encoger la portada en pausa" onset={(v) => (prefs.breathe = v)} /></div>{/if}
   {#if phone || stage.mode !== "nada"}
@@ -37,7 +39,7 @@
     {#if !phone}<div><Tabs tabs={[["normal", "Normal"], ["ancha", "Redonda"], ["serifa", "Con remates"]]} value={prefs.face} label="Tipo de letra" onpick={(k) => (prefs.face = k)} /></div>{/if}
     {#if stage.mode === "toda" && !phone}
       <div><span>Colocada</span><Tabs tabs={[["izquierda", "Izquierda"], ["centro", "Centro"]]} value={prefs.align} label="Colocación" onpick={(k) => (prefs.align = k)} /></div>
-      <div><span>Difuminar los versos lejanos</span><Switch on={prefs.soft} label="Difuminar los versos lejanos" onset={(v) => (prefs.soft = v)} /></div>
+      <div><span>Desenfoque de los otros versos</span><Slider label="Desenfoque de los otros versos" value={prefs.haze} text={pct(prefs.haze)} onset={(v) => (prefs.haze = v)} /></div>
     {/if}
     {#if prefs.roman !== "sola" && lyric.verses.some((v) => v.segs.some((s) => s.ruby.length))}<div><span>Furigana sobre los kanji</span><Switch on={prefs.furigana} label="Furigana" onset={(v) => (prefs.furigana = v)} /></div>{/if}
     {#if words.view?.sync !== "none"}<LyricsShift />{/if}

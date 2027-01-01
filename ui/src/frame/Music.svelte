@@ -89,7 +89,7 @@
     lyric.verses; mode; prefs.size; prefs.face; prefs.furigana; prefs.roman; prefs.align; prefs.scale; prefs.look; prefs.follow; sized;
     if (mode !== "toda" || !roll) return;
     const h = all.clientHeight;
-    ys = ([...roll.children] as HTMLElement[]).map((v) => v.offsetTop + v.offsetHeight / 2 - h * 0.46);
+    ys = ([...roll.children] as HTMLElement[]).map((v) => v.offsetTop + v.offsetHeight / 2 - h * (phone ? 0.46 : 0.5));
     // Al medir de nuevo se coloca sin rodar.
     still = true;
     const f = requestAnimationFrame(() => requestAnimationFrame(() => (still = false)));
@@ -107,9 +107,10 @@
     for (let k = 1; e.offsetHeight > room && k > 0.5; k -= 0.06) e.style.fontSize = `${(size * k).toFixed(1)}px`;
   };
   const release = () => { clearTimeout(timer); if (phone && roll) settleRoll(); free = false; };
-  $effect(() => { document.fonts.ready.then(() => sized++); const o = new ResizeObserver(() => sized++); o.observe(all); return () => o.disconnect(); });
+  $effect(() => { document.fonts.ready.then(() => sized++); const o = new ResizeObserver(() => sized++); o.observe(all); o.observe(roll); return () => o.disconnect(); });
   function wheel(e: WheelEvent) {
-    if (e.ctrlKey) { e.preventDefault(); prefs.size = Math.max(0.6, Math.min(1.7, Math.round((prefs.size - Math.sign(e.deltaY) * 0.05) * 100) / 100)); return; }
+    // Al agrandarla, el verso que suena se queda en el centro, aunque se estuviera mirando otro.
+    if (e.ctrlKey) { e.preventDefault(); if (free && lyric.timed) release(); prefs.size = Math.max(0.6, Math.min(1.7, Math.round((prefs.size - Math.sign(e.deltaY) * 0.05) * 100) / 100)); return; }
     if (!ys.length) return;
     free = true;
     y = Math.max(ys[0] - 40, Math.min(ys[ys.length - 1] + 40, y + e.deltaY));
@@ -181,7 +182,7 @@
   /** Un disco se cambia: sale por un lado y entra el otro. Lo demás, al cambiar de canción, es una tarjeta que da media vuelta y por detrás está la siguiente. La cara de dentro (portada o vídeo) y la de fuera (texto) giran a la vez. */
   const flip = (_: Element, o: { out?: boolean }) => { const d = turn.dir * (o.out ? -1 : 1); return { duration: calm() ? 140 : phone ? 620 : disc ? 980 : 880, easing: cubicInOut, css: (k: number, u: number) => (calm() ? `opacity:${k}` : disc ? `transform:translateX(${(u * d * 165).toFixed(2)}%) rotate(${(u * d * 50).toFixed(1)}deg);opacity:${Math.min(1, k * 3).toFixed(2)}` : `transform:perspective(calc(var(--ancha)*3.4)) rotateY(${(u * d * 180).toFixed(2)}deg)`) }; };
   /** Con los bajos, la portada empuja. En la barra es muy pequeña y se mueve algo más. */
-  const push = () => beat("transform", (k) => `scale(${(1 + k * (ui.music ? 0.05 : 0.07) * force()).toFixed(4)})`), halo = () => beat("opacity", (k) => Math.min(1, 0.3 + k * 0.6 * force()).toFixed(3));
+  const push = () => beat("transform", (k) => `scale(${(1 + k * (ui.music ? 0.05 : 0.07) * force()).toFixed(4)})`), halo = () => beat("opacity", (k) => (prefs.flash ? Math.min(1, 0.3 + k * 0.6 * force()) : 0.5).toFixed(3));
   // En el móvil solo late lo que se ve grande: con la letra entera, la portada es una miniatura y cada golpe rehacía la pantalla para nada.
   const beats = () => beating() && (!phone || (ui.music && !stage.moving && mode !== "toda")), face = () => beats() && (!phone || disc), lit = () => beating() && ui.music && (!phone || (!stage.moving && mode !== "toda"));
   $effect(() => { if (stage.seen && tilts()) return tiltCine(card, traveller); });
@@ -217,7 +218,7 @@
     <div class={["rollo", { suelto: free, quieta: still || !stage.seen }]} style:--y={y.toFixed(1)} bind:this={roll}>
       {#if mode === "toda" && t}
         {#each lyric.verses as v, i}{const d = $derived(i - words.line)}
-          <button class={["verso", { act: d === 0, vivo: d === 0, ido: d < 0, lejos: Math.abs(d) > (phone ? 7 : 14) }]} style="--k:{Math.max(0, Math.min(9, d + 1))};--b:{Math.min(4, Math.max(0, Math.abs(d) - 1))};--d:{Math.max(-5, Math.min(5, d))}" data-fill={fill} lang={langOf(v)} onclick={() => { release(); seekVerse(v); }}>
+          <button class={["verso", { act: d === 0, vivo: d === 0, ido: d < 0, lejos: Math.abs(d) > (phone ? 7 : 14) }]} style="--k:{Math.max(0, Math.min(9, d + 1))};--b:{Math.min(4, Math.abs(d))};--d:{Math.max(-5, Math.min(5, d))}" data-fill={fill} lang={langOf(v)} onclick={() => { release(); seekVerse(v); }}>
             {#if v.line.text}<Verse {v} />{#if d === 0}{@render ball()}{/if}{:else}<Rest start={v.start ?? 0} end={until(i)} on={d === 0} />{/if}
           </button>
         {/each}

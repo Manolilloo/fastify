@@ -34,7 +34,8 @@
     if (n - last < 10 && grow > 0.98 && ui.music && open.v > 0.999 && n - flip > 1000) { raf = requestAnimationFrame(frame); return; }
     const dt = Math.min(0.05, (n - last) / 1000), go = moving() && ui.music, ease = (v: number, to: number, s: number) => v + (to - v) * Math.min(1, dt / s);
     last = n;
-    live = ease(live, go ? 1 : 0, go ? 0.35 : 0.5);
+    // En pausa se meten detrás de la portada y se apagan del todo.
+    live = ease(live, go ? 1 : 0, go ? 0.35 : 0.22);
     if (!go && live < 0.004) live = 0;
     // Nacen cuando la portada ya casi está en su sitio, y se recogen antes de que se vaya.
     grow = calm() ? open.v : ease(grow, ui.music && open.v > 0.86 ? 1 : 0, ui.music ? 0.38 : 0.1);
@@ -50,7 +51,7 @@
     // La tarjeta da media vuelta y las ondas se estrechan con ella; un disco sale por un lado, y se encogen hasta que entra el otro.
     const k = Math.min(1, (n - flip) / (prefs.art === "vinilo" && stage.mode === "nada" ? 980 : 880)), disc = prefs.art === "vinilo" && stage.mode === "nada", thin = k >= 1 || disc ? 1 : Math.max(0.03, Math.abs(Math.cos(Math.PI * cubicInOut(k))));
     const box = thin < 1 ? { ...at, x: at.x + (at.w * (1 - thin)) / 2, w: at.w * thin } : at, dip = disc && k < 1 ? 1 - 0.9 * Math.sin(Math.PI * k) ** 0.6 : 1;
-    waves.draw({ box, gap: Math.max(60, Math.min(at.w, at.h) * 0.32), glow: (0.42 + live * 0.58) * (disc ? dip : 1), reach: dip * thin * room * (0.05 + grow * (0.5 + live * 0.45)) * wide() * (1 + high * 0.1), time, values: smooth });
+    waves.draw({ box, gap: Math.max(60, Math.min(at.w, at.h) * 0.32), glow: live * (disc ? dip : 1), reach: dip * thin * room * (0.05 + grow * 0.9) * (0.25 + live * 0.75) * wide() * (1 + high * 0.1), time, values: smooth });
     // Quieto de verdad, se deja de dibujar.
     const sign = `${at.x.toFixed(1)} ${at.y.toFixed(1)} ${at.w.toFixed(1)} ${at.h.toFixed(1)} ${grow.toFixed(3)} ${live.toFixed(3)}`;
     still = sign === was ? still + 1 : 0;

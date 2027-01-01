@@ -70,10 +70,10 @@
   $effect(() => { far?.run(moves); if (moves) go(); });
   $effect(() => () => far?.stop());
   $effect(() => { far?.veil(prefs.veil, ui.music, color, prefs.color === "fixed" ? prefs.hue : null); });
-  // Los golpes van también al fondo: en el ordenador lo empuja la gráfica, y en el móvil van dentro de lo que se pinta.
-  $effect(() => { const c = app.player?.clock, p = pulse(); far?.beats(moving() && ui.music && beating() && p && c ? { bass: p.bass, clock: c, late: words.delay, k: force() } : null); });
+  // Si se pide, los golpes van también al fondo: en el ordenador lo empuja la gráfica, y en el móvil van dentro de lo que se pinta.
+  $effect(() => { const c = app.player?.clock, p = pulse(); far?.beats(moving() && ui.music && beating() && prefs.flash && p && c ? { bass: p.bass, clock: c, late: words.delay, k: force() } : null); });
   const push = () => beat("scale", (k) => (1 + k * 0.045 * force()).toFixed(4)), glow = () => beat("opacity", (k) => Math.min(1, k * 0.75 * force()).toFixed(3));
-  const beats = () => ui.music && beating() && !phone;
+  const beats = () => ui.music && beating() && prefs.flash && !phone;
   $effect(() => { askColor(src); });
   $effect(() => { prefs.color; prefs.hue; if (!wait) tint(color); });
 </script>

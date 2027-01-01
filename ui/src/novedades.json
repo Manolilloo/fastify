@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.8.1",
+    "title": "Más calma",
+    "items": [
+      { "kind": "new", "title": "Cuánto se desenfoca la letra", "text": "Los versos que no se están cantando salen más borrosos, y tú eliges cuánto en Ajustes, Letras. En el móvil viene a cero, para que vaya suelto." },
+      { "kind": "better", "title": "El fondo ya no parpadea", "text": "La luz del fondo deja de subir y bajar con los bajos, y el latido viene en Suave. Si te gustaba, está en Ajustes, Movimiento." },
+      { "kind": "better", "title": "En pausa, sin ondas", "text": "En el ordenador, al pausar, la luz de detrás de la portada se esconde del todo." },
+      { "kind": "better", "title": "El verso, en el centro", "text": "En el ordenador, al cambiar el tamaño de la letra con Ctrl y la rueda, lo que se canta se queda en el centro." },
+      { "kind": "better", "title": "Un botón menos", "text": "En el ordenador, fuera el de pantalla completa del modo cine. Con F11 sigue funcionando." },
+      { "kind": "fixed", "title": "La letra no se pierde", "text": "Al cambiar la escritura o el tipo de letra con la canción sonando, la letra sigue por donde iba." }
+    ]
+  },
+  {
     "version": "0.8.0",
     "title": "Cobra vida",
     "items": [

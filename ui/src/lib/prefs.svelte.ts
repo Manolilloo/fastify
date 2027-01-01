@@ -4,7 +4,7 @@ import { spring, type Entry, type Follow, type Look } from "./looks";
 import type { Mood } from "./mood";
 
 const DEFAULTS = {
-  v: 5,
+  v: 6,
   /** El ambiente. Los que no son Cristal traen su propio fondo, y Muro («cartel») llena una pared con la portada (lib/mood). */
   mood: "cristal" as Mood,
   color: "cover" as "cover" | "fixed", hue: 255,
@@ -12,8 +12,8 @@ const DEFAULTS = {
   back: "vivo" as "vivo" | "quieto" | "solido", blur: 0.7, veil: 0.35,
   scale: 1, corners: 1, density: "normal" as "normal" | "compacta",
   search: "centro" as "centro" | "ancha", raised: true,
-  /** Cuánto empuja la pantalla con los bajos de la canción, si las portadas se inclinan y si el móvil da toquecitos. */
-  beat: "normal" as "no" | "suave" | "normal" | "fuerte", /** Las ondas de detrás de la portada, en el ordenador. */ waves: true, tilt: true, touch: true,
+  /** Cuánto empuja la portada con los bajos de la canción, si con ella sube y baja la luz del fondo (a algunos les marea), si las portadas se inclinan y si el móvil da toquecitos. */
+  beat: "suave" as "no" | "suave" | "normal" | "fuerte", flash: false, /** Las ondas de detrás de la portada, en el ordenador. */ waves: true, tilt: true, touch: true,
   motion: "equilibrado" as "sutil" | "equilibrado" | "expresivo", saver: false,
   /** En el móvil, cómo se ve la letra cuando se enciende. */
   verse: "una" as "una" | "toda",
@@ -23,7 +23,7 @@ const DEFAULTS = {
   /** Repartir el verso entre sus palabras cuando la letra solo dice cuándo empieza. */
   guess: !phone,
   /** Cómo suena el japonés y el coreano: debajo, sola (sin su escritura) o nada. */
-  roman: "debajo" as "debajo" | "sola" | "no", furigana: true, soft: !phone, breathe: true,
+  roman: "debajo" as "debajo" | "sola" | "no", furigana: true, /** Cuánto se desenfocan los versos que no tocan, de 0 a 1. */ haze: phone ? 0 : 0.5, breathe: true,
   /** Sin letra, o con ella quitada: un vinilo girando o la tarjeta. Y el videoclip mudo dentro de la tarjeta. */
   art: "vinilo" as "vinilo" | "carta", clip: true,
   /** En la barra, lo que queda en vez de lo que dura. */
@@ -47,6 +47,8 @@ const read = (): Partial<Prefs> => {
     if (p.v === 3) Object.assign(p, { v: 4, veil: p.veil === 0.5 ? 0.35 : p.veil });
     // En el móvil el velo venía más oscuro que en el ordenador y apagaba los colores.
     if (p.v === 4) Object.assign(p, { v: 5, veil: phone && p.veil === 0.45 ? 0.35 : p.veil });
+    // El latido venía demasiado fuerte, y difuminar era sí o no.
+    if (p.v === 5) { Object.assign(p, { v: 6, beat: p.beat === "normal" ? "suave" : p.beat }, p.soft === false ? { haze: 0 } : {}); delete p.soft; if (!p.beat) delete p.beat; }
     // Un ambiente que ya no está.
     if (p.mood && !["cristal", "noche", "cartel"].includes(p.mood)) p.mood = "cristal";
     return p.v ? p : { color: p.color ?? "cover", hue: p.hue ?? 255, face: p.face ?? "normal", size: p.size ?? 1, density: p.density ?? "normal", motion: p.motion ?? "equilibrado", saver: !!p.saver, furigana: p.furigana ?? true };
@@ -79,7 +81,8 @@ export function applyPrefs() {
     try { localStorage.setItem("prefs", all); } catch { /* sin sitio: vale para esta sesión */ }
   });
   $effect.pre(fit);
-  $effect(() => {
+  // Antes de que nadie mida: si no, la letra se colocaba con el tamaño y el tipo de antes y se iba de su sitio.
+  $effect.pre(() => {
     Object.assign(root.dataset, { mov: prefs.motion, tipo: prefs.face, densidad: prefs.density, caja: prefs.search, alinea: prefs.align, roman: prefs.roman, fondo: backNow(), ambiente: prefs.mood, sigue: prefs.follow, entra: prefs.entry, tinta: prefs.ink });
     root.style.setProperty("--bote", String(prefs.bounce));
     root.style.setProperty("--muelle", spring(prefs.motion === "expresivo" ? prefs.bounce * 1.25 : prefs.bounce));
@@ -89,7 +92,9 @@ export function applyPrefs() {
     root.toggleAttribute("data-ahorro", prefs.saver);
     root.toggleAttribute("data-respira", prefs.breathe);
     root.toggleAttribute("data-relieve", prefs.raised);
-    root.toggleAttribute("data-difumina", prefs.soft && !prefs.saver);
+    root.toggleAttribute("data-difumina", prefs.haze > 0 && !prefs.saver);
+    root.style.setProperty("--bruma", prefs.haze.toFixed(2));
+    root.toggleAttribute("data-destello", prefs.flash);
     root.classList.toggle("sinruby", !prefs.furigana);
   });
 }
