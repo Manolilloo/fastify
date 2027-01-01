@@ -1118,7 +1118,7 @@ checksum = "7360491ce676a36bf9bb3c56c1aa791658183a54d2744120f27285738d90465a"
 
 [[package]]
 name = "fastify-movil"
-version = "0.8.1"
+version = "0.9.0"
 dependencies = [
  "jni",
  "libloading",
@@ -2363,7 +2363,7 @@ dependencies = [
 
 [[package]]
 name = "mp-audio"
-version = "0.8.1"
+version = "0.9.0"
 dependencies = [
  "libloading",
  "mp-core",
@@ -2374,7 +2374,7 @@ dependencies = [
 
 [[package]]
 name = "mp-cli"
-version = "0.8.1"
+version = "0.9.0"
 dependencies = [
  "mp-core",
  "mp-engine",
@@ -2386,7 +2386,7 @@ dependencies = [
 
 [[package]]
 name = "mp-core"
-version = "0.8.1"
+version = "0.9.0"
 dependencies = [
  "serde",
  "unicode-normalization",
@@ -2394,14 +2394,14 @@ dependencies = [
 
 [[package]]
 name = "mp-discord"
-version = "0.8.1"
+version = "0.9.0"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "mp-engine"
-version = "0.8.1"
+version = "0.9.0"
 dependencies = [
  "image",
  "libc",
@@ -2418,7 +2418,7 @@ dependencies = [
 
 [[package]]
 name = "mp-friends"
-version = "0.8.1"
+version = "0.9.0"
 dependencies = [
  "mp-core",
  "mp-sources",
@@ -2429,7 +2429,7 @@ dependencies = [
 
 [[package]]
 name = "mp-jam"
-version = "0.8.1"
+version = "0.9.0"
 dependencies = [
  "mp-audio",
  "mp-core",
@@ -2444,14 +2444,14 @@ dependencies = [
 
 [[package]]
 name = "mp-keys"
-version = "0.8.1"
+version = "0.9.0"
 dependencies = [
  "windows 0.101.0",
 ]
 
 [[package]]
 name = "mp-library"
-version = "0.8.1"
+version = "0.9.0"
 dependencies = [
  "lofty",
  "mp-core",
@@ -2464,7 +2464,7 @@ dependencies = [
 
 [[package]]
 name = "mp-lyrics"
-version = "0.8.1"
+version = "0.9.0"
 dependencies = [
  "lindera",
  "mp-core",
@@ -2476,7 +2476,7 @@ dependencies = [
 
 [[package]]
 name = "mp-sources"
-version = "0.8.1"
+version = "0.9.0"
 dependencies = [
  "csv",
  "mp-core",
@@ -2489,7 +2489,7 @@ dependencies = [
 
 [[package]]
 name = "mp-update"
-version = "0.8.1"
+version = "0.9.0"
 dependencies = [
  "mp-core",
  "mp-sources",
@@ -3252,7 +3252,7 @@ dependencies = [
 
 [[package]]
 name = "reproductor"
-version = "0.8.1"
+version = "0.9.0"
 dependencies = [
  "mp-core",
  "mp-discord",

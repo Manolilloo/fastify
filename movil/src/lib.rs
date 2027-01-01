@@ -253,6 +253,12 @@ async fn api(app: State<'_, Shared>, request: serde_json::Value) -> Result<tauri
     away(move || app.get().map_or_else(opening, |a| a.answer(request).map(tauri::ipc::Response::new))).await
 }
 #[tauri::command]
+async fn report(letter: mp_friends::mail::Letter) -> Result<(), SourceError> {
+    let run = move || mp_friends::mail::send(&RealHttp::default(), &letter);
+    away(run).await
+}
+
+#[tauri::command]
 async fn friends(c: State<'_, Circle>, request: mp_friends::Ask) -> Result<serde_json::Value, SourceError> {
     let c = c.inner().clone();
     away(move || c.get().map_or_else(opening, |f| f.answer(request))).await
@@ -342,6 +348,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             api,
             friends,
+            report,
             jam,
             has_discord,
             discord_who,

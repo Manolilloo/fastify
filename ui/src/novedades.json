@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.9.0",
+    "title": "Cuéntamelo",
+    "items": [
+      { "kind": "new", "title": "Avisar de un fallo", "text": "Un apartado nuevo para contar qué falla o qué le falta a Fastify. Llega directo a quien la hace, sin crear cuentas. Si no hay conexión, sale solo cuando vuelva." }
+    ]
+  },
+  {
     "version": "0.8.1",
     "title": "Más calma",
     "items": [

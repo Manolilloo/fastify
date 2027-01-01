@@ -4,7 +4,7 @@
   import type { Icon } from "../lib/icons";
   import { go, nav, ui, type Name } from "../lib/nav.svelte";
   import Ic from "../parts/Ic.svelte";
-  const TABS = $derived<[Name, Icon, string][]>([["home", "casa", "Inicio"], ["search", "lupa", "Buscar"], ["library", "biblio", "Biblioteca"], ...(fr.on ? [["friends", "gente", "Amigos"] as [Name, Icon, string]] : [])]);
+  const TABS = $derived<[Name, Icon, string][]>([["home", "casa", "Inicio"], ["search", "lupa", "Buscar"], ["library", "biblio", "Biblioteca"], ...(fr.on ? [["friends", "gente", "Amigos"] as [Name, Icon, string]] : []), ["report", "aviso", "Avisar"]]);
   const at = $derived(TABS.findIndex((t) => t[0] === nav.root)), news = $derived(fr.now.received.length);
 </script>
 

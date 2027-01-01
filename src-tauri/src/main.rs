@@ -297,6 +297,12 @@ fn friends_at() -> String {
 }
 
 #[tauri::command]
+async fn report(letter: mp_friends::mail::Letter) -> Result<(), SourceError> {
+    let run = move || mp_friends::mail::send(&RealHttp::default(), &letter);
+    tauri::async_runtime::spawn_blocking(run).await.unwrap_or_else(|e| Err(SourceError::new(ErrorKind::Fatal, e.to_string())))
+}
+
+#[tauri::command]
 async fn friends(c: State<'_, Circle>, j: State<'_, Jams>, request: mp_friends::Ask) -> Result<serde_json::Value, SourceError> {
     let (c, j) = (c.inner().clone(), j.inner().clone());
     let run = move || match c.get() {
@@ -438,6 +444,7 @@ fn main() {
             update_check,
             update_restart,
             friends,
+            report,
             jam
         ])
         // Portadas incrustadas en archivos propios: http://cover.localhost/<número de canción>

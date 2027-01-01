@@ -2,6 +2,8 @@
 //!
 //! No hay contraseña: la app inventa una clave al crear el perfil y solo la tiene este ordenador.
 
+pub mod mail;
+
 use mp_core::{ErrorKind, SourceError};
 use mp_sources::http::{Http, Request};
 use ring::rand::{SecureRandom, SystemRandom};

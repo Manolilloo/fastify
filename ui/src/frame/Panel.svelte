@@ -46,5 +46,6 @@
   {#if up.now && ["downloading", "ready", "manual"].includes(up.now.phase)}
     <button class="it" title={status()} onclick={() => { up.open = !up.open; up.later = false; }}><span class="cu"><svg class="aro" viewBox="0 0 36 36" style:--done={downloaded()} aria-hidden="true"><circle cx="18" cy="18" r="15.915" /><circle class="va" cx="18" cy="18" r="15.915" /><path d="M18 11v13M12.500 19l5.500 5.500 5.500-5.500" /></svg></span><b class="tx corta">{up.now.phase === "downloading" ? "Bajando la" : "Fastify"} {up.now.version}</b></button>
   {/if}
+  {@render item(["report", "", "aviso", "Avisar de un fallo"])}
   {@render item(["settings", "", "ajus", "Ajustes"])}
 </nav>

@@ -3,7 +3,7 @@ import { smooth } from "./motion";
 import { takeOff } from "./flight";
 import { phone } from "./device";
 
-export type Name = "home" | "search" | "library" | "list" | "album" | "artist" | "song" | "outside" | "downloads" | "import" | "settings" | "friends";
+export type Name = "home" | "search" | "library" | "list" | "album" | "artist" | "song" | "outside" | "downloads" | "import" | "settings" | "friends" | "report";
 /** Lo que ya se sabe de la pantalla (nombre, portada) mientras llega el resto. */
 export type Hint = { title?: string; cover?: string | null; sub?: string; q?: string; tab?: string; item?: unknown };
 /** `data` es lo que la pantalla ya cargó: al volver sale sin esperas. */
@@ -14,7 +14,7 @@ let path = $state.raw<Place[]>([{ n: 0, name: "home", arg: "", y: 0, hint: {} }]
 /** Lo que se ha dejado al volver, para «adelante». */
 let ahead: Place[] = [];
 /** Estas cuelgan siempre de Inicio; lo demás, de donde se abrió. */
-const ROOTS = new Set<Name>(["search", "library", "settings", "friends"]);
+const ROOTS = new Set<Name>(["search", "library", "settings", "friends", "report"]);
 export const nav = {
   get canBack() { return path.length > 1; },
   /** De qué sección cuelga lo que se ve. */

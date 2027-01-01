@@ -7,6 +7,7 @@
   import { calm, enter, wake } from "./lib/motion";
   import { arriveBack } from "./lib/flight";
   import { followFriends, fr } from "./lib/friends.svelte";
+  import { followMail } from "./lib/mail.svelte";
   import { followJam } from "./lib/jam.svelte";
   import { phone } from "./lib/device";
   import { menu } from "./lib/menu.svelte";
@@ -39,6 +40,7 @@
   import Artist from "./screens/Artist.svelte";
   import Downloads from "./screens/Downloads.svelte";
   import Friends from "./screens/Friends.svelte";
+  import Report from "./screens/Report.svelte";
   import Home from "./screens/Home.svelte";
   import Import from "./screens/Import.svelte";
   import Library from "./screens/Library.svelte";
@@ -50,8 +52,8 @@
   import type { Component } from "svelte";
   import type { Place } from "./lib/nav.svelte";
 
-  const SCREENS: Record<Name, Component<{ place: Place }>> = { home: Home, search: Search, library: Library, list: List, album: Album, artist: Artist, song: Song, outside: Outside, downloads: Downloads, import: Import, settings: Settings, friends: Friends };
-  const PANT: Record<Name, string> = { home: "inicio", search: "buscar", library: "biblioteca", list: "lista", album: "album", artist: "artista", song: "cancion", outside: "lista", downloads: "descargas", import: "importar", settings: "ajustes", friends: "amigos" };
+  const SCREENS: Record<Name, Component<{ place: Place }>> = { home: Home, search: Search, library: Library, list: List, album: Album, artist: Artist, song: Song, outside: Outside, downloads: Downloads, import: Import, settings: Settings, friends: Friends, report: Report };
+  const PANT: Record<Name, string> = { home: "inicio", search: "buscar", library: "biblioteca", list: "lista", album: "album", artist: "artista", song: "cancion", outside: "lista", downloads: "descargas", import: "importar", settings: "ajustes", friends: "amigos", report: "avisar" };
   const place = $derived(here()), Screen = $derived(SCREENS[place.name]);
   let slot = $state<HTMLElement>();
 
@@ -63,6 +65,7 @@
   if (!phone) $effect(tiltCards);
   followUpdates();
   followFriends();
+  followMail();
   followJam();
   start().then(loadEq);
   // El estilo lee de aquí cómo está todo.

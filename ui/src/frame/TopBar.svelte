@@ -11,7 +11,7 @@
   import Ic from "../parts/Ic.svelte";
   let box = $state<HTMLInputElement>()!;
   /** En el móvil, las pantallas de las pestañas llevan su nombre arriba; en las demás está la flecha de volver. */
-  const TITLES: Partial<Record<Name, string>> = { home: "Inicio", library: "Biblioteca", friends: "Amigos", settings: "Ajustes" };
+  const TITLES: Partial<Record<Name, string>> = { home: "Inicio", library: "Biblioteca", friends: "Amigos", report: "Avisar de un fallo", settings: "Ajustes" };
   /** En el móvil, la franja de detrás del título solo sale cuando algo pasa por debajo. */
   let under = $state(false);
   const look = (e: Event) => { const v = getView(); if (e.target === v) under = v.scrollTop > 6; };

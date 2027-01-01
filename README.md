@@ -119,6 +119,7 @@ Fastify se conecta con:
 | Spotify | Traer una lista, solo si pegas su enlace | El enlace, sin iniciar sesión |
 | Discord | Enseñar lo que suena, si lo tienes en el mismo aparato. En el móvil, solo si lo enciendes | La canción, el artista, el álbum y la portada |
 | Servicio de Fastify, en Cloudflare | Amigos y jams, solo si creas un perfil | Tu nombre, tu código y quiénes son tus amigos. Durante una jam, también la cola y lo que suena, que se borran al terminar |
+| Buzón de avisos, en Cloudflare y un canal privado de Discord | Solo si envías un aviso desde «Avisar de un fallo» | Lo que escribes, tu nombre si lo pones, y la versión de Fastify y del sistema. Se borra del buzón a los 180 días |
 | GitHub | Buscar versiones nuevas de Fastify y, en Windows, de yt-dlp. También las piezas de «Máxima precisión», solo si la enciendes | Nada tuyo |
 
 ## Lo que aún falla
